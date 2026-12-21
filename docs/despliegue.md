@@ -18,10 +18,11 @@ tablet / móvil ── tailnet ──► tailscale serve (HTTPS *.ts.net, en la 
 
 ## 1. Preparar la VM
 
-Con Ubuntu 22.04 o 24.04 (imagen ARM de Oracle):
+Con Ubuntu 24.04 o 26.04 (imagen `aarch64` de Oracle; Docker y Tailscale publican paquetes `arm64` para ambas). La imagen *Minimal* no trae `git` ni `cron`, que hacen falta en los pasos 2 y 8:
 
 ```bash
 sudo apt-get update && sudo apt-get -y upgrade
+sudo apt-get install -y git cron nano
 sudo timedatectl set-timezone Europe/Madrid
 ```
 
