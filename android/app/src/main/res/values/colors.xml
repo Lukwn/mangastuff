@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="bg_black">#000000</color>
-    <color name="bg_surface">#121216</color>
-    <color name="bg_elevated">#1C1C22</color>
-    <color name="bg_chip">#23232B</color>
-    <color name="border_subtle">#2A2A33</color>
-    <color name="text_primary">#E4E4E7</color>
-    <color name="text_secondary">#A1A1AA</color>
-    <color name="text_muted">#71717A</color>
+    <color name="bg_app">#111118</color>
+    <color name="bg_surface">#161621</color>
+    <color name="bg_elevated">#1F1F2E</color>
+    <color name="bg_chip">#242436</color>
+    <color name="border_subtle">#2B2B3F</color>
+    <color name="text_primary">#F4F4F8</color>
+    <color name="text_secondary">#A6A6BE</color>
+    <color name="text_muted">#74748C</color>
     <color name="accent">#6366F1</color>
-    <color name="accent_soft">#2E2E5E</color>
+    <color name="accent_light">#818CF8</color>
+    <color name="accent_soft">#2D2B63</color>
     <color name="success">#22C55E</color>
     <color name="warning">#F59E0B</color>
     <color name="danger">#EF4444</color>
-    <color name="hud_bg">#CC0A0A0D</color>
-    <color name="ic_launcher_bg">#0E0E14</color>
+    <color name="hud_bg">#D9111118</color>
+    <color name="ic_launcher_bg">#111118</color>
 </resources>

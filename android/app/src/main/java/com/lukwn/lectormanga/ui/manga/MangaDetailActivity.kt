@@ -3,6 +3,8 @@ package com.lukwn.lectormanga.ui.manga
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -12,7 +14,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -24,11 +29,17 @@ import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.network.MangaDetail
 import com.lukwn.lectormanga.databinding.ActivityMangaDetailBinding
 import com.lukwn.lectormanga.databinding.ItemChapterRowBinding
+import com.lukwn.lectormanga.databinding.ItemMangaDetailHeaderBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MangaDetailActivity : AppCompatActivity() {
 
@@ -43,10 +54,15 @@ class MangaDetailActivity : AppCompatActivity() {
     private var localChaptersMap: Map<Int, LocalChapterEntity> = emptyMap()
     private var taskMap: Map<Int, DownloadTaskEntity> = emptyMap()
     private var pendingDownloadChapters: List<Chapter>? = null
-    private var descriptionExpanded = false
     private var offlineActive = false
+    private var onlyLocalFilter = false
+    private var chapterQuery = ""
+    private var statusMessage: String? = null
+    private var initialLoadComplete = false
 
-    private lateinit var adapter: ChapterAdapter
+    private var renderJob: Job? = null
+    private lateinit var headerAdapter: MangaHeaderAdapter
+    private lateinit var chapterAdapter: ChapterListAdapter
 
     private val folderPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -80,55 +96,67 @@ class MangaDetailActivity : AppCompatActivity() {
         mangaThumbUrl = intent.getStringExtra(EXTRA_THUMB_URL)
 
         binding.toolbarTitle.text = mangaTitle
-        binding.mangaTitle.text = mangaTitle
         binding.btnBack.setOnClickListener { finish() }
         binding.btnRefresh.setOnClickListener { fetchRemote(force = true) }
         binding.swipeRefresh.setOnRefreshListener { fetchRemote(force = true) }
         binding.btnDownloadMenu.setOnClickListener { showBulkDownloadMenu() }
-        binding.btnSearchOther.setOnClickListener {
-            startActivity(GlobalSearchActivity.createIntent(this, mangaTitle))
-        }
-        binding.description.setOnClickListener {
-            descriptionExpanded = !descriptionExpanded
-            binding.description.maxLines = if (descriptionExpanded) 100 else 4
-        }
 
-        binding.btnLibrary.setOnClickListener { toggleInLibrary() }
-        binding.btnCategories.setOnClickListener { showCategoriesDialog() }
-        binding.btnRead.setOnClickListener { openPrimaryChapter() }
+        headerAdapter = MangaHeaderAdapter(
+            initialState = HeaderUiState(
+                title = mangaTitle,
+                coverModel = mangaThumbUrl,
+                newestFirst = container.prefs.mangaNewestFirst,
+                hideRead = container.prefs.mangaHideRead,
+                onlyLocal = false,
+            ),
+            onToggleLibrary = { toggleInLibrary() },
+            onShowCategories = { showCategoriesDialog() },
+            onReadPrimary = { openPrimaryChapter() },
+            onSearchOther = { startActivity(GlobalSearchActivity.createIntent(this, mangaTitle)) },
+            onToggleSort = {
+                container.prefs.mangaNewestFirst = !container.prefs.mangaNewestFirst
+                scheduleRenderChapters()
+            },
+            onToggleHideRead = { checked ->
+                container.prefs.mangaHideRead = checked
+                scheduleRenderChapters()
+            },
+            onToggleOnlyLocal = { checked ->
+                onlyLocalFilter = checked
+                scheduleRenderChapters()
+            },
+            onFilterQueryChanged = { q ->
+                if (chapterQuery != q) {
+                    chapterQuery = q
+                    scheduleRenderChapters()
+                }
+            },
+        )
 
-        binding.chipSort.text = if (container.prefs.mangaNewestFirst) "Recientes" else "Antiguos"
-        binding.chipSort.setOnClickListener {
-            container.prefs.mangaNewestFirst = !container.prefs.mangaNewestFirst
-            binding.chipSort.text = if (container.prefs.mangaNewestFirst) "Recientes" else "Antiguos"
-            renderChapters()
-        }
-        binding.chipHideRead.isChecked = container.prefs.mangaHideRead
-        binding.chipHideRead.setOnCheckedChangeListener { _, checked ->
-            container.prefs.mangaHideRead = checked
-            renderChapters()
-        }
-
-        adapter = ChapterAdapter(
+        chapterAdapter = ChapterListAdapter(
             onClick = { ch -> startActivity(ReaderActivity.createIntent(this, mangaId, mangaTitle, ch.id)) },
             onLongClick = { ch -> showChapterOptions(ch) },
             onDownloadAction = { ch -> handleChapterDownloadClick(ch) },
         )
+
         binding.rvChapters.layoutManager = LinearLayoutManager(this)
-        binding.rvChapters.adapter = adapter
+        binding.rvChapters.setHasFixedSize(true)
+        binding.rvChapters.itemAnimator = null
+        binding.rvChapters.setItemViewCacheSize(16)
+        binding.rvChapters.adapter = ConcatAdapter(headerAdapter, chapterAdapter)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     container.db.localLibraryDao().observeChaptersForManga(mangaId).collect { list ->
                         localChaptersMap = list.associateBy { it.id }
-                        if (remoteChapters.isEmpty()) renderChapters() else adapter.notifyState(localChaptersMap, taskMap)
+                        scheduleRenderChapters()
                     }
                 }
                 launch {
                     container.db.downloadDao().observeForManga(mangaId).collect { list ->
                         taskMap = list.associateBy { it.chapterId }
-                        adapter.notifyState(localChaptersMap, taskMap)
+                        scheduleRenderChapters()
                     }
                 }
             }
@@ -137,35 +165,55 @@ class MangaDetailActivity : AppCompatActivity() {
         loadCacheFirst()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Refresh Suwayomi cached chapters quickly after returning from the reader (no source re-scrape).
+        if (initialLoadComplete && !offlineActive && !container.prefs.offlineMode) {
+            lifecycleScope.launch {
+                val refreshed = runCatching { container.suwayomiApi.mangaChapters(mangaId) }.getOrNull()
+                if (refreshed != null) {
+                    remoteChapters = refreshed
+                    scheduleRenderChapters()
+                }
+            }
+        }
+    }
+
     private fun loadCacheFirst() {
         lifecycleScope.launch {
             val localManga = container.db.localLibraryDao().getManga(mangaId)
             if (localManga != null) {
                 mangaTitle = localManga.title
                 binding.toolbarTitle.text = localManga.title
-                binding.mangaTitle.text = localManga.title
-                binding.mangaAuthor.text = localManga.author.orEmpty()
-                binding.mangaMeta.text = listOfNotNull(localManga.status, localManga.sourceName).joinToString(" · ")
-                binding.description.text = FormatUtils.stripHtml(localManga.description)
-                localManga.coverLocalPath?.let { File(it) }?.takeIf { it.exists() }?.let {
-                    binding.cover.load(it)
+                val coverFile = localManga.coverLocalPath?.let { File(it) }?.takeIf { it.exists() }
+                headerAdapter.updateState {
+                    it.copy(
+                        title = localManga.title,
+                        author = localManga.author.orEmpty(),
+                        meta = listOfNotNull(localManga.status, localManga.sourceName).joinToString(" · "),
+                        description = FormatUtils.stripHtml(localManga.description),
+                        coverModel = coverFile ?: it.coverModel,
+                    )
                 }
-            } else if (!mangaThumbUrl.isNullOrBlank()) {
-                binding.cover.load(mangaThumbUrl)
             }
 
             if (container.prefs.offlineMode) {
                 offlineActive = true
-                binding.offlineBanner.visibility = View.VISIBLE
-                renderChapters()
+                initialLoadComplete = true
+                headerAdapter.updateState { it.copy(offlineVisible = true) }
+                scheduleRenderChapters()
                 return@launch
             }
 
             try {
-                val cached = container.suwayomiApi.manga(mangaId)
-                val cachedChapters = container.suwayomiApi.mangaChapters(mangaId)
+                val (cached, cachedChapters) = coroutineScope {
+                    val mDeferred = async { container.suwayomiApi.manga(mangaId) }
+                    val cDeferred = async { container.suwayomiApi.mangaChapters(mangaId) }
+                    mDeferred.await() to cDeferred.await()
+                }
                 offlineActive = false
-                binding.offlineBanner.visibility = View.GONE
+                initialLoadComplete = true
+                headerAdapter.updateState { it.copy(offlineVisible = false) }
                 bindDetail(cached)
                 remoteChapters = cachedChapters
 
@@ -173,13 +221,14 @@ class MangaDetailActivity : AppCompatActivity() {
                 if (!cached.initialized || cachedChapters.isEmpty()) {
                     fetchRemote(force = false)
                 } else {
-                    renderChapters()
+                    scheduleRenderChapters()
                     if (stale) fetchRemote(force = false, silent = true)
                 }
             } catch (_: Throwable) {
                 offlineActive = true
-                binding.offlineBanner.visibility = View.VISIBLE
-                renderChapters()
+                initialLoadComplete = true
+                headerAdapter.updateState { it.copy(offlineVisible = true) }
+                scheduleRenderChapters()
             }
         }
     }
@@ -190,23 +239,23 @@ class MangaDetailActivity : AppCompatActivity() {
             return
         }
         if (!silent) {
-            binding.chaptersStatus.visibility = View.VISIBLE
-            binding.chaptersStatus.text = getString(R.string.manga_fetching_chapters)
+            statusMessage = getString(R.string.manga_fetching_chapters)
+            headerAdapter.updateState { it.copy(statusText = statusMessage) }
         }
         lifecycleScope.launch {
             runCatching {
                 container.suwayomiApi.fetchMangaAndChapters(mangaId, fetchManga = true, fetchChapters = true)
             }.onSuccess { res ->
                 offlineActive = false
-                binding.offlineBanner.visibility = View.GONE
-                binding.chaptersStatus.visibility = View.GONE
+                statusMessage = null
+                headerAdapter.updateState { it.copy(offlineVisible = false, statusText = null) }
                 bindDetail(res.manga)
-                remoteChapters = res.chapters.sortedByDescending { it.sourceOrder }
-                renderChapters()
+                remoteChapters = res.chapters
+                scheduleRenderChapters()
             }.onFailure { err ->
                 if (!silent) {
-                    binding.chaptersStatus.visibility = View.VISIBLE
-                    binding.chaptersStatus.text = "No se pudo actualizar: ${err.message}"
+                    statusMessage = "No se pudo actualizar: ${err.message}"
+                    headerAdapter.updateState { it.copy(statusText = statusMessage) }
                 }
             }
             binding.swipeRefresh.isRefreshing = false
@@ -218,20 +267,26 @@ class MangaDetailActivity : AppCompatActivity() {
         mangaTitle = m.title
         mangaThumbUrl = container.suwayomiApi.resolveUrl(m.thumbnailUrl)
         binding.toolbarTitle.text = m.title
-        binding.mangaTitle.text = m.title
-        binding.mangaAuthor.text = m.author.orEmpty()
-        binding.mangaMeta.text = listOfNotNull(m.status, m.source?.displayName).joinToString(" · ")
-        binding.description.text = FormatUtils.stripHtml(m.description)
-        binding.cover.load(mangaThumbUrl)
-        binding.btnLibrary.text = getString(if (m.inLibrary) R.string.manga_in_library else R.string.manga_add_library)
-        binding.btnCategories.visibility = if (m.inLibrary) View.VISIBLE else View.GONE
+        headerAdapter.updateState {
+            it.copy(
+                title = m.title,
+                author = m.author.orEmpty(),
+                meta = listOfNotNull(m.status, m.source?.displayName).joinToString(" · "),
+                description = FormatUtils.stripHtml(m.description),
+                coverModel = mangaThumbUrl ?: it.coverModel,
+                inLibrary = m.inLibrary,
+            )
+        }
     }
 
-    private fun currentChapterList(): List<Chapter> {
-        return if (remoteChapters.isNotEmpty()) {
-            remoteChapters
+    private fun currentChapterListSnapshot(
+        remote: List<Chapter>,
+        locals: Map<Int, LocalChapterEntity>,
+    ): List<Chapter> {
+        return if (remote.isNotEmpty()) {
+            remote
         } else {
-            localChaptersMap.values.sortedByDescending { it.sourceOrder }.map {
+            locals.values.map {
                 Chapter(
                     id = it.id,
                     mangaId = it.mangaId,
@@ -250,41 +305,135 @@ class MangaDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderChapters() {
-        val base = currentChapterList()
+    private fun scheduleRenderChapters() {
+        val remoteSnap = remoteChapters
+        val localsSnap = localChaptersMap
+        val tasksSnap = taskMap
         val hideRead = container.prefs.mangaHideRead
         val newest = container.prefs.mangaNewestFirst
-        val filtered = base
-            .filter { ch ->
-                val isRead = localChaptersMap[ch.id]?.isRead == true || ch.isRead
-                !hideRead || !isRead
+        val onlyLocal = onlyLocalFilter
+        val normalizedQuery = FormatUtils.normalizeForSearch(chapterQuery)
+        val currentStatus = statusMessage
+
+        renderJob?.cancel()
+        renderJob = lifecycleScope.launch {
+            val computed = withContext(Dispatchers.Default) {
+                val base = currentChapterListSnapshot(remoteSnap, localsSnap)
+                var readCount = 0
+                var firstUnread: Chapter? = null
+                var lowestUnreadOrder = Int.MAX_VALUE
+
+                for (ch in base) {
+                    val local = localsSnap[ch.id]
+                    val isRead = local?.isRead == true || ch.isRead
+                    if (isRead) {
+                        readCount++
+                    } else if (ch.sourceOrder < lowestUnreadOrder) {
+                        lowestUnreadOrder = ch.sourceOrder
+                        firstUnread = ch
+                    }
+                }
+
+                val nextId = firstUnread?.id
+                val filtered = base.filter { ch ->
+                    val local = localsSnap[ch.id]
+                    val isRead = local?.isRead == true || ch.isRead
+                    if (hideRead && isRead) return@filter false
+                    if (onlyLocal && local == null) return@filter false
+                    if (normalizedQuery.isNotEmpty()) {
+                        val hay = FormatUtils.normalizeForSearch(ch.name)
+                        if (!hay.contains(normalizedQuery)) return@filter false
+                    }
+                    true
+                }
+
+                val sorted = if (newest) {
+                    filtered.sortedByDescending { it.sourceOrder }
+                } else {
+                    filtered.sortedBy { it.sourceOrder }
+                }
+
+                val rows = sorted.map { ch ->
+                    val local = localsSnap[ch.id]
+                    val task = tasksSnap[ch.id]
+                    val isRead = local?.isRead == true || ch.isRead
+                    val lastPg = maxOf(ch.lastPageRead, local?.lastPageRead ?: 0)
+                    val metaParts = ArrayList<String>(4)
+                    ch.uploadDate?.toLongOrNull()?.let { if (it > 0L) metaParts.add(FormatUtils.formatUploadDateMs(it)) }
+                    ch.scanlator?.takeIf { it.isNotBlank() }?.let { metaParts.add(it) }
+                    if (!isRead && lastPg > 0) metaParts.add("Pág. ${lastPg + 1}")
+                    if (local != null) metaParts.add("CBZ · ${FormatUtils.formatBytes(local.cbzSizeBytes)}")
+
+                    val dlState = when {
+                        task != null && task.status == DownloadTaskEntity.STATUS_DOWNLOADING -> ChapterDownloadState.DOWNLOADING
+                        task != null && task.status == DownloadTaskEntity.STATUS_QUEUED -> ChapterDownloadState.QUEUED
+                        task != null && task.status == DownloadTaskEntity.STATUS_FAILED -> ChapterDownloadState.FAILED
+                        local != null -> ChapterDownloadState.DOWNLOADED
+                        else -> ChapterDownloadState.NONE
+                    }
+                    val pct = if (dlState == ChapterDownloadState.DOWNLOADING && task != null && task.totalPages > 0) {
+                        ((task.downloadedPages * 100) / task.totalPages).coerceIn(0, 100)
+                    } else {
+                        -1
+                    }
+
+                    ChapterRowUi(
+                        chapter = ch,
+                        name = ch.name,
+                        metaText = metaParts.joinToString(" · "),
+                        isRead = isRead,
+                        isNext = ch.id == nextId,
+                        downloadState = dlState,
+                        downloadPercent = pct,
+                    )
+                }
+
+                ComputedChapters(
+                    totalCount = base.size,
+                    readCount = readCount,
+                    firstUnread = firstUnread,
+                    rows = rows,
+                )
             }
-            .let { if (newest) it.sortedByDescending { c -> c.sourceOrder } else it.sortedBy { c -> c.sourceOrder } }
 
-        binding.chaptersCount.text = "${getString(R.string.manga_chapters)} (${base.size})"
-        if (filtered.isEmpty() && binding.chaptersStatus.visibility != View.VISIBLE) {
-            binding.chaptersStatus.visibility = View.VISIBLE
-            binding.chaptersStatus.text = getString(R.string.manga_no_chapters)
-        } else if (filtered.isNotEmpty()) {
-            binding.chaptersStatus.visibility = View.GONE
-        }
+            val countLabel = if (computed.totalCount > 0) {
+                "${getString(R.string.manga_chapters)} (${computed.totalCount} · ${computed.readCount} leídos)"
+            } else {
+                getString(R.string.manga_chapters)
+            }
+            val readLabel = when {
+                computed.totalCount == 0 -> getString(R.string.manga_start_reading)
+                computed.firstUnread != null &&
+                    maxOf(computed.firstUnread.lastPageRead, localsSnap[computed.firstUnread.id]?.lastPageRead ?: 0) > 0 ->
+                    getString(R.string.manga_continue_reading, computed.firstUnread.name)
+                computed.firstUnread != null -> getString(R.string.manga_start_reading)
+                else -> getString(R.string.manga_reread)
+            }
+            val effectiveStatus = when {
+                currentStatus != null -> currentStatus
+                computed.rows.isEmpty() && computed.totalCount == 0 -> getString(R.string.manga_no_chapters)
+                computed.rows.isEmpty() -> "No hay capítulos que coincidan con el filtro."
+                else -> null
+            }
 
-        val firstUnread = base.sortedBy { it.sourceOrder }.firstOrNull { ch ->
-            !(localChaptersMap[ch.id]?.isRead == true || ch.isRead)
+            headerAdapter.updateState {
+                it.copy(
+                    chaptersCountText = countLabel,
+                    readButtonEnabled = computed.totalCount > 0,
+                    readButtonText = readLabel,
+                    newestFirst = newest,
+                    hideRead = hideRead,
+                    onlyLocal = onlyLocal,
+                    showFilterInput = computed.totalCount >= 25 || normalizedQuery.isNotEmpty(),
+                    statusText = effectiveStatus,
+                )
+            }
+            chapterAdapter.submitList(computed.rows)
         }
-        binding.btnRead.isEnabled = base.isNotEmpty()
-        binding.btnRead.text = when {
-            base.isEmpty() -> getString(R.string.manga_start_reading)
-            firstUnread != null && firstUnread.lastPageRead > 0 -> getString(R.string.manga_continue_reading, firstUnread.name)
-            firstUnread != null -> getString(R.string.manga_start_reading)
-            else -> getString(R.string.manga_reread)
-        }
-
-        adapter.submit(filtered, localChaptersMap, taskMap)
     }
 
     private fun openPrimaryChapter() {
-        val base = currentChapterList().sortedBy { it.sourceOrder }
+        val base = currentChapterListSnapshot(remoteChapters, localChaptersMap).sortedBy { it.sourceOrder }
         val target = base.firstOrNull { !(localChaptersMap[it.id]?.isRead == true || it.isRead) }
             ?: base.firstOrNull()
             ?: return
@@ -297,8 +446,7 @@ class MangaDetailActivity : AppCompatActivity() {
             runCatching { container.suwayomiApi.setMangaInLibrary(d.id, !d.inLibrary) }
                 .onSuccess { inLib ->
                     detail = d.copy(inLibrary = inLib)
-                    binding.btnLibrary.text = getString(if (inLib) R.string.manga_in_library else R.string.manga_add_library)
-                    binding.btnCategories.visibility = if (inLib) View.VISIBLE else View.GONE
+                    headerAdapter.updateState { it.copy(inLibrary = inLib) }
                 }
         }
     }
@@ -326,7 +474,9 @@ class MangaDetailActivity : AppCompatActivity() {
                     val removeIds = (currentIds - newIds).toList()
                     lifecycleScope.launch {
                         runCatching { container.suwayomiApi.updateMangaCategories(d.id, addIds, removeIds) }
-                            .onSuccess { fetchRemote(force = false, silent = true) }
+                            .onSuccess {
+                                runCatching { container.suwayomiApi.manga(d.id) }.onSuccess { bindDetail(it) }
+                            }
                     }
                 }
                 .setNegativeButton(R.string.action_cancel, null)
@@ -362,8 +512,8 @@ class MangaDetailActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.manga_download_menu)
             .setItems(options) { _, which ->
-                val asc = currentChapterList().sortedBy { it.sourceOrder }
-                val unread = asc.filter { !it.isRead }
+                val asc = currentChapterListSnapshot(remoteChapters, localChaptersMap).sortedBy { it.sourceOrder }
+                val unread = asc.filter { !(localChaptersMap[it.id]?.isRead == true || it.isRead) }
                 when (which) {
                     0 -> enqueueWithFolderCheck(unread)
                     1 -> enqueueWithFolderCheck(unread.take(5))
@@ -420,6 +570,11 @@ class MangaDetailActivity : AppCompatActivity() {
                 lifecycleScope.launch {
                     if (which == 0) {
                         val targetRead = !isRead
+                        // Optimistic in-memory update so UI reacts instantly without re-scraping the source.
+                        remoteChapters = remoteChapters.map {
+                            if (it.id == ch.id) it.copy(isRead = targetRead, lastPageRead = if (!targetRead) 0 else it.lastPageRead) else it
+                        }
+                        scheduleRenderChapters()
                         container.db.localLibraryDao().setChapterRead(ch.id, targetRead)
                         runCatching {
                             container.suwayomiApi.updateChapters(
@@ -428,97 +583,270 @@ class MangaDetailActivity : AppCompatActivity() {
                                 lastPageRead = if (!targetRead) 0 else null,
                             )
                         }
-                        fetchRemote(force = false, silent = true)
                     } else {
-                        val prevIds = currentChapterList().filter { it.sourceOrder <= ch.sourceOrder }.map { it.id }
+                        val prevIds = currentChapterListSnapshot(remoteChapters, localChaptersMap)
+                            .filter { it.sourceOrder <= ch.sourceOrder }
+                            .map { it.id }
+                            .toSet()
+                        remoteChapters = remoteChapters.map {
+                            if (it.id in prevIds) it.copy(isRead = true) else it
+                        }
+                        scheduleRenderChapters()
                         prevIds.forEach { container.db.localLibraryDao().setChapterRead(it, true) }
-                        runCatching { container.suwayomiApi.updateChapters(ids = prevIds, isRead = true) }
-                        fetchRemote(force = false, silent = true)
+                        runCatching { container.suwayomiApi.updateChapters(ids = prevIds.toList(), isRead = true) }
                     }
                 }
             }
             .show()
     }
 
-    private class ChapterAdapter(
+    private enum class ChapterDownloadState {
+        NONE,
+        QUEUED,
+        DOWNLOADING,
+        DOWNLOADED,
+        FAILED,
+    }
+
+    private data class ChapterRowUi(
+        val chapter: Chapter,
+        val name: String,
+        val metaText: String,
+        val isRead: Boolean,
+        val isNext: Boolean,
+        val downloadState: ChapterDownloadState,
+        val downloadPercent: Int,
+    )
+
+    private data class ComputedChapters(
+        val totalCount: Int,
+        val readCount: Int,
+        val firstUnread: Chapter?,
+        val rows: List<ChapterRowUi>,
+    )
+
+    private data class HeaderUiState(
+        val title: String = "",
+        val author: String = "",
+        val meta: String = "",
+        val description: String = "",
+        val coverModel: Any? = null,
+        val inLibrary: Boolean = false,
+        val offlineVisible: Boolean = false,
+        val chaptersCountText: String = "",
+        val readButtonEnabled: Boolean = false,
+        val readButtonText: String = "",
+        val newestFirst: Boolean = true,
+        val hideRead: Boolean = false,
+        val onlyLocal: Boolean = false,
+        val showFilterInput: Boolean = false,
+        val statusText: String? = null,
+    )
+
+    private class MangaHeaderAdapter(
+        initialState: HeaderUiState,
+        private val onToggleLibrary: () -> Unit,
+        private val onShowCategories: () -> Unit,
+        private val onReadPrimary: () -> Unit,
+        private val onSearchOther: () -> Unit,
+        private val onToggleSort: () -> Unit,
+        private val onToggleHideRead: (Boolean) -> Unit,
+        private val onToggleOnlyLocal: (Boolean) -> Unit,
+        private val onFilterQueryChanged: (String) -> Unit,
+    ) : RecyclerView.Adapter<MangaHeaderAdapter.HeaderVH>() {
+
+        private var state: HeaderUiState = initialState
+        private var boundHolder: HeaderVH? = null
+        private var descriptionExpanded = false
+
+        fun updateState(transform: (HeaderUiState) -> HeaderUiState) {
+            val next = transform(state)
+            if (next == state) return
+            state = next
+            boundHolder?.bind(state)
+        }
+
+        override fun getItemCount(): Int = 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HeaderVH {
+            val b = ItemMangaDetailHeaderBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            return HeaderVH(b)
+        }
+
+        override fun onBindViewHolder(holder: HeaderVH, position: Int) {
+            boundHolder = holder
+            holder.bind(state)
+        }
+
+        override fun onViewRecycled(holder: HeaderVH) {
+            if (boundHolder === holder) boundHolder = null
+        }
+
+        inner class HeaderVH(val b: ItemMangaDetailHeaderBinding) : RecyclerView.ViewHolder(b.root) {
+            private var syncingChips = false
+
+            init {
+                b.btnLibrary.setOnClickListener { onToggleLibrary() }
+                b.btnCategories.setOnClickListener { onShowCategories() }
+                b.btnRead.setOnClickListener { onReadPrimary() }
+                b.btnSearchOther.setOnClickListener { onSearchOther() }
+                b.description.setOnClickListener {
+                    descriptionExpanded = !descriptionExpanded
+                    b.description.maxLines = if (descriptionExpanded) 100 else 4
+                }
+                b.chipSort.setOnClickListener { onToggleSort() }
+                b.chipHideRead.setOnCheckedChangeListener { _, checked ->
+                    if (!syncingChips) onToggleHideRead(checked)
+                }
+                b.chipOnlyLocal.setOnCheckedChangeListener { _, checked ->
+                    if (!syncingChips) onToggleOnlyLocal(checked)
+                }
+                b.chapterFilterInput.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                        onFilterQueryChanged(s?.toString().orEmpty())
+                    }
+                    override fun afterTextChanged(s: Editable?) {}
+                })
+            }
+
+            fun bind(s: HeaderUiState) {
+                val ctx = b.root.context
+                b.offlineBanner.visibility = if (s.offlineVisible) View.VISIBLE else View.GONE
+                b.mangaTitle.text = s.title
+                b.mangaAuthor.text = s.author
+                b.mangaAuthor.visibility = if (s.author.isBlank()) View.GONE else View.VISIBLE
+                b.mangaMeta.text = s.meta
+                b.mangaMeta.visibility = if (s.meta.isBlank()) View.GONE else View.VISIBLE
+                b.description.text = s.description
+                b.description.visibility = if (s.description.isBlank()) View.GONE else View.VISIBLE
+
+                if (s.coverModel != null && b.cover.tag != s.coverModel) {
+                    b.cover.tag = s.coverModel
+                    b.cover.load(s.coverModel)
+                }
+
+                b.btnLibrary.text = ctx.getString(if (s.inLibrary) R.string.manga_in_library else R.string.manga_add_library)
+                b.btnCategories.visibility = if (s.inLibrary) View.VISIBLE else View.GONE
+
+                b.btnRead.isEnabled = s.readButtonEnabled
+                if (s.readButtonText.isNotEmpty()) b.btnRead.text = s.readButtonText
+                if (s.chaptersCountText.isNotEmpty()) b.chaptersCount.text = s.chaptersCountText
+
+                syncingChips = true
+                try {
+                    b.chipSort.text = if (s.newestFirst) "↓ Recientes" else "↑ Antiguos"
+                    if (b.chipHideRead.isChecked != s.hideRead) b.chipHideRead.isChecked = s.hideRead
+                    if (b.chipOnlyLocal.isChecked != s.onlyLocal) b.chipOnlyLocal.isChecked = s.onlyLocal
+                } finally {
+                    syncingChips = false
+                }
+
+                b.chapterFilterInput.visibility = if (s.showFilterInput) View.VISIBLE else View.GONE
+
+                if (!s.statusText.isNullOrBlank()) {
+                    b.chaptersStatus.visibility = View.VISIBLE
+                    b.chaptersStatus.text = s.statusText
+                } else {
+                    b.chaptersStatus.visibility = View.GONE
+                }
+            }
+        }
+    }
+
+    private class ChapterListAdapter(
         private val onClick: (Chapter) -> Unit,
         private val onLongClick: (Chapter) -> Unit,
         private val onDownloadAction: (Chapter) -> Unit,
-    ) : RecyclerView.Adapter<ChapterAdapter.VH>() {
-
-        private var items: List<Chapter> = emptyList()
-        private var locals: Map<Int, LocalChapterEntity> = emptyMap()
-        private var tasks: Map<Int, DownloadTaskEntity> = emptyMap()
-
-        fun submit(list: List<Chapter>, localMap: Map<Int, LocalChapterEntity>, taskMap: Map<Int, DownloadTaskEntity>) {
-            items = list
-            locals = localMap
-            tasks = taskMap
-            notifyDataSetChanged()
-        }
-
-        fun notifyState(localMap: Map<Int, LocalChapterEntity>, taskMap: Map<Int, DownloadTaskEntity>) {
-            locals = localMap
-            tasks = taskMap
-            notifyDataSetChanged()
-        }
-
-        override fun getItemCount(): Int = items.size
+    ) : ListAdapter<ChapterRowUi, ChapterListAdapter.VH>(DIFF) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
             VH(ItemChapterRowBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
         override fun onBindViewHolder(holder: VH, position: Int) {
-            val ch = items[position]
-            val local = locals[ch.id]
-            val task = tasks[ch.id]
-            val isRead = local?.isRead == true || ch.isRead
-            val ctx = holder.itemView.context
-
-            holder.binding.chapterName.text = ch.name
-            holder.binding.chapterName.setTextColor(ctx.getColor(if (isRead) R.color.text_muted else R.color.text_primary))
-
-            val metaParts = buildList {
-                ch.uploadDate?.toLongOrNull()?.let { if (it > 0) add(FormatUtils.formatUploadDateMs(it)) }
-                ch.scanlator?.takeIf { it.isNotBlank() }?.let(::add)
-                val lastPg = maxOf(ch.lastPageRead, local?.lastPageRead ?: 0)
-                if (!isRead && lastPg > 0) add("Pág. ${lastPg + 1}")
-                if (local != null) add("CBZ · ${FormatUtils.formatBytes(local.cbzSizeBytes)}")
-            }
-            holder.binding.chapterMeta.text = metaParts.joinToString(" · ")
-
-            when {
-                task != null && (task.status == DownloadTaskEntity.STATUS_DOWNLOADING || task.status == DownloadTaskEntity.STATUS_QUEUED) -> {
-                    holder.binding.downloadProgress.visibility = View.VISIBLE
-                    holder.binding.btnDownloadAction.setImageResource(R.drawable.ic_close)
-                    holder.binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.text_secondary))
-                }
-                task != null && task.status == DownloadTaskEntity.STATUS_FAILED -> {
-                    holder.binding.downloadProgress.visibility = View.GONE
-                    holder.binding.btnDownloadAction.setImageResource(R.drawable.ic_error)
-                    holder.binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.danger))
-                }
-                local != null -> {
-                    holder.binding.downloadProgress.visibility = View.GONE
-                    holder.binding.btnDownloadAction.setImageResource(R.drawable.ic_check)
-                    holder.binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.success))
-                }
-                else -> {
-                    holder.binding.downloadProgress.visibility = View.GONE
-                    holder.binding.btnDownloadAction.setImageResource(R.drawable.ic_download)
-                    holder.binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.text_secondary))
-                }
-            }
-
-            holder.binding.root.setOnClickListener { onClick(ch) }
-            holder.binding.root.setOnLongClickListener {
-                onLongClick(ch)
-                true
-            }
-            holder.binding.btnDownloadAction.setOnClickListener { onDownloadAction(ch) }
+            holder.bind(getItem(position))
         }
 
-        class VH(val binding: ItemChapterRowBinding) : RecyclerView.ViewHolder(binding.root)
+        inner class VH(val binding: ItemChapterRowBinding) : RecyclerView.ViewHolder(binding.root) {
+            init {
+                binding.rowContent.setOnClickListener {
+                    val pos = bindingAdapterPosition
+                    if (pos != RecyclerView.NO_POSITION) onClick(getItem(pos).chapter)
+                }
+                binding.rowContent.setOnLongClickListener {
+                    val pos = bindingAdapterPosition
+                    if (pos != RecyclerView.NO_POSITION) onLongClick(getItem(pos).chapter)
+                    true
+                }
+                binding.btnDownloadAction.setOnClickListener {
+                    val pos = bindingAdapterPosition
+                    if (pos != RecyclerView.NO_POSITION) onDownloadAction(getItem(pos).chapter)
+                }
+            }
+
+            fun bind(row: ChapterRowUi) {
+                val ctx = binding.root.context
+                binding.nextDot.visibility = if (row.isNext) View.VISIBLE else View.GONE
+                binding.chapterName.text = row.name
+                binding.chapterName.setTextColor(ctx.getColor(if (row.isRead) R.color.text_muted else R.color.text_primary))
+                binding.chapterMeta.text = row.metaText
+                binding.chapterMeta.visibility = if (row.metaText.isEmpty()) View.GONE else View.VISIBLE
+
+                when (row.downloadState) {
+                    ChapterDownloadState.DOWNLOADING -> {
+                        if (row.downloadPercent >= 0) {
+                            binding.downloadPercent.visibility = View.VISIBLE
+                            binding.downloadPercent.text = "${row.downloadPercent}%"
+                            binding.downloadProgress.visibility = View.GONE
+                        } else {
+                            binding.downloadPercent.visibility = View.GONE
+                            binding.downloadProgress.visibility = View.VISIBLE
+                        }
+                        binding.btnDownloadAction.setImageResource(R.drawable.ic_close)
+                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.text_secondary))
+                    }
+                    ChapterDownloadState.QUEUED -> {
+                        binding.downloadPercent.visibility = View.GONE
+                        binding.downloadProgress.visibility = View.VISIBLE
+                        binding.btnDownloadAction.setImageResource(R.drawable.ic_close)
+                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.text_secondary))
+                    }
+                    ChapterDownloadState.FAILED -> {
+                        binding.downloadPercent.visibility = View.GONE
+                        binding.downloadProgress.visibility = View.GONE
+                        binding.btnDownloadAction.setImageResource(R.drawable.ic_error)
+                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.danger))
+                    }
+                    ChapterDownloadState.DOWNLOADED -> {
+                        binding.downloadPercent.visibility = View.GONE
+                        binding.downloadProgress.visibility = View.GONE
+                        binding.btnDownloadAction.setImageResource(R.drawable.ic_check)
+                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.success))
+                    }
+                    ChapterDownloadState.NONE -> {
+                        binding.downloadPercent.visibility = View.GONE
+                        binding.downloadProgress.visibility = View.GONE
+                        binding.btnDownloadAction.setImageResource(R.drawable.ic_download)
+                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.text_secondary))
+                    }
+                }
+            }
+        }
+
+        companion object {
+            private val DIFF = object : DiffUtil.ItemCallback<ChapterRowUi>() {
+                override fun areItemsTheSame(oldItem: ChapterRowUi, newItem: ChapterRowUi): Boolean =
+                    oldItem.chapter.id == newItem.chapter.id
+
+                override fun areContentsTheSame(oldItem: ChapterRowUi, newItem: ChapterRowUi): Boolean =
+                    oldItem.name == newItem.name &&
+                        oldItem.metaText == newItem.metaText &&
+                        oldItem.isRead == newItem.isRead &&
+                        oldItem.isNext == newItem.isNext &&
+                        oldItem.downloadState == newItem.downloadState &&
+                        oldItem.downloadPercent == newItem.downloadPercent
+            }
+        }
     }
 
     companion object {

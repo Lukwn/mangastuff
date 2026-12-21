@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import {
@@ -32,18 +32,24 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
   const [openActions, setOpenActions] = useState<number | null>(null);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [chapterQuery, setChapterQuery] = useState('');
 
   useDownloadStatusSync(downloadStatus.data);
 
-  const visible = useMemo(
-    () => visibleChapters(chapters, settings.chaptersDescending, settings.hideRead),
-    [chapters, settings.chaptersDescending, settings.hideRead],
-  );
-  const readCount = chapters.filter((chapter) => chapter.isRead).length;
+  const visible = useMemo(() => {
+    const base = visibleChapters(chapters, settings.chaptersDescending, settings.hideRead);
+    const q = chapterQuery.trim().toLowerCase();
+    return q ? base.filter((ch) => ch.name.toLowerCase().includes(q)) : base;
+  }, [chapters, settings.chaptersDescending, settings.hideRead, chapterQuery]);
+  const readCount = useMemo(() => chapters.filter((chapter) => chapter.isRead).length, [chapters]);
   // Lowest reading position still unread: any chapter after it has unread ones before.
-  const firstUnreadOrder = chapters.reduce(
-    (lowest, chapter) => (chapter.isRead ? lowest : Math.min(lowest, chapter.sourceOrder)),
-    Number.POSITIVE_INFINITY,
+  const firstUnreadOrder = useMemo(
+    () =>
+      chapters.reduce(
+        (lowest, chapter) => (chapter.isRead ? lowest : Math.min(lowest, chapter.sourceOrder)),
+        Number.POSITIVE_INFINITY,
+      ),
+    [chapters],
   );
 
   const queuedByChapter = useMemo(() => {
@@ -81,10 +87,52 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
     [chapters, queuedByChapter],
   );
 
-  const update = (ids: number[], patch: ChapterPatch) => {
-    if (ids.length > 0) updateChapters.mutate({ ids, patch });
-    setOpenActions(null);
-  };
+  const update = useCallback(
+    (ids: number[], patch: ChapterPatch) => {
+      if (ids.length > 0) updateChapters.mutate({ ids, patch });
+      setOpenActions(null);
+    },
+    [updateChapters],
+  );
+
+  const handleToggleActions = useCallback(
+    (id: number) => setOpenActions((current) => (current === id ? null : id)),
+    [],
+  );
+  const handleToggleRead = useCallback(
+    (chapter: ChapterListItemFragment) =>
+      update([chapter.id], chapter.isRead ? { isRead: false, lastPageRead: 0 } : { isRead: true }),
+    [update],
+  );
+  const handleToggleBookmark = useCallback(
+    (chapter: ChapterListItemFragment) => update([chapter.id], { isBookmarked: !chapter.isBookmarked }),
+    [update],
+  );
+  const handleMarkPreviousRead = useCallback(
+    (chapter: ChapterListItemFragment) => update(unreadBefore(chapters, chapter), { isRead: true }),
+    [chapters, update],
+  );
+  const handleDownloadChapter = useCallback(
+    (id: number) => {
+      enqueue.mutate([id]);
+      setOpenActions(null);
+    },
+    [enqueue],
+  );
+  const handleCancelChapter = useCallback(
+    (id: number) => {
+      dequeue.mutate([id]);
+      setOpenActions(null);
+    },
+    [dequeue],
+  );
+  const handleDeleteChapter = useCallback(
+    (id: number) => {
+      deleteDownloaded.mutate([id]);
+      setOpenActions(null);
+    },
+    [deleteDownloaded],
+  );
 
   const enqueueIds = (ids: number[]) => {
     if (ids.length > 0) enqueue.mutate(ids);
@@ -121,8 +169,8 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
             }}
             className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
               downloadMenuOpen
-                ? 'border-neutral-200 bg-neutral-100 text-black'
-                : 'border-neutral-800 text-neutral-300 hover:text-white'
+                ? 'border-indigo-400 bg-indigo-500 text-white'
+                : 'border-[#2B2B3F] text-neutral-300 hover:border-indigo-500/50 hover:text-white'
             }`}
           >
             Descargar
@@ -134,8 +182,8 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
           onClick={() => settings.setHideRead(!settings.hideRead)}
           className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
             settings.hideRead
-              ? 'border-neutral-200 bg-neutral-100 text-black'
-              : 'border-neutral-800 text-neutral-300 hover:text-white'
+              ? 'border-indigo-400 bg-indigo-500 text-white'
+              : 'border-[#2B2B3F] text-neutral-300 hover:border-indigo-500/50 hover:text-white'
           }`}
         >
           Ocultar leídos
@@ -145,11 +193,22 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
           onClick={settings.toggleChaptersDescending}
           aria-label={settings.chaptersDescending ? 'Más recientes primero' : 'Más antiguos primero'}
           title={settings.chaptersDescending ? 'Más recientes primero' : 'Más antiguos primero'}
-          className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white"
+          className="rounded-md border border-[#2B2B3F] px-3 py-1.5 text-sm text-neutral-300 hover:border-indigo-500/50 hover:text-white"
         >
           {settings.chaptersDescending ? '↓ Recientes' : '↑ Antiguos'}
         </button>
       </div>
+
+      {chapters.length >= 25 && (
+        <input
+          type="search"
+          aria-label="Filtrar capítulos"
+          placeholder="Filtrar capítulo (ej. 120)…"
+          value={chapterQuery}
+          onChange={(event) => setChapterQuery(event.target.value)}
+          className="w-full rounded-lg border border-[#2B2B3F] bg-[#161621] px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-indigo-400 focus:outline-none sm:max-w-xs"
+        />
+      )}
 
       {downloadMenuOpen && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-neutral-900 bg-neutral-950/70 p-3">
@@ -225,10 +284,14 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
 
       {visible.length === 0 ? (
         <p className="py-10 text-center text-sm text-neutral-500">
-          {chapters.length === 0 ? 'Este manga no tiene capítulos.' : 'Todos los capítulos están leídos.'}
+          {chapters.length === 0
+            ? 'Este manga no tiene capítulos.'
+            : chapterQuery.trim()
+              ? 'No hay capítulos que coincidan con el filtro.'
+              : 'Todos los capítulos están leídos.'}
         </p>
       ) : (
-        <ul className="divide-y divide-neutral-900">
+        <ul className="divide-y divide-[#222232]">
           {visible.map((chapter) => {
             const queueItem = queuedByChapter.get(chapter.id);
             return (
@@ -239,25 +302,14 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
                 isNext={chapter.id === nextChapterId}
                 queueItem={queueItem}
                 actionsOpen={openActions === chapter.id}
-                onToggleActions={() => setOpenActions((current) => (current === chapter.id ? null : chapter.id))}
-                onToggleRead={() =>
-                  update([chapter.id], chapter.isRead ? { isRead: false, lastPageRead: 0 } : { isRead: true })
-                }
-                onToggleBookmark={() => update([chapter.id], { isBookmarked: !chapter.isBookmarked })}
-                onMarkPreviousRead={() => update(unreadBefore(chapters, chapter), { isRead: true })}
+                onToggleActions={handleToggleActions}
+                onToggleRead={handleToggleRead}
+                onToggleBookmark={handleToggleBookmark}
+                onMarkPreviousRead={handleMarkPreviousRead}
                 hasUnreadBefore={firstUnreadOrder < chapter.sourceOrder}
-                onDownload={() => {
-                  enqueue.mutate([chapter.id]);
-                  setOpenActions(null);
-                }}
-                onCancelDownload={() => {
-                  dequeue.mutate([chapter.id]);
-                  setOpenActions(null);
-                }}
-                onDeleteDownload={() => {
-                  deleteDownloaded.mutate([chapter.id]);
-                  setOpenActions(null);
-                }}
+                onDownload={handleDownloadChapter}
+                onCancelDownload={handleCancelChapter}
+                onDeleteDownload={handleDeleteChapter}
               />
             );
           })}
@@ -274,16 +326,16 @@ interface ChapterRowProps {
   queueItem: DownloadQueueItem | undefined;
   actionsOpen: boolean;
   hasUnreadBefore: boolean;
-  onToggleActions: () => void;
-  onToggleRead: () => void;
-  onToggleBookmark: () => void;
-  onMarkPreviousRead: () => void;
-  onDownload: () => void;
-  onCancelDownload: () => void;
-  onDeleteDownload: () => void;
+  onToggleActions: (id: number) => void;
+  onToggleRead: (chapter: ChapterListItemFragment) => void;
+  onToggleBookmark: (chapter: ChapterListItemFragment) => void;
+  onMarkPreviousRead: (chapter: ChapterListItemFragment) => void;
+  onDownload: (id: number) => void;
+  onCancelDownload: (id: number) => void;
+  onDeleteDownload: (id: number) => void;
 }
 
-function ChapterRow({
+const ChapterRow = memo(function ChapterRow({
   mangaId,
   chapter,
   isNext,
@@ -322,12 +374,12 @@ function ChapterRow({
       <div className="flex items-center gap-1">
         <Link
           to={`/manga/${mangaId}/chapter/${chapter.id}`}
-          className={`min-w-0 flex-1 rounded-md px-2 py-3 hover:bg-neutral-900 ${
+          className={`min-w-0 flex-1 rounded-md px-2 py-3 hover:bg-[#1A1A28] ${
             chapter.isRead ? 'text-neutral-500' : 'text-neutral-100'
           }`}
         >
           <span className="flex items-center gap-2">
-            {isNext && <span aria-label="Siguiente para leer" className="size-1.5 shrink-0 rounded-full bg-neutral-100" />}
+            {isNext && <span aria-label="Siguiente para leer" className="size-2 shrink-0 rounded-full bg-indigo-400" />}
             {chapter.isBookmarked && (
               <span aria-label="Marcador" className="text-amber-400">
                 ★
@@ -358,30 +410,30 @@ function ChapterRow({
         ) : isQueued ? (
           <button
             type="button"
-            onClick={onCancelDownload}
+            onClick={() => onCancelDownload(chapter.id)}
             aria-label={`Cancelar descarga de ${chapter.name}`}
             title="Cancelar descarga"
-            className="flex size-10 shrink-0 items-center justify-center rounded-md text-xs text-neutral-300 tabular-nums hover:bg-neutral-900 hover:text-white"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md text-xs text-indigo-300 tabular-nums hover:bg-[#1A1A28] hover:text-white"
           >
             {downloadPercent}
           </button>
         ) : isError ? (
           <button
             type="button"
-            onClick={onDownload}
+            onClick={() => onDownload(chapter.id)}
             aria-label={`Reintentar descarga de ${chapter.name}`}
             title="Error al descargar · Reintentar"
-            className="flex size-10 shrink-0 items-center justify-center rounded-md text-sm font-semibold text-amber-400 hover:bg-neutral-900"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md text-sm font-semibold text-amber-400 hover:bg-[#1A1A28]"
           >
             !
           </button>
         ) : (
           <button
             type="button"
-            onClick={onDownload}
+            onClick={() => onDownload(chapter.id)}
             aria-label={`Descargar ${chapter.name}`}
             title="Descargar en el servidor"
-            className="flex size-10 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-900 hover:text-white"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-[#1A1A28] hover:text-white"
           >
             ↓
           </button>
@@ -391,33 +443,35 @@ function ChapterRow({
           type="button"
           aria-expanded={actionsOpen}
           aria-label={`Acciones de ${chapter.name}`}
-          onClick={onToggleActions}
-          className="flex size-10 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-900 hover:text-white"
+          onClick={() => onToggleActions(chapter.id)}
+          className="flex size-10 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-[#1A1A28] hover:text-white"
         >
           ⋯
         </button>
       </div>
       {actionsOpen && (
         <div className="flex flex-wrap gap-2 px-2 pb-3">
-          <ActionButton onClick={onToggleRead}>
+          <ActionButton onClick={() => onToggleRead(chapter)}>
             {chapter.isRead ? 'Marcar como no leído' : 'Marcar como leído'}
           </ActionButton>
-          {hasUnreadBefore && <ActionButton onClick={onMarkPreviousRead}>Marcar anteriores como leídos</ActionButton>}
-          <ActionButton onClick={onToggleBookmark}>
+          {hasUnreadBefore && (
+            <ActionButton onClick={() => onMarkPreviousRead(chapter)}>Marcar anteriores como leídos</ActionButton>
+          )}
+          <ActionButton onClick={() => onToggleBookmark(chapter)}>
             {chapter.isBookmarked ? 'Quitar marcador' : 'Añadir marcador'}
           </ActionButton>
           {chapter.isDownloaded ? (
-            <ActionButton onClick={onDeleteDownload}>Borrar descarga</ActionButton>
+            <ActionButton onClick={() => onDeleteDownload(chapter.id)}>Borrar descarga</ActionButton>
           ) : isQueued ? (
-            <ActionButton onClick={onCancelDownload}>Cancelar descarga</ActionButton>
+            <ActionButton onClick={() => onCancelDownload(chapter.id)}>Cancelar descarga</ActionButton>
           ) : (
-            <ActionButton onClick={onDownload}>Descargar capítulo</ActionButton>
+            <ActionButton onClick={() => onDownload(chapter.id)}>Descargar capítulo</ActionButton>
           )}
         </div>
       )}
     </li>
   );
-}
+});
 
 function ActionButton({
   onClick,

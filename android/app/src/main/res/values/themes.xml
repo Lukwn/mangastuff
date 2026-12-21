@@ -4,22 +4,28 @@
         <item name="colorPrimary">@color/accent</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">@color/accent_soft</item>
-        <item name="colorOnPrimaryContainer">@color/text_primary</item>
-        <item name="colorSecondary">@color/accent</item>
+        <item name="colorOnPrimaryContainer">@color/accent_light</item>
+        <item name="colorSecondary">@color/accent_light</item>
         <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSecondaryContainer">@color/accent_soft</item>
+        <item name="colorOnSecondaryContainer">@color/text_primary</item>
         <item name="colorSurface">@color/bg_surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="colorSurfaceVariant">@color/bg_elevated</item>
         <item name="colorOnSurfaceVariant">@color/text_secondary</item>
         <item name="colorOutline">@color/border_subtle</item>
         <item name="colorError">@color/danger</item>
-        <item name="android:windowBackground">@color/bg_black</item>
-        <item name="android:colorBackground">@color/bg_black</item>
-        <item name="android:statusBarColor">@color/bg_black</item>
+        <item name="android:windowBackground">@color/bg_app</item>
+        <item name="android:colorBackground">@color/bg_app</item>
+        <item name="android:statusBarColor">@color/bg_app</item>
         <item name="android:navigationBarColor">@color/bg_surface</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.LectorManga.BottomSheet</item>
+    </style>
+
+    <style name="Widget.LectorManga.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/accent_soft</item>
     </style>
 
     <style name="Theme.LectorManga.Reader" parent="Theme.LectorManga">

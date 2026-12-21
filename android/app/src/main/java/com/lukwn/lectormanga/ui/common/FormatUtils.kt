@@ -7,6 +7,10 @@ import java.util.Locale
 
 object FormatUtils {
     private val diacritics = Regex("\\p{Mn}+")
+    private val esLocale = Locale("es", "ES")
+    private val uploadDateFormat = ThreadLocal.withInitial {
+        SimpleDateFormat("dd/MM/yyyy", esLocale)
+    }
 
     fun normalizeForSearch(input: String): String {
         val decomposed = Normalizer.normalize(input, Normalizer.Form.NFD)
@@ -25,7 +29,7 @@ object FormatUtils {
 
     fun formatUploadDateMs(millis: Long): String {
         if (millis <= 0L) return ""
-        return SimpleDateFormat("dd/MM/yyyy", Locale("es", "ES")).format(Date(millis))
+        return uploadDateFormat.get()?.format(Date(millis)).orEmpty()
     }
 
     fun stripHtml(input: String?): String {

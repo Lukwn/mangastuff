@@ -5,9 +5,9 @@ export default defineConfig({
   headLinkOptions: { preset: '2023' },
   preset: {
     ...minimal2023Preset,
-    // Pure black behind maskable/apple icons to match the reader background.
-    maskable: { ...minimal2023Preset.maskable, resizeOptions: { background: '#000000' } },
-    apple: { ...minimal2023Preset.apple, resizeOptions: { background: '#000000' } },
+    // Match the icon charcoal background behind maskable/apple icons.
+    maskable: { ...minimal2023Preset.maskable, resizeOptions: { background: '#111118' } },
+    apple: { ...minimal2023Preset.apple, resizeOptions: { background: '#111118' } },
   },
   images: ['public/icon.svg'],
 });

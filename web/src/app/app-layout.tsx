@@ -97,11 +97,14 @@ export function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header
-        className="sticky top-0 z-10 hidden border-b border-neutral-800 bg-black/90 backdrop-blur sm:block"
+        className="sticky top-0 z-10 hidden border-b border-[#262638] bg-[#161621]/92 backdrop-blur sm:block"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <nav className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2">
-          <span className="mr-4 font-semibold tracking-tight">Lector</span>
+          <NavLink to="/" end className="mr-4 inline-flex items-center gap-2 font-semibold tracking-tight text-white">
+            <img src="/icon.svg" alt="" className="size-7 rounded-lg" />
+            <span>Lector</span>
+          </NavLink>
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
@@ -109,7 +112,7 @@ export function AppLayout() {
               end={item.end}
               className={({ isActive }) =>
                 `rounded-md px-3 py-1.5 text-sm transition-colors ${
-                  isActive ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:text-white'
+                  isActive ? 'bg-indigo-500/20 text-indigo-300' : 'text-neutral-400 hover:bg-[#202030] hover:text-white'
                 }`
               }
             >
@@ -120,13 +123,13 @@ export function AppLayout() {
             to="/downloads"
             className={({ isActive }) =>
               `inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
-                isActive ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:text-white'
+                isActive ? 'bg-indigo-500/20 text-indigo-300' : 'text-neutral-400 hover:bg-[#202030] hover:text-white'
               }`
             }
           >
             <span>Descargas</span>
             {queueCount > 0 && (
-              <span className="rounded-full bg-neutral-100 px-1.5 text-[11px] font-semibold text-black tabular-nums">
+              <span className="rounded-full bg-indigo-500 px-1.5 text-[11px] font-semibold text-white tabular-nums">
                 {queueCount}
               </span>
             )}
@@ -135,7 +138,7 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => setAccountOpen(true)}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-neutral-400 transition-colors hover:bg-neutral-900 hover:text-white"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-neutral-400 transition-colors hover:bg-[#202030] hover:text-white"
             >
               {USER_ICON}
               <span>Mi cuenta</span>
@@ -169,7 +172,7 @@ export function AppLayout() {
 
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-800/90 bg-black/92 backdrop-blur sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#262638] bg-[#161621]/95 backdrop-blur sm:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className={`grid ${hasSession ? 'grid-cols-5' : 'grid-cols-4'}`}>
@@ -182,7 +185,7 @@ export function AppLayout() {
                 `flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 ${
                   hasSession ? 'text-[10px]' : 'text-[11px]'
                 } font-medium transition-colors ${
-                  isActive ? 'text-white' : 'text-neutral-400 active:text-neutral-200'
+                  isActive ? 'text-indigo-400' : 'text-neutral-400 active:text-neutral-200'
                 }`
               }
             >

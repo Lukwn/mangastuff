@@ -67,8 +67,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (refreshing) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-black px-4 text-sm text-neutral-400">
-        Comprobando sesión…
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#111118] px-4 text-sm text-neutral-400">
+        <img src="/icon.svg" alt="" className="size-12 rounded-xl" />
+        <span>Comprobando sesión…</span>
       </div>
     );
   }
@@ -100,9 +101,10 @@ function LoginScreen() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-black px-4 py-8">
-      <div className="w-full max-w-sm space-y-6 rounded-xl border border-neutral-800 bg-neutral-950 p-6">
-        <div className="space-y-1">
+    <div className="flex min-h-dvh items-center justify-center bg-[#111118] px-4 py-8">
+      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-[#2B2B3F] bg-[#161621] p-6">
+        <div className="flex flex-col items-center space-y-2 text-center">
+          <img src="/icon.svg" alt="Lector Manga" className="size-16 rounded-2xl shadow-lg shadow-indigo-950/50" />
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-100">Lector</h1>
           <p className="text-sm text-neutral-400">Inicia sesión para acceder a tu biblioteca.</p>
         </div>
@@ -117,7 +119,7 @@ function LoginScreen() {
               autoCapitalize="none"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
-              className="w-full rounded-md border border-neutral-800 bg-black px-3 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#2B2B3F] bg-[#111118] px-3 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-indigo-400 focus:outline-none"
             />
           </label>
 
@@ -129,7 +131,7 @@ function LoginScreen() {
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-md border border-neutral-800 bg-black px-3 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#2B2B3F] bg-[#111118] px-3 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-indigo-400 focus:outline-none"
             />
           </label>
 
@@ -142,7 +144,7 @@ function LoginScreen() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-md bg-neutral-100 px-4 py-2.5 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
+            className="w-full rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-400 disabled:opacity-50"
           >
             {submitting ? 'Entrando…' : 'Iniciar sesión'}
           </button>
