@@ -1,0 +1,9 @@
+// Central query keys. Roots are distinct on purpose: invalidating chapter metadata
+// must never refetch page lists (that would re-scrape the source).
+export const queryKeys = {
+  aboutServer: ['aboutServer'] as const,
+  categories: ['categories'] as const,
+  chapter: (chapterId: number) => ['chapter', chapterId] as const,
+  chapterPages: (chapterId: number) => ['chapterPages', chapterId] as const,
+  mangaChapters: (mangaId: number) => ['mangaChapters', mangaId] as const,
+};

@@ -64,6 +64,23 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Página actual en cascada vía IntersectionObserver.
 - Atajos: flechas, A/D, espacio, F (pantalla completa), M (cambio de modo). Zonas táctiles configurables.
 
+### Implementación actual (`web/src/features/reader/`)
+
+- `reader-page.tsx` carga capítulo + páginas y monta `ReaderSession` con `key={chapterId}`: todo el estado se reinicia por capítulo.
+- `image-preloader.ts`: descarga **y decodifica** una ventana priorizada (concurrencia 3); lo que sale de la ventana se cancela o se libera. La `<img>` solo se monta cuando su imagen está decodificada.
+- `cascade/`: cada página tiene siempre un contenedor con `aspect-ratio` (tamaño estimado 720×1040 hasta conocer el real), de modo que desmontar imágenes no mueve el scroll. Ventana montada: actual −1 … actual + `preloadAhead`.
+- **Compensación de scroll manual**: al conocer el tamaño real de una página que está entera por encima del viewport (tolerancia 1 px), se hace `scrollBy` con la diferencia. `overflow-anchor` se desactiva porque Safari (iPad) no lo soporta.
+- **Inicio/Fin los gestiona el lector** (`goToPage`): los saltos nativos calculan el destino con alturas estimadas y se quedan cortos cuando llegan las reales.
+- El panel de fin de capítulo cuenta como "última página" para la línea de página actual (45 % del viewport); si no, tras un salto al final nunca se marcaría como leído.
+- Progreso (`use-reader-progress.ts`): `lastPageRead` en base 0 con *debounce* de 1,5 s, *flush* con `keepalive` al salir/ocultar la pestaña, `isRead: true` al llegar a la última página (nunca se desmarca al volver atrás).
+- A 3 páginas del final se resuelve la lista de páginas del siguiente capítulo y se decodifican sus 2 primeras: el cambio de capítulo es instantáneo.
+- Ajustes persistentes (Zustand, `localStorage` `lector.reader-settings`): modo de ancho (ajustar a ancho / ancho máximo / original), ancho máximo y páginas precargadas.
+
+### Probar el lector
+
+- `node scripts/seed-test-manga.mjs` genera un webtoon sintético (3 capítulos, páginas de alturas distintas con la etiqueta "C1 P03") en `infra/data/local`, montado como fuente local de Suwayomi. Para registrarlo: `fetchSourceManga(source: "0", type: POPULAR, page: 1)` y luego `fetchMangaAndChapters`.
+- El panel del navegador de la app no genera *frames* si la ventana no está en primer plano (`requestAnimationFrame`, IntersectionObserver y `img.decode()` no avanzan): para verificar el lector usar un navegador headless real (p. ej. Edge con `playwright-core`).
+
 ## Convenciones de código
 
 - **Idioma:** código, identificadores, comentarios y **commits en inglés**; documentación (`*.md`) en **español**.

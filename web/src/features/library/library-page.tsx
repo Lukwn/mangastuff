@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { CategoriesDocument } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
+import { queryKeys } from '../../lib/query-keys';
 
 // Scaffold: proves the GraphQL path end to end (Vite proxy -> Suwayomi -> typed result).
 export function LibraryPage() {
   const categories = useQuery({
-    queryKey: ['categories'],
+    queryKey: queryKeys.categories,
     queryFn: ({ signal }) => execute(CategoriesDocument, undefined, { signal }),
   });
 

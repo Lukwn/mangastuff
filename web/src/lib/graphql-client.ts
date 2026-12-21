@@ -38,6 +38,8 @@ export class HttpError extends Error {
 
 export interface ExecuteOptions {
   signal?: AbortSignal;
+  /** Let the request outlive the page (e.g. saving progress on pagehide). */
+  keepalive?: boolean;
 }
 
 // Operations without variables get `Exact<{ [key: string]: never }>` from codegen.
@@ -59,6 +61,7 @@ export async function execute<TResult, TVariables>(
     },
     body: JSON.stringify({ query: document.toString(), variables }),
     signal: options?.signal,
+    keepalive: options?.keepalive,
   });
 
   let body: GraphQLResponse<TResult>;

@@ -32,6 +32,12 @@ pnpm --dir web dev
 
 La app queda en http://localhost:5173 y Vite redirige `/api` a Suwayomi.
 
+Para tener algo que leer sin instalar extensiones, genera el webtoon de prueba en la fuente local:
+
+```powershell
+node scripts/seed-test-manga.mjs
+```
+
 Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se publica: solo Suwayomi lo usa por la red interna de Compose.
 
 ## Estado
@@ -39,5 +45,7 @@ Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se pu
 - [x] Fase 1 · Arquitectura, `CLAUDE.md`, compose de desarrollo
 - [x] Fase 1 · Introspección del esquema GraphQL (Suwayomi v2.4.2373) y codegen (`web/`)
 - [x] Frontend · Scaffold (Vite + React + Tailwind + PWA, router, cliente GraphQL)
-- [ ] Frontend: lector, biblioteca, búsqueda, ficha, sincronización de progreso
+- [x] Lector · Modo cascada vertical (precarga acotada, progreso sincronizado, capítulo siguiente instantáneo)
+- [ ] Lector · Página simple y doble página (LTR/RTL), zonas táctiles configurables, tecla M
+- [ ] Frontend: biblioteca, búsqueda, ficha
 - [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64

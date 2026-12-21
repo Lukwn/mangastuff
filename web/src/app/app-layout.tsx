@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet } from 'react-router';
 import { AboutServerDocument } from '../graphql/generated/graphql';
 import { execute } from '../lib/graphql-client';
+import { queryKeys } from '../lib/query-keys';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Biblioteca', end: true },
@@ -11,7 +12,7 @@ const NAV_ITEMS = [
 
 export function AppLayout() {
   const about = useQuery({
-    queryKey: ['aboutServer'],
+    queryKey: queryKeys.aboutServer,
     queryFn: ({ signal }) => execute(AboutServerDocument, undefined, { signal }),
     staleTime: Infinity,
   });

@@ -47,6 +47,9 @@ services:
       JAVA_TOOL_OPTIONS: ${SUWAYOMI_JAVA_TOOL_OPTIONS:-}
     volumes:
       - suwayomi-data:/home/suwayomi/.local/share/Tachidesk
+      # Local source ("Local source", id 0): folders/CBZ dropped here show up in Suwayomi.
+      # Dev only; scripts/seed-test-manga.mjs writes a test webtoon here. Git-ignored.
+      - ./data/local:/home/suwayomi/.local/share/Tachidesk/local
     healthcheck:
       # Ubuntu-based image: bash TCP probe, no curl dependency.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4567"]
