@@ -1,13 +1,30 @@
 @import "tailwindcss";
 
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   html,
   body {
     background-color: #000000;
     color: var(--color-neutral-100);
+    overflow-x: clip;
   }
 
   body {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent iOS Safari / PWA auto-zoom when focusing inputs or selects on touch screens. */
+  @media (pointer: coarse) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 }

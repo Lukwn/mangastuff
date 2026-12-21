@@ -97,7 +97,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+      className={`rounded-md px-2.5 py-1.5 text-xs transition-colors sm:px-3 sm:text-sm ${
         primary
           ? 'bg-neutral-100 font-medium text-black hover:bg-white'
           : 'border border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'

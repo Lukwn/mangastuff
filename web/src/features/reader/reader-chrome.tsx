@@ -70,11 +70,11 @@ export function ReaderChrome({
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
         onPointerDown={onInteract}
       >
-        <div className="mx-auto flex max-w-4xl items-center gap-3 px-3 py-2">
+        <div className="mx-auto flex max-w-4xl items-center gap-2 px-2 py-2 sm:gap-3 sm:px-3">
           <Link
             to={`/manga/${mangaId}`}
             aria-label="Volver a la ficha"
-            className="rounded-md px-2 py-1 text-lg text-neutral-300 hover:bg-neutral-800 hover:text-white"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md text-lg text-neutral-300 hover:bg-neutral-800 hover:text-white"
           >
             ←
           </Link>
@@ -127,9 +127,12 @@ export function ReaderChrome({
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         onPointerDown={onInteract}
       >
-        <div className={`mx-auto flex max-w-4xl items-center gap-3 px-3 py-2 text-sm ${rtl ? 'flex-row-reverse' : ''}`}>
-          <ChapterLink mangaId={mangaId} chapter={previous} label={rtl ? 'Anterior ›' : '‹ Anterior'} />
-          <div className={`flex min-w-0 flex-1 items-center gap-3 ${rtl ? 'flex-row-reverse' : ''}`}>
+        <div
+          className={`mx-auto flex max-w-4xl flex-col gap-1.5 px-3 py-2 text-sm sm:flex-row sm:items-center sm:gap-3 ${
+            rtl ? 'sm:flex-row-reverse' : ''
+          }`}
+        >
+          <div className={`flex min-w-0 flex-1 items-center gap-3 sm:order-2 ${rtl ? 'flex-row-reverse' : ''}`}>
             <input
               type="range"
               aria-label="Página"
@@ -140,13 +143,28 @@ export function ReaderChrome({
               dir={rtl ? 'rtl' : 'ltr'}
               onChange={(event) => onSeek(Number(event.target.value))}
               onPointerUp={blurAfterPointer}
-              className="min-w-0 flex-1 accent-neutral-200"
+              className="h-8 min-w-0 flex-1 accent-neutral-200 sm:h-auto"
             />
             <span className="shrink-0 tabular-nums text-neutral-300" data-testid="page-indicator">
               {pageLabel}
             </span>
           </div>
-          <ChapterLink mangaId={mangaId} chapter={next} label={rtl ? '‹ Siguiente' : 'Siguiente ›'} />
+          <div
+            className={`flex items-center justify-between gap-2 sm:contents ${rtl ? 'flex-row-reverse' : ''}`}
+          >
+            <ChapterLink
+              mangaId={mangaId}
+              chapter={previous}
+              label={rtl ? 'Anterior ›' : '‹ Anterior'}
+              className="sm:order-1"
+            />
+            <ChapterLink
+              mangaId={mangaId}
+              chapter={next}
+              label={rtl ? '‹ Siguiente' : 'Siguiente ›'}
+              className="sm:order-3"
+            />
+          </div>
         </div>
       </footer>
     </>
@@ -157,20 +175,26 @@ function ChapterLink({
   mangaId,
   chapter,
   label,
+  className = '',
 }: {
   mangaId: number;
   chapter: ChapterListItemFragment | undefined;
   label: string;
+  className?: string;
 }) {
   if (!chapter) {
-    return <span className="w-24 shrink-0 px-2 py-1 text-center text-neutral-700">{label}</span>;
+    return (
+      <span className={`min-w-24 shrink-0 px-2 py-1.5 text-center text-neutral-700 sm:w-24 sm:py-1 ${className}`}>
+        {label}
+      </span>
+    );
   }
   return (
     <Link
       to={`/manga/${mangaId}/chapter/${chapter.id}`}
       replace
       title={chapter.name}
-      className="w-24 shrink-0 rounded-md px-2 py-1 text-center text-neutral-300 hover:bg-neutral-800 hover:text-white"
+      className={`min-w-24 shrink-0 rounded-md px-2 py-1.5 text-center text-neutral-300 hover:bg-neutral-800 hover:text-white sm:w-24 sm:py-1 ${className}`}
     >
       {label}
     </Link>

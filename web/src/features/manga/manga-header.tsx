@@ -36,7 +36,7 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
   const longDescription = description !== undefined && (description.length > 240 || description.split('\n').length > 3);
 
   return (
-    <header className="relative isolate -mx-4 -mt-6 overflow-hidden px-4 pt-6 pb-2">
+    <header className="relative isolate -mx-4 -mt-4 overflow-hidden px-4 pt-4 pb-2 sm:-mt-6 sm:pt-6">
       {/* Blurred cover as backdrop, faded into the page background. */}
       {manga.thumbnailUrl && !coverFailed && (
         <div aria-hidden="true" className="absolute inset-0 -z-10">
@@ -45,31 +45,42 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
         </div>
       )}
 
-      <Link to="/library" className="text-sm text-neutral-400 hover:text-white">
+      <Link to="/library" className="inline-flex min-h-9 items-center text-sm text-neutral-400 hover:text-white">
         ← Biblioteca
       </Link>
 
-      <div className="mt-4 flex flex-col gap-5 sm:flex-row">
-        <div className="mx-auto w-40 shrink-0 sm:mx-0 sm:w-48">
-          <div className="aspect-[2/3] overflow-hidden rounded-lg bg-neutral-900 shadow-2xl">
-            {manga.thumbnailUrl && !coverFailed ? (
-              <img
-                src={manga.thumbnailUrl}
-                alt={`Portada de ${manga.title}`}
-                onError={() => setCoverFailed(true)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-5xl font-semibold text-neutral-700">
-                {manga.title.slice(0, 1).toUpperCase()}
-              </div>
-            )}
+      <div className="mt-3 flex flex-col gap-4 sm:mt-4 sm:flex-row sm:gap-5">
+        <div className="flex items-start gap-4 sm:contents">
+          <div className="w-28 shrink-0 sm:w-48">
+            <div className="aspect-[2/3] overflow-hidden rounded-lg bg-neutral-900 shadow-2xl">
+              {manga.thumbnailUrl && !coverFailed ? (
+                <img
+                  src={manga.thumbnailUrl}
+                  alt={`Portada de ${manga.title}`}
+                  onError={() => setCoverFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-4xl font-semibold text-neutral-700 sm:text-5xl">
+                  {manga.title.slice(0, 1).toUpperCase()}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-2 pt-1 sm:hidden">
+            <h1 className="line-clamp-3 text-xl font-semibold leading-snug tracking-tight">{manga.title}</h1>
+            <p className="text-xs text-neutral-400">
+              {[authors.join(' · ') || null, STATUS_LABELS[manga.status], manga.source?.displayName]
+                .filter(Boolean)
+                .join(' — ')}
+            </p>
           </div>
         </div>
 
         <div className="min-w-0 flex-1 space-y-3">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{manga.title}</h1>
-          <p className="text-sm text-neutral-400">
+          <h1 className="hidden text-2xl font-semibold tracking-tight sm:block sm:text-3xl">{manga.title}</h1>
+          <p className="hidden text-sm text-neutral-400 sm:block">
             {[authors.join(' · ') || null, STATUS_LABELS[manga.status], manga.source?.displayName]
               .filter(Boolean)
               .join(' — ')}
@@ -79,7 +90,7 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
             {readTarget && (
               <Link
                 to={`/manga/${manga.id}/chapter/${readTarget.chapter.id}`}
-                className="max-w-full truncate rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white"
+                className="flex min-h-10 w-full items-center justify-center truncate rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white sm:w-auto sm:max-w-full"
               >
                 {readTarget.label}
               </Link>
@@ -89,7 +100,7 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
               aria-pressed={manga.inLibrary}
               disabled={setInLibrary.isPending}
               onClick={() => setInLibrary.mutate(!manga.inLibrary)}
-              className={`rounded-md border px-3 py-2 text-sm transition-colors disabled:opacity-50 ${
+              className={`min-h-10 rounded-md border px-3 py-2 text-sm transition-colors disabled:opacity-50 ${
                 manga.inLibrary
                   ? 'border-neutral-700 bg-neutral-800 text-white hover:bg-neutral-700'
                   : 'border-neutral-700 text-neutral-200 hover:bg-neutral-900'
@@ -101,7 +112,7 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
               <button
                 type="button"
                 onClick={() => setCategoriesOpen(true)}
-                className="rounded-md border border-neutral-700 px-3 py-2 text-sm text-neutral-200 hover:bg-neutral-900"
+                className="min-h-10 rounded-md border border-neutral-700 px-3 py-2 text-sm text-neutral-200 hover:bg-neutral-900"
                 title={categoryNames.length > 0 ? categoryNames.join(', ') : 'Default'}
               >
                 Categorías{categoryNames.length > 0 ? `: ${categoryNames.join(', ')}` : ''}
@@ -111,7 +122,7 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
-              className="rounded-md border border-neutral-700 px-3 py-2 text-sm text-neutral-200 hover:bg-neutral-900 disabled:opacity-50"
+              className="min-h-10 rounded-md border border-neutral-700 px-3 py-2 text-sm text-neutral-200 hover:bg-neutral-900 disabled:opacity-50"
             >
               {refreshing ? 'Actualizando…' : 'Actualizar'}
             </button>

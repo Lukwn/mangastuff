@@ -24,7 +24,8 @@ const SORT_OPTIONS: { value: LibrarySortBy; label: string }[] = [
   { value: 'unread', label: 'Sin leer' },
 ];
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5';
+const GRID =
+  'grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-3 sm:gap-y-5';
 
 export function LibraryPage() {
   const queryClient = useQueryClient();
@@ -145,12 +146,12 @@ export function LibraryPage() {
             aria-label="Buscar en la biblioteca"
             className="w-full rounded-md border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-sm placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none sm:mr-auto sm:w-64"
           />
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
             <select
               value={settings.sortBy}
               onChange={(event) => settings.setSortBy(event.target.value as LibrarySortBy)}
               aria-label="Ordenar por"
-              className="rounded-md border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm"
+              className="min-w-0 flex-1 rounded-md border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm sm:flex-none"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -184,7 +185,7 @@ export function LibraryPage() {
       </div>
 
       {tabs.length > 1 && (
-        <div role="tablist" aria-label="Categorías" className="-mx-4 flex gap-1 overflow-x-auto border-b border-neutral-900 px-4">
+        <div role="tablist" aria-label="Categorías" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto border-b border-neutral-900 px-4">
           {tabs.map((tab) => {
             const selected = tab.id === activeTab?.id;
             return (
@@ -194,7 +195,7 @@ export function LibraryPage() {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => selectTab(tab)}
-                className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors ${
+                className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors ${
                   selected ? 'border-neutral-100 text-white' : 'border-transparent text-neutral-500 hover:text-neutral-200'
                 }`}
               >

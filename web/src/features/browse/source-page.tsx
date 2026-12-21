@@ -9,7 +9,8 @@ import { SearchForm } from './search-form';
 import { SourceIcon } from './source-icon';
 import { dedupeById, languageLabel } from './source-utils';
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5';
+const GRID =
+  'grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-3 sm:gap-y-5';
 /** Start loading the next page this far before the end of the grid. */
 const LOAD_MORE_MARGIN = '800px';
 
@@ -98,7 +99,7 @@ export function SourcePage() {
             </Tab>
           )}
         </div>
-        <div className="min-w-64 flex-1">
+        <div className="w-full sm:w-auto sm:min-w-64 sm:flex-1">
           <SearchForm
             key={query}
             initialQuery={query}

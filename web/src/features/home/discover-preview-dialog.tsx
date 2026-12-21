@@ -56,7 +56,7 @@ export function DiscoverPreviewDialog({ media, libraryMatch, onClose }: Discover
         if (event.target === dialogRef.current) onClose();
       }}
       aria-labelledby="discover-preview-title"
-      className="m-auto w-[min(34rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 p-0 text-neutral-100 backdrop:bg-black/75"
+      className="m-0 mt-auto w-full max-w-none overflow-hidden rounded-t-2xl rounded-b-none border border-x-0 border-b-0 border-neutral-800 bg-neutral-950 p-0 pb-[env(safe-area-inset-bottom)] text-neutral-100 backdrop:bg-black/75 sm:m-auto sm:w-[min(34rem,calc(100vw-2rem))] sm:rounded-xl sm:border sm:pb-0"
     >
       <div className="relative max-h-[85dvh] overflow-y-auto">
         {media.bannerImage && (
@@ -70,7 +70,7 @@ export function DiscoverPreviewDialog({ media, libraryMatch, onClose }: Discover
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="absolute top-3 right-3 z-10 flex size-8 items-center justify-center rounded-full bg-black/70 text-sm text-neutral-300 backdrop-blur hover:bg-neutral-800 hover:text-white"
+          className="absolute top-3 right-3 z-10 flex size-10 items-center justify-center rounded-full bg-black/70 text-sm text-neutral-300 backdrop-blur hover:bg-neutral-800 hover:text-white"
         >
           ✕
         </button>

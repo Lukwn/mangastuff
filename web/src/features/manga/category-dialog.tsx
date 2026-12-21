@@ -63,7 +63,7 @@ export function CategoryDialog({ open, current, saving, onSave, onClose }: Categ
         if (event.target === dialogRef.current) onClose(); // backdrop click
       }}
       aria-labelledby="category-dialog-title"
-      className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-neutral-800 bg-neutral-950 p-0 text-neutral-100 backdrop:bg-black/70"
+      className="m-0 mt-auto w-full max-w-none rounded-t-2xl rounded-b-none border border-x-0 border-b-0 border-neutral-800 bg-neutral-950 p-0 pb-[env(safe-area-inset-bottom)] text-neutral-100 backdrop:bg-black/70 sm:m-auto sm:w-[min(24rem,calc(100vw-2rem))] sm:rounded-xl sm:border sm:pb-0"
     >
       <div className="space-y-4 p-5">
         <h2 id="category-dialog-title" className="text-lg font-semibold">

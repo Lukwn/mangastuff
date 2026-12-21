@@ -60,7 +60,7 @@ export function HomePage() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-semibold tracking-tight">Inicio</h1>
         <div className="w-full sm:w-80">
@@ -216,9 +216,9 @@ function LibraryRail({
         <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
         {action}
       </div>
-      <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
+      <ul className="no-scrollbar -mx-4 flex snap-x snap-proximity gap-2.5 overflow-x-auto px-4 pb-2 sm:gap-3">
         {mangas.map((manga) => (
-          <li key={manga.id} className="w-32 shrink-0 sm:w-36">
+          <li key={manga.id} className="w-28 shrink-0 snap-start sm:w-36">
             <MangaCard manga={manga} />
           </li>
         ))}
@@ -254,30 +254,46 @@ function FeaturedHero({
         </div>
       )}
 
-      <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:p-6">
-        <button
-          type="button"
-          onClick={onOpenPreview}
-          className="hidden w-28 shrink-0 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl sm:block md:w-32"
-        >
-          <div className="aspect-[2/3]">
-            {media.coverImage.large && (
-              <img src={media.coverImage.large} alt={`Portada de ${title}`} className="h-full w-full object-cover" />
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:gap-4 sm:p-6">
+        <div className="flex items-start gap-3 sm:contents">
+          <button
+            type="button"
+            onClick={onOpenPreview}
+            className="w-20 shrink-0 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl sm:w-28 md:w-32"
+          >
+            <div className="aspect-[2/3]">
+              {media.coverImage.large && (
+                <img src={media.coverImage.large} alt={`Portada de ${title}`} className="h-full w-full object-cover" />
+              )}
+            </div>
+          </button>
+
+          <div className="min-w-0 flex-1 space-y-1.5 sm:hidden">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300">
+              <span className="rounded-full border border-neutral-700 bg-black/50 px-2 py-0.5 font-medium">
+                Destacado
+              </span>
+              {media.averageScore !== null && <span>★ {media.averageScore}%</span>}
+              {originLabel(media.countryOfOrigin) && <span>{originLabel(media.countryOfOrigin)}</span>}
+            </div>
+            <h3 className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight">{title}</h3>
+            {media.genres.length > 0 && (
+              <p className="line-clamp-1 text-xs text-neutral-400">{media.genres.slice(0, 3).map(genreLabel).join(' · ')}</p>
             )}
           </div>
-        </button>
+        </div>
 
         <div className="min-w-0 flex-1 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300">
+          <div className="hidden flex-wrap items-center gap-2 text-xs text-neutral-300 sm:flex">
             <span className="rounded-full border border-neutral-700 bg-black/50 px-2 py-0.5 font-medium">
               Destacado
             </span>
             {media.averageScore !== null && <span>★ {media.averageScore}%</span>}
             {originLabel(media.countryOfOrigin) && <span>{originLabel(media.countryOfOrigin)}</span>}
           </div>
-          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h3>
+          <h3 className="hidden text-xl font-semibold tracking-tight sm:block sm:text-2xl">{title}</h3>
           {media.genres.length > 0 && (
-            <p className="text-xs text-neutral-400">{media.genres.slice(0, 4).map(genreLabel).join(' · ')}</p>
+            <p className="hidden text-xs text-neutral-400 sm:block">{media.genres.slice(0, 4).map(genreLabel).join(' · ')}</p>
           )}
           {synopsis && (
             <p className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-neutral-300">{synopsis}</p>
@@ -336,9 +352,9 @@ function DiscoverShelf({
         <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
         {subtitle && <p className="text-xs text-neutral-500">{subtitle}</p>}
       </div>
-      <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
+      <ul className="no-scrollbar -mx-4 flex snap-x snap-proximity gap-2.5 overflow-x-auto px-4 pb-2 sm:gap-3">
         {items.map((media) => (
-          <li key={media.id} className="w-32 shrink-0 sm:w-36">
+          <li key={media.id} className="w-28 shrink-0 snap-start sm:w-36">
             <DiscoverCard
               media={media}
               showOriginBadge={originFilter === 'ALL' && (media.countryOfOrigin === 'KR' || media.countryOfOrigin === 'CN')}
@@ -420,7 +436,7 @@ function DiscoverSkeleton() {
           <div className="h-5 w-40 animate-pulse rounded bg-neutral-900" />
           <div className="flex gap-3 overflow-hidden">
             {Array.from({ length: 8 }, (_, index) => (
-              <div key={index} className="w-32 shrink-0 space-y-2 sm:w-36">
+              <div key={index} className="w-28 shrink-0 space-y-2 sm:w-36">
                 <div className="aspect-[2/3] animate-pulse rounded-lg bg-neutral-900" />
                 <div className="h-3 w-3/4 animate-pulse rounded bg-neutral-900" />
               </div>
