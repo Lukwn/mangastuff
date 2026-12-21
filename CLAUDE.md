@@ -81,9 +81,18 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Entrada: `tap-zones.ts` (tercios; los laterales siguen la dirección; normal / invertidas / desactivadas; también en cascada), `paged/use-paged-gestures.ts` (toques, *swipe* horizontal solo con ajuste pantalla/ancho, rueda del ratón al llegar al borde) y `use-reader-keyboard.ts` (Esc funciona aunque el foco esté en un control).
 - HUD (`reader-chrome.tsx`): selector de capítulo, *scrubber* de página (invertido en RTL) y enlaces anterior/siguiente. Los controles pierden el foco tras usarlos con puntero, para que Espacio/flechas vuelvan al lector; mover el *scrubber* no oculta el HUD aunque la cascada haga scroll.
 
-### Probar el lector
+## Biblioteca (`web/src/features/library/`)
 
-- `node scripts/seed-test-manga.mjs` genera un webtoon sintético (3 capítulos, páginas de alturas distintas con la etiqueta "C1 P03"; la página 5 del capítulo 3 es apaisada para probar la detección de pliegos) en `infra/data/local`, montado como fuente local de Suwayomi. Para registrarlo: `fetchSourceManga(source: "0", type: POPULAR, page: 1)` y luego `fetchMangaAndChapters`.
+- Una sola query (`LibraryMangas`) trae toda la biblioteca con los ids de categoría de cada manga; pestañas, búsqueda, filtro "Sin leer" y orden se resuelven en cliente con funciones puras (`library-utils.ts`), así que cambiar de pestaña es instantáneo.
+- Los mangas sin categoría pertenecen a la categoría por defecto (`id: 0`, "Default"), que se oculta si está vacía salvo que sea la única (como Mihon).
+- La pestaña activa va en la URL (`?categoria=<id>`); orden, dirección y "Sin leer" se guardan en `localStorage` (`lector.library-settings`).
+- Búsqueda sin tildes ni mayúsculas (`normalizeForSearch`). Órdenes: alfabético, última lectura, último capítulo, fecha de añadido, sin leer; cada uno con su dirección natural.
+- Tarjeta: portada (`loading="lazy"`, con respaldo si falla), contador de no leídos y botón "continuar" al `firstUnreadChapter`.
+- Guardar progreso en el lector invalida `libraryMangas` para que los contadores estén al día al volver.
+
+### Probar el lector y la biblioteca
+
+- `node scripts/seed-test-manga.mjs` genera en `infra/data/local` (montado como fuente local de Suwayomi) el webtoon de prueba (3 capítulos, páginas de alturas distintas con la etiqueta "C1 P03"; la página 5 del capítulo 3 es apaisada para probar la detección de pliegos) y cuatro mangas pequeños con portada para la biblioteca. Para registrarlos: `fetchSourceManga(source: "0", type: POPULAR, page: 1)`, luego `fetchMangaAndChapters` y `updateMangas(patch: { inLibrary: true })`. Si una portada da 500 tras regenerar, `fetchManga` la refresca.
 - El panel del navegador de la app no genera *frames* si la ventana no está en primer plano (`requestAnimationFrame`, IntersectionObserver y `img.decode()` no avanzan): para verificar el lector usar un navegador headless real (p. ej. Edge con `playwright-core`).
 
 ## Convenciones de código

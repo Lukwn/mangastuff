@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Generates a synthetic webtoon for Suwayomi's local source, so the reader can be
-// tested without third-party extensions. No dependencies: writes PNGs by hand.
+// Generates synthetic mangas for Suwayomi's local source, so the reader and the library
+// can be tested without third-party extensions. No dependencies: writes PNGs by hand.
 //
 //   node scripts/seed-test-manga.mjs [outputDir]
 //
@@ -16,8 +16,19 @@ import { deflateSync } from 'node:zlib';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = resolve(process.argv[2] ?? join(repoRoot, 'infra', 'data', 'local'));
 
-const MANGA_TITLE = 'Webtoon de prueba';
-const CHAPTER_PAGE_COUNTS = [12, 8, 10];
+/** The first one is the reader test webtoon; the rest only populate the library. */
+const MANGAS = [
+  {
+    title: 'Webtoon de prueba',
+    chapterPageCounts: [12, 8, 10],
+    description: 'Webtoon sintético para probar el lector (orden, huecos y progreso).',
+  },
+  { title: 'Aventura de prueba', chapterPageCounts: [3, 3], description: 'Manga sintético para la biblioteca.' },
+  { title: 'Comedia de prueba', chapterPageCounts: [3], description: 'Manga sintético para la biblioteca.' },
+  { title: 'Drama de prueba', chapterPageCounts: [3, 3, 3], description: 'Manga sintético para la biblioteca.' },
+  { title: 'Misterio de prueba', chapterPageCounts: [3], description: 'Manga sintético para la biblioteca.' },
+];
+const COVER_SIZE = { width: 360, height: 540 };
 const PAGE_WIDTH = 720;
 const PAGE_HEIGHTS = [1600, 2200, 1100, 2800, 1800, 1400, 2500, 1200];
 /** Landscape pages (a two-page spread in the scan), as "chapter-page": tests spread detection. */
@@ -109,8 +120,8 @@ function drawText(rgb, width, text, originX, originY, scale) {
   });
 }
 
-function renderPage(chapter, page, globalIndex) {
-  const wide = WIDE_PAGES.has(`${chapter}-${page}`);
+function renderPage(chapter, page, globalIndex, allowWide) {
+  const wide = allowWide && WIDE_PAGES.has(`${chapter}-${page}`);
   const width = wide ? WIDE_PAGE_SIZE.width : PAGE_WIDTH;
   const height = wide ? WIDE_PAGE_SIZE.height : PAGE_HEIGHTS[globalIndex % PAGE_HEIGHTS.length];
   const hue = (globalIndex * 47) % 360;
@@ -134,34 +145,48 @@ function renderPage(chapter, page, globalIndex) {
   return encodePng(width, height, rgb);
 }
 
-const mangaDir = join(outputDir, MANGA_TITLE);
-rmSync(mangaDir, { recursive: true, force: true });
+function renderCover(hue) {
+  const { width, height } = COVER_SIZE;
+  const rgb = Buffer.alloc(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    // Diagonal-ish gradient with a dark band, so covers are told apart at a glance.
+    const band = y > height * 0.62 && y < height * 0.78;
+    for (let x = 0; x < width; x++) {
+      const [r, g, b] = hslToRgb((hue + (x / width) * 40) % 360, 0.6, band ? 0.15 : 0.6 - 0.3 * (y / height));
+      const offset = (y * width + x) * 3;
+      rgb[offset] = r;
+      rgb[offset + 1] = g;
+      rgb[offset + 2] = b;
+    }
+  }
+  return encodePng(width, height, rgb);
+}
 
 let globalIndex = 0;
-CHAPTER_PAGE_COUNTS.forEach((pageCount, chapterIndex) => {
-  const chapter = chapterIndex + 1;
-  const chapterDir = join(mangaDir, `Capitulo ${chapter}`);
-  mkdirSync(chapterDir, { recursive: true });
-  for (let page = 1; page <= pageCount; page++) {
-    const fileName = `${String(page).padStart(3, '0')}.png`;
-    writeFileSync(join(chapterDir, fileName), renderPage(chapter, page, globalIndex));
-    globalIndex++;
-  }
+MANGAS.forEach((manga, mangaIndex) => {
+  const mangaDir = join(outputDir, manga.title);
+  rmSync(mangaDir, { recursive: true, force: true });
+  manga.chapterPageCounts.forEach((pageCount, chapterIndex) => {
+    const chapter = chapterIndex + 1;
+    const chapterDir = join(mangaDir, `Capitulo ${chapter}`);
+    mkdirSync(chapterDir, { recursive: true });
+    for (let page = 1; page <= pageCount; page++) {
+      const fileName = `${String(page).padStart(3, '0')}.png`;
+      // Only the reader webtoon gets the landscape test page.
+      writeFileSync(join(chapterDir, fileName), renderPage(chapter, page, globalIndex, mangaIndex === 0));
+      globalIndex++;
+    }
+  });
+  writeFileSync(join(mangaDir, 'cover.png'), renderCover((mangaIndex * 71) % 360));
+  writeFileSync(
+    join(mangaDir, 'details.json'),
+    JSON.stringify(
+      { title: manga.title, author: 'lector-manga', description: manga.description, genre: ['Test'], status: '2' },
+      null,
+      2,
+    ),
+  );
+  const pages = manga.chapterPageCounts.reduce((sum, count) => sum + count, 0);
+  console.log(`Wrote "${manga.title}" (${pages} pages, ${manga.chapterPageCounts.length} chapters)`);
 });
-
-writeFileSync(
-  join(mangaDir, 'details.json'),
-  JSON.stringify(
-    {
-      title: MANGA_TITLE,
-      author: 'lector-manga',
-      description: 'Webtoon sintético para probar el lector (orden, huecos y progreso).',
-      genre: ['Test'],
-      status: '2',
-    },
-    null,
-    2,
-  ),
-);
-
-console.log(`Wrote "${MANGA_TITLE}" (${globalIndex} pages, ${CHAPTER_PAGE_COUNTS.length} chapters) to ${mangaDir}`);
+console.log(`Output: ${outputDir}`);

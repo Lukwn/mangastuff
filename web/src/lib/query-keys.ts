@@ -3,6 +3,7 @@
 export const queryKeys = {
   aboutServer: ['aboutServer'] as const,
   categories: ['categories'] as const,
+  libraryMangas: ['libraryMangas'] as const,
   chapter: (chapterId: number) => ['chapter', chapterId] as const,
   chapterPages: (chapterId: number) => ['chapterPages', chapterId] as const,
   mangaChapters: (mangaId: number) => ['mangaChapters', mangaId] as const,

@@ -90,6 +90,8 @@ export function useReaderProgress({
       void lastSave.current.finally(() => {
         void queryClient.invalidateQueries({ queryKey: queryKeys.mangaChapters(mangaId) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.chapter(chapterId) });
+        // Unread counts and "continue" targets in the library.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.libraryMangas });
       });
     };
   }, [flush, queryClient, mangaId, chapterId]);

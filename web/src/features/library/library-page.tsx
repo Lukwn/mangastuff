@@ -1,33 +1,199 @@
 import { useQuery } from '@tanstack/react-query';
-import { CategoriesDocument } from '../../graphql/generated/graphql';
-import { execute } from '../../lib/graphql-client';
-import { queryKeys } from '../../lib/query-keys';
+import { type ReactNode, useDeferredValue, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { categoriesQueryOptions, libraryMangasQueryOptions } from './library-queries';
+import { useLibrarySettings } from './library-settings';
+import { type LibrarySortBy, type LibraryTab, buildTabs, selectMangas } from './library-utils';
+import { MangaCard } from './manga-card';
 
-// Scaffold: proves the GraphQL path end to end (Vite proxy -> Suwayomi -> typed result).
+const CATEGORY_PARAM = 'categoria';
+
+const SORT_OPTIONS: { value: LibrarySortBy; label: string }[] = [
+  { value: 'title', label: 'Alfabético' },
+  { value: 'lastRead', label: 'Última lectura' },
+  { value: 'latestUpload', label: 'Último capítulo' },
+  { value: 'dateAdded', label: 'Fecha de añadido' },
+  { value: 'unread', label: 'Sin leer' },
+];
+
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5';
+
 export function LibraryPage() {
-  const categories = useQuery({
-    queryKey: queryKeys.categories,
-    queryFn: ({ signal }) => execute(CategoriesDocument, undefined, { signal }),
-  });
+  const categories = useQuery(categoriesQueryOptions());
+  const mangas = useQuery(libraryMangasQueryOptions());
+  const settings = useLibrarySettings();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
+
+  const tabs = useMemo(
+    () => (categories.data && mangas.data ? buildTabs(categories.data, mangas.data) : []),
+    [categories.data, mangas.data],
+  );
+  const requestedId = Number(searchParams.get(CATEGORY_PARAM));
+  const activeTab = tabs.find((tab) => tab.id === requestedId) ?? tabs[0];
+
+  const visible = useMemo(
+    () =>
+      mangas.data && activeTab
+        ? selectMangas(mangas.data, {
+            categoryId: activeTab.id,
+            search: deferredSearch,
+            unreadOnly: settings.unreadOnly,
+            sortBy: settings.sortBy,
+            descending: settings.descending,
+          })
+        : [],
+    [mangas.data, activeTab, deferredSearch, settings.unreadOnly, settings.sortBy, settings.descending],
+  );
+
+  const selectTab = (tab: LibraryTab) =>
+    setSearchParams(
+      (params) => {
+        params.set(CATEGORY_PARAM, String(tab.id));
+        return params;
+      },
+      { replace: true },
+    );
+
+  const failed = categories.error ?? mangas.error;
+  const filtering = search.trim() !== '' || settings.unreadOnly;
 
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Biblioteca</h1>
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">
+          Biblioteca
+          {mangas.data && <span className="ml-2 text-base font-normal text-neutral-500">{mangas.data.length}</span>}
+        </h1>
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Buscar en la biblioteca"
+          aria-label="Buscar en la biblioteca"
+          className="w-full rounded-md border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-sm placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none sm:w-56"
+        />
+        <div className="flex items-center gap-1">
+          <select
+            value={settings.sortBy}
+            onChange={(event) => settings.setSortBy(event.target.value as LibrarySortBy)}
+            aria-label="Ordenar por"
+            className="rounded-md border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm"
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={settings.toggleDescending}
+            aria-label={settings.descending ? 'Orden descendente' : 'Orden ascendente'}
+            title={settings.descending ? 'Descendente' : 'Ascendente'}
+            className="rounded-md border border-neutral-800 px-2.5 py-1.5 text-sm text-neutral-300 hover:text-white"
+          >
+            {settings.descending ? '↓' : '↑'}
+          </button>
+        </div>
+        <button
+          type="button"
+          aria-pressed={settings.unreadOnly}
+          onClick={() => settings.setUnreadOnly(!settings.unreadOnly)}
+          className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
+            settings.unreadOnly
+              ? 'border-neutral-200 bg-neutral-100 text-black'
+              : 'border-neutral-800 text-neutral-300 hover:text-white'
+          }`}
+        >
+          Sin leer
+        </button>
+      </div>
 
-      {categories.isPending && <p className="text-sm text-neutral-500">Cargando…</p>}
-      {categories.isError && (
-        <p className="text-sm text-red-400">No se pudieron cargar las categorías: {categories.error.message}</p>
+      {tabs.length > 1 && (
+        <div role="tablist" aria-label="Categorías" className="-mx-4 flex gap-1 overflow-x-auto border-b border-neutral-900 px-4">
+          {tabs.map((tab) => {
+            const selected = tab.id === activeTab?.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => selectTab(tab)}
+                className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors ${
+                  selected ? 'border-neutral-100 text-white' : 'border-transparent text-neutral-500 hover:text-neutral-200'
+                }`}
+              >
+                {tab.name}
+                <span className="ml-1.5 text-xs text-neutral-500 tabular-nums">{tab.count}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
-      {categories.isSuccess && (
-        <ul className="divide-y divide-neutral-800 rounded-lg border border-neutral-800">
-          {categories.data.categories.nodes.map((category) => (
-            <li key={category.id} className="flex items-center justify-between px-4 py-3 text-sm">
-              <span>{category.name}</span>
-              <span className="text-neutral-500">{category.mangas.totalCount} mangas</span>
-            </li>
+
+      {failed ? (
+        <Message>
+          <p>No se pudo cargar la biblioteca.</p>
+          <p className="text-xs text-neutral-600">{failed.message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              void categories.refetch();
+              void mangas.refetch();
+            }}
+            className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
+          >
+            Reintentar
+          </button>
+        </Message>
+      ) : !mangas.data || !categories.data ? (
+        <div className={GRID} aria-busy="true" aria-label="Cargando biblioteca">
+          {Array.from({ length: 12 }, (_, index) => (
+            <div key={index} className="space-y-2">
+              <div className="aspect-[2/3] animate-pulse rounded-lg bg-neutral-900" />
+              <div className="h-3 w-3/4 animate-pulse rounded bg-neutral-900" />
+            </div>
           ))}
-        </ul>
+        </div>
+      ) : mangas.data.length === 0 ? (
+        <Message>
+          <p>Tu biblioteca está vacía.</p>
+          <Link to="/browse" className="rounded-md bg-neutral-100 px-4 py-2 font-medium text-black hover:bg-white">
+            Explorar fuentes
+          </Link>
+        </Message>
+      ) : visible.length === 0 ? (
+        <Message>
+          <p>{filtering ? 'Ningún manga coincide con el filtro.' : 'No hay mangas en esta categoría.'}</p>
+          {filtering && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                settings.setUnreadOnly(false);
+              }}
+              className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
+            >
+              Quitar filtros
+            </button>
+          )}
+        </Message>
+      ) : (
+        <div role="tabpanel" aria-label={activeTab?.name} className={GRID}>
+          {visible.map((manga) => (
+            <MangaCard key={manga.id} manga={manga} />
+          ))}
+        </div>
       )}
     </section>
+  );
+}
+
+function Message({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-neutral-400">{children}</div>
   );
 }

@@ -14,13 +14,23 @@ query Categories {
   }
 }
 
-# `filter` lets the UI narrow by category (categoryId), title, status, etc.
-query LibraryMangas($filter: MangaFilterInput, $order: [MangaOrderInput!]) {
-  mangas(condition: { inLibrary: true }, filter: $filter, order: $order) {
+# The whole library in one request: grouping by category, search, filters and sorting
+# happen client-side, so switching tabs is instant. Mangas without categories belong
+# to the default category (id 0).
+query LibraryMangas {
+  mangas(condition: { inLibrary: true }, order: [{ by: TITLE, byType: ASC }]) {
     totalCount
     nodes {
       ...MangaCard
       inLibraryAt
+      categories {
+        nodes {
+          id
+        }
+      }
+      firstUnreadChapter {
+        id
+      }
       latestReadChapter {
         id
         lastReadAt

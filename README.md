@@ -32,7 +32,7 @@ pnpm --dir web dev
 
 La app queda en http://localhost:5173 y Vite redirige `/api` a Suwayomi.
 
-Para tener algo que leer sin instalar extensiones, genera el webtoon de prueba en la fuente local:
+Para tener algo que leer sin instalar extensiones, genera los mangas de prueba en la fuente local:
 
 ```powershell
 node scripts/seed-test-manga.mjs
@@ -49,5 +49,7 @@ Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se pu
 - [x] Lector · Página simple LTR/RTL (tecla M para cambiar de modo, modo y dirección por manga)
 - [x] Lector · Doble página (LTR/RTL, portada sola, páginas apaisadas solas), zonas táctiles configurables
 - [x] Lector · Ajustes por defecto + por manga, *scrubber*, selector de capítulo, Esc, transición al capítulo anterior
-- [ ] Frontend: biblioteca, búsqueda, ficha
+- [x] Biblioteca · Pestañas por categoría, búsqueda, filtro "Sin leer", orden persistente, "continuar leyendo"
+- [ ] Biblioteca · Gestión de categorías (crear, renombrar, asignar)
+- [ ] Frontend: búsqueda en fuentes, ficha de manga
 - [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64
