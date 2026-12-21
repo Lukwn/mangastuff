@@ -6,19 +6,26 @@ Lector web de manga **privado y autohospedado**. Backend: **Suwayomi-Server** (r
 
 ```
 infra/   Docker Compose (Suwayomi + Byparr), .env.example; más adelante prod + Caddy
-web/     Frontend (Vite + React + TS). De momento solo codegen GraphQL
-  codegen.schema.ts / codegen.ts  introspección / generación de tipos
-  src/graphql/schema.graphql     esquema introspeccionado (SE COMMITEA)
+web/     Frontend (Vite + React + TS, PWA)
+  codegen.schema.ts / codegen.ts    introspección / generación de tipos
+  pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build
+  src/main.tsx                      providers (TanStack Query, router) + registro del SW
+  src/app/                          router, layout, páginas de error/404
+  src/features/<feature>/           una carpeta por pantalla: library, browse, manga, reader, extensions
+  src/components/                   componentes compartidos
+  src/lib/                          graphql-client (execute), query-client
+  src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
   src/graphql/operations/*.graphql  queries/mutations del proyecto
-  src/graphql/generated/         salida de codegen (NO se commitea)
+  src/graphql/generated/            salida de codegen (NO se commitea; dev/build la regeneran)
 ```
 
 ## Stack y decisiones
 
-- **Frontend:** Vite + React + TypeScript (strict) + Tailwind CSS v4 + `vite-plugin-pwa`.
-- **GraphQL:** `@graphql-codegen/cli` (`client-preset` + `schema-ast`) → `TypedDocumentNode`; se ejecutan con un wrapper `fetch` propio. **Sin Apollo ni urql.**
-- **Datos:** TanStack Query (caché, prefetch del siguiente capítulo, invalidación tras mutaciones).
-- **Routing:** React Router.
+- **Frontend:** Vite 8 + React 19 + TypeScript 7 (strict) + Tailwind CSS v4 + `vite-plugin-pwa`.
+- **GraphQL:** `@graphql-codegen/cli` (`client-preset` con `documentMode: 'string'` + `schema-ast`) → `TypedDocumentString`. Se ejecutan con `execute(Document, variables, { signal })` de `src/lib/graphql-client.ts`, que lanza `GraphQLRequestError` / `HttpError`. **Sin Apollo ni urql**, y la librería `graphql` no se incluye en el bundle.
+- **Datos:** TanStack Query (caché, prefetch del siguiente capítulo, invalidación tras mutaciones). Pasar siempre el `signal` de `queryFn` a `execute`.
+- **Routing:** React Router 8 (`createBrowserRouter` en `src/app/router.tsx`; `RouterProvider` desde `react-router/dom`). El lector va fuera del layout y con `lazy` (chunk propio).
+- **Lint:** oxlint (`.oxlintrc.json`), como la plantilla oficial de Vite. No ESLint: `typescript-eslint` no soporta TypeScript 7.
 - **Estado del lector:** Zustand + `persist` (localStorage) para preferencias globales y por manga.
 - **Paquetes:** pnpm (`npm i -g pnpm`; Node 26 no trae corepack).
 - **Solver Cloudflare:** Byparr (drop-in de FlareSolverr; Suwayomi lo usa vía `FLARESOLVERR_URL`).
@@ -63,6 +70,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - TypeScript `strict`, sin `any` (usar `unknown` + narrowing). Tipos de la API siempre desde lo generado por codegen.
 - Componentes funcionales; hooks con prefijo `use`. Archivos en `kebab-case`.
 - Tailwind para estilos; nada de CSS-in-JS.
+- Textos de la interfaz en español.
+- Imports relativos (sin alias de rutas).
 - Mensajes de commit estilo Conventional Commits (`feat:`, `fix:`, `chore:`…).
 
 ## Infra
@@ -86,8 +95,11 @@ pnpm install
 pnpm codegen:schema   # codegen.schema.ts: introspección de http://localhost:4567/api/graphql -> schema.graphql
                       # (otra URL: $env:SUWAYOMI_GRAPHQL_URL)
 pnpm codegen          # codegen.ts: tipos y documentos a partir de schema.graphql + operations/
-pnpm typecheck
-pnpm dev              # cuando exista la app Vite
+pnpm dev              # codegen + Vite en http://localhost:5173 (proxy /api -> $env:SUWAYOMI_URL o localhost:4567)
+pnpm typecheck        # codegen + tsc -b
+pnpm lint             # oxlint
+pnpm build            # codegen + tsc -b + vite build (con SW e iconos PWA)
+pnpm preview          # sirve dist/ con el mismo proxy /api
 ```
 
-URLs dev: GraphQL `http://localhost:4567/api/graphql` · WebUI de Suwayomi `http://localhost:4567`.
+URLs dev: app `http://localhost:5173` · GraphQL `http://localhost:4567/api/graphql` · WebUI de Suwayomi `http://localhost:4567`.

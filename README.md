@@ -20,11 +20,24 @@ docker compose -f infra/docker-compose.yml ps
 - API GraphQL: http://localhost:4567/api/graphql
 - WebUI integrada de Suwayomi: http://localhost:4567 (para añadir repos de extensiones e instalarlas mientras no exista nuestra UI)
 
+Frontend:
+
+```powershell
+pnpm --dir web install
+```
+
+```powershell
+pnpm --dir web dev
+```
+
+La app queda en http://localhost:5173 y Vite redirige `/api` a Suwayomi.
+
 Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se publica: solo Suwayomi lo usa por la red interna de Compose.
 
 ## Estado
 
 - [x] Fase 1 · Arquitectura, `CLAUDE.md`, compose de desarrollo
 - [x] Fase 1 · Introspección del esquema GraphQL (Suwayomi v2.4.2373) y codegen (`web/`)
+- [x] Frontend · Scaffold (Vite + React + Tailwind + PWA, router, cliente GraphQL)
 - [ ] Frontend: lector, biblioteca, búsqueda, ficha, sincronización de progreso
 - [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64

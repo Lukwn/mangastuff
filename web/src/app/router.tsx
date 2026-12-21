@@ -1,0 +1,32 @@
+import { createBrowserRouter } from 'react-router';
+import { BrowsePage } from '../features/browse/browse-page';
+import { ExtensionsPage } from '../features/extensions/extensions-page';
+import { LibraryPage } from '../features/library/library-page';
+import { MangaPage } from '../features/manga/manga-page';
+import { AppLayout } from './app-layout';
+import { NotFoundPage } from './not-found-page';
+import { RouteError } from './route-error';
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    Component: AppLayout,
+    ErrorBoundary: RouteError,
+    children: [
+      { index: true, Component: LibraryPage },
+      { path: 'browse', Component: BrowsePage },
+      { path: 'extensions', Component: ExtensionsPage },
+      { path: 'manga/:mangaId', Component: MangaPage },
+      { path: '*', Component: NotFoundPage },
+    ],
+  },
+  {
+    // Full-screen, outside the app chrome, and in its own chunk.
+    path: '/manga/:mangaId/chapter/:chapterId',
+    ErrorBoundary: RouteError,
+    lazy: async () => {
+      const { ReaderPage } = await import('../features/reader/reader-page');
+      return { Component: ReaderPage };
+    },
+  },
+]);

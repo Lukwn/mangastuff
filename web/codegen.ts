@@ -10,10 +10,13 @@ const config: CodegenConfig = {
     'src/graphql/generated/': {
       preset: 'client',
       presetConfig: {
-        // Plain documents + TypedDocumentNode; no fragment-masking helpers.
+        // Plain documents; no fragment-masking helpers.
         fragmentMasking: false,
       },
       config: {
+        // Operations are emitted as typed strings (TypedDocumentString): our fetch
+        // wrapper sends them as-is, so the `graphql` runtime is not shipped to the browser.
+        documentMode: 'string',
         useTypeImports: true,
         enumsAsTypes: true,
         strictScalars: true,
