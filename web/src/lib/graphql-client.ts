@@ -1,5 +1,5 @@
 import type { TypedDocumentString } from '../graphql/generated/graphql';
-import { refreshAccessToken, useAuthStore } from './auth';
+import { isUnauthorizedGraphQLErrors, refreshAccessToken, useAuthStore } from './auth';
 
 // Same origin everywhere: Vite proxies /api in dev, Caddy in production.
 const GRAPHQL_ENDPOINT = '/api/graphql';
@@ -92,26 +92,43 @@ export async function execute<TResult, TVariables>(
 ): Promise<TResult> {
   const { accessToken, refreshToken, setAuthRequired } = useAuthStore.getState();
   let response = await sendGraphQLRequest(document, variables, options, accessToken);
+  let body: GraphQLResponse<TResult> | null = null;
+  let unauthorized = response.status === 401;
 
-  if (response.status === 401 && refreshToken) {
-    const freshToken = await refreshAccessToken();
-    if (freshToken) {
-      response = await sendGraphQLRequest(document, variables, options, freshToken);
+  if (!unauthorized) {
+    try {
+      body = (await response.json()) as GraphQLResponse<TResult>;
+      unauthorized = isUnauthorizedGraphQLErrors(body.errors);
+    } catch {
+      throw new HttpError(response.status, response.statusText);
     }
   }
 
-  if (response.status === 401) {
+  if (unauthorized && refreshToken) {
+    const freshToken = await refreshAccessToken();
+    if (freshToken) {
+      response = await sendGraphQLRequest(document, variables, options, freshToken);
+      body = null;
+      unauthorized = response.status === 401;
+      if (!unauthorized) {
+        try {
+          body = (await response.json()) as GraphQLResponse<TResult>;
+          unauthorized = isUnauthorizedGraphQLErrors(body.errors);
+        } catch {
+          throw new HttpError(response.status, response.statusText);
+        }
+      }
+    }
+  }
+
+  if (unauthorized) {
     setAuthRequired(true);
     throw new HttpError(401, response.statusText || 'Unauthorized');
   }
 
-  let body: GraphQLResponse<TResult>;
-  try {
-    body = (await response.json()) as GraphQLResponse<TResult>;
-  } catch {
+  if (!body) {
     throw new HttpError(response.status, response.statusText);
   }
-
   if (body.errors?.length) {
     throw new GraphQLRequestError(body.errors);
   }

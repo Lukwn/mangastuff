@@ -5,6 +5,22 @@ import { LoginDocument, RefreshTokenDocument } from '../graphql/generated/graphq
 const GRAPHQL_ENDPOINT = '/api/graphql';
 const AUTH_COOKIE_NAME = 'suwayomi-server-token';
 
+/**
+ * Suwayomi returns HTTP 200 with a GraphQL `UnauthorizedException` instead of HTTP 401
+ * when an authenticated field is queried without a valid JWT under `UI_LOGIN`.
+ */
+export function isUnauthorizedGraphQLErrors(
+  errors: readonly { message?: string }[] | undefined,
+): boolean {
+  if (!errors?.length) return false;
+  return errors.some((error) => {
+    const message = error.message ?? '';
+    if (/\bUnauthorizedException\b/i.test(message)) return true;
+    const firstLine = message.split(/\r?\n/, 1)[0] ?? '';
+    return /\bUnauthorized\b/i.test(firstLine);
+  });
+}
+
 /** Mirrors the JWT access token into Suwayomi's cookie so <img> requests authenticate. */
 export function syncAuthCookie(token: string | null): void {
   if (typeof document === 'undefined') return;
