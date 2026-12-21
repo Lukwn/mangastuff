@@ -1,0 +1,61 @@
+# Lightweight monitoring stack for the Oracle ARM64 VM: Beszel (metrics + alerts) + Dozzle (live Docker logs).
+#
+# Security: every port binds strictly to loopback (127.0.0.1). Access via Tailscale HTTPS
+# (`tailscale serve --bg --https=8443 http://127.0.0.1:8090` and `--https=8444 http://127.0.0.1:8091`)
+# or via an SSH tunnel (`ssh -L 8090:127.0.0.1:8090 -L 8091:127.0.0.1:8091 oracle-manga`).
+#
+# Start:
+#   docker compose -f infra/docker-compose.monitoring.yml --env-file infra/.env.monitoring up -d
+
+name: lector-manga-monitoring
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  beszel:
+    image: henrygd/beszel:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BESZEL_PORT:-8090}:8090"
+    environment:
+      APP_URL: ${BESZEL_APP_URL:-http://127.0.0.1:8090}
+    volumes:
+      - beszel-data:/beszel_data
+      - beszel-socket:/beszel_socket
+    logging: *default-logging
+
+  beszel-agent:
+    image: henrygd/beszel-agent:latest
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - beszel
+    volumes:
+      - beszel-agent-data:/var/lib/beszel-agent
+      - beszel-socket:/beszel_socket
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      LISTEN: /beszel_socket/beszel.sock
+      KEY: ${BESZEL_AGENT_KEY:-}
+    logging: *default-logging
+
+  dozzle:
+    image: amir20/dozzle:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DOZZLE_PORT:-8091}:8080"
+    environment:
+      DOZZLE_NO_ANALYTICS: "true"
+      DOZZLE_ENABLE_ACTIONS: "false"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    logging: *default-logging
+
+volumes:
+  beszel-data:
+  beszel-agent-data:
+  beszel-socket:
