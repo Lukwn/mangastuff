@@ -168,8 +168,11 @@ export function refreshAccessToken(): Promise<string | null> {
   return inFlightRefresh;
 }
 
-/** Authenticates against Suwayomi `UI_LOGIN` and persists the JWT pair + cookie. */
-export async function loginWithCredentials(username: string, password: string): Promise<void> {
+async function requestLoginTokens(
+  username: string,
+  password: string,
+  invalidMessage: string,
+): Promise<{ accessToken: string; refreshToken: string }> {
   let response: Response;
   try {
     response = await fetch(GRAPHQL_ENDPOINT, {
@@ -188,7 +191,7 @@ export async function loginWithCredentials(username: string, password: string): 
   }
 
   if (response.status === 401 || response.status === 403) {
-    throw new Error('Usuario o contraseña incorrectos.');
+    throw new Error(invalidMessage);
   }
 
   let body: RawGraphQLResponse<{ login?: { accessToken?: string; refreshToken?: string } }>;
@@ -201,7 +204,7 @@ export async function loginWithCredentials(username: string, password: string): 
   }
 
   if (body.errors?.length) {
-    throw new Error('Usuario o contraseña incorrectos.');
+    throw new Error(invalidMessage);
   }
 
   const tokens = body.data?.login;
@@ -209,5 +212,16 @@ export async function loginWithCredentials(username: string, password: string): 
     throw new Error('No se pudo iniciar sesión. Comprueba tus credenciales.');
   }
 
+  return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken };
+}
+
+/** Verifies credentials without overwriting the currently stored JWT pair. */
+export async function verifyCredentials(username: string, password: string): Promise<void> {
+  await requestLoginTokens(username, password, 'La contraseña actual no es correcta.');
+}
+
+/** Authenticates against Suwayomi `UI_LOGIN` and persists the JWT pair + cookie. */
+export async function loginWithCredentials(username: string, password: string): Promise<void> {
+  const tokens = await requestLoginTokens(username, password, 'Usuario o contraseña incorrectos.');
   useAuthStore.getState().setTokens(tokens.accessToken, tokens.refreshToken);
 }

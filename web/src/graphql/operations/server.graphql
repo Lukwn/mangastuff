@@ -19,3 +19,18 @@ mutation RefreshToken($refreshToken: String!) {
     accessToken
   }
 }
+
+query AccountSettings {
+  settings {
+    authMode
+    authUsername
+  }
+}
+
+mutation ChangePassword($password: String!) {
+  setSettings(input: { settings: { authPassword: $password } }) {
+    settings {
+      authUsername
+    }
+  }
+}

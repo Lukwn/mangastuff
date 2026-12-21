@@ -1,10 +1,27 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
+import { AccountDialog } from '../features/auth/account-dialog';
 import { AboutServerDocument } from '../graphql/generated/graphql';
 import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
 import { queryKeys } from '../lib/query-keys';
+
+const USER_ICON = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.8}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className="size-5 shrink-0"
+  >
+    <circle cx="12" cy="8" r="4" />
+    <path d="M5 20a7 7 0 0 1 14 0" />
+  </svg>
+);
 
 interface NavItem {
   to: string;
@@ -65,10 +82,9 @@ const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 export function AppLayout() {
-  const queryClient = useQueryClient();
+  const [accountOpen, setAccountOpen] = useState(false);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const clearAuth = useAuthStore((state) => state.clearAuth);
-  const setAuthRequired = useAuthStore((state) => state.setAuthRequired);
+  const hasSession = accessToken !== null;
   const about = useQuery({
     queryKey: queryKeys.aboutServer,
     queryFn: ({ signal }) => execute(AboutServerDocument, undefined, { signal }),
@@ -97,6 +113,16 @@ export function AppLayout() {
               {item.label}
             </NavLink>
           ))}
+          {hasSession && (
+            <button
+              type="button"
+              onClick={() => setAccountOpen(true)}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-neutral-400 transition-colors hover:bg-neutral-900 hover:text-white"
+            >
+              {USER_ICON}
+              <span>Mi cuenta</span>
+            </button>
+          )}
         </nav>
       </header>
 
@@ -107,21 +133,17 @@ export function AppLayout() {
       <footer className="px-4 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] text-center text-xs text-neutral-600 sm:pb-3">
         {about.isSuccess && `${about.data.aboutServer.name} ${about.data.aboutServer.version}`}
         {about.isError && 'Sin conexión con Suwayomi'}
-        {accessToken !== null && (
+        {hasSession && (
           <>
             <span className="mx-2 text-neutral-800" aria-hidden="true">
               ·
             </span>
             <button
               type="button"
-              onClick={() => {
-                clearAuth();
-                queryClient.clear();
-                setAuthRequired(true);
-              }}
+              onClick={() => setAccountOpen(true)}
               className="underline hover:text-neutral-300"
             >
-              Cerrar sesión
+              Mi cuenta
             </button>
           </>
         )}
@@ -132,14 +154,16 @@ export function AppLayout() {
         className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-800/90 bg-black/92 backdrop-blur sm:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="grid grid-cols-4">
+        <div className={`grid ${hasSession ? 'grid-cols-5' : 'grid-cols-4'}`}>
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors ${
+                `flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 ${
+                  hasSession ? 'text-[10px]' : 'text-[11px]'
+                } font-medium transition-colors ${
                   isActive ? 'text-white' : 'text-neutral-400 active:text-neutral-200'
                 }`
               }
@@ -148,8 +172,20 @@ export function AppLayout() {
               <span className="truncate">{item.label}</span>
             </NavLink>
           ))}
+          {hasSession && (
+            <button
+              type="button"
+              onClick={() => setAccountOpen(true)}
+              className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-medium text-neutral-400 transition-colors active:text-neutral-200"
+            >
+              {USER_ICON}
+              <span className="truncate">Cuenta</span>
+            </button>
+          )}
         </div>
       </nav>
+
+      {accountOpen && <AccountDialog open onClose={() => setAccountOpen(false)} />}
     </div>
   );
 }

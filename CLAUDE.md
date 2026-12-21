@@ -32,7 +32,7 @@ web/     Frontend (Vite + React + TS, PWA)
 - **Estado del lector:** Zustand + `persist` (localStorage) para preferencias globales y por manga.
 - **Paquetes:** pnpm (`npm i -g pnpm`; Node 26 no trae corepack).
 - **Solver Cloudflare:** Byparr (drop-in de FlareSolverr; Suwayomi lo usa vía `FLARESOLVERR_URL`).
-- **Acceso:** por defecto sin auth HTTP (dev → `127.0.0.1`; prod → `tailscale serve` → Caddy `:8080`). Modo opcional público sin VPN (DuckDNS + HTTPS Let's Encrypt automático en Caddy): definir `PUBLIC_DOMAIN`, `PUBLIC_BIND_IP=0.0.0.0`, `AUTH_MODE=ui_login`, `AUTH_USERNAME` y `AUTH_PASSWORD` en `infra/.env`. La web (`src/lib/auth.ts` + `features/auth/auth-gate.tsx`) gestiona el JWT de Suwayomi (`Authorization: Bearer` + cookie `suwayomi-server-token` en `/api` para las `<img>`) con refresco automático y pantalla de login solo ante 401.
+- **Acceso:** por defecto sin auth HTTP (dev → `127.0.0.1`; prod → `tailscale serve` → Caddy `:8080`). Modo opcional público sin VPN (DuckDNS + HTTPS Let's Encrypt automático en Caddy): definir `PUBLIC_DOMAIN`, `PUBLIC_BIND_IP` (IP privada de la NIC si convive con `tailscale serve`) y `AUTH_MODE=ui_login` en `infra/.env`. `AUTH_USERNAME`/`AUTH_PASSWORD` no se fijan en el compose para que los cambios desde **Mi cuenta** (`features/auth/account-dialog.tsx`) persistan en `server.conf`. La web (`src/lib/auth.ts` + `features/auth/auth-gate.tsx`) gestiona el JWT de Suwayomi (`Authorization: Bearer` + cookie `suwayomi-server-token` en `/api` para las `<img>`) con refresco automático y pantalla de login ante 401 o `UnauthorizedException` de GraphQL.
 
 ## Reglas de la API (Suwayomi) — IMPORTANTE
 

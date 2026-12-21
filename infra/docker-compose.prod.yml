@@ -8,8 +8,8 @@
 #
 # Security: by default every port binds to the VM's loopback (tailnet-only via
 # `tailscale serve`). To expose directly over HTTPS (e.g. DuckDNS without VPN), set
-# PUBLIC_DOMAIN, PUBLIC_BIND_IP=0.0.0.0, AUTH_MODE=ui_login, AUTH_USERNAME and
-# AUTH_PASSWORD in infra/.env (see infra/.env.example).
+# PUBLIC_DOMAIN, PUBLIC_BIND_IP and AUTH_MODE=ui_login in infra/.env; username/password
+# are persisted in Suwayomi's server.conf so changes from "Mi cuenta" survive restarts.
 # All images are multi-arch (amd64 + arm64): no `platform:` pin.
 
 name: lector-manga-prod
@@ -64,9 +64,9 @@ services:
       # NOTE: every variable set here OVERRIDES the matching server.conf setting on each
       # start. Only set what we want to own.
       TZ: ${TZ:-Europe/Madrid}
+      # Credentials are intentionally omitted here so changes made from "Mi cuenta"
+      # persist in server.conf inside the suwayomi-data volume across restarts.
       AUTH_MODE: ${AUTH_MODE:-none}
-      AUTH_USERNAME: ${AUTH_USERNAME:-}
-      AUTH_PASSWORD: ${AUTH_PASSWORD:-}
       FLARESOLVERR_ENABLED: "true"
       FLARESOLVERR_URL: http://byparr:8191
       FLARESOLVERR_TIMEOUT: ${FLARESOLVERR_TIMEOUT:-60}

@@ -127,11 +127,10 @@ Si prefieres entrar desde tablet/móvil sin activar Tailscale:
 3. Añade en `infra/.env`:
    ```env
    PUBLIC_DOMAIN=mimanga.duckdns.org
-   PUBLIC_BIND_IP=0.0.0.0
+   PUBLIC_BIND_IP=10.0.0.121
    AUTH_MODE=ui_login
-   AUTH_USERNAME=tu_usuario
-   AUTH_PASSWORD=una_contrasena_larga_y_unica
    ```
+   *(Usa la IP privada de la NIC de Oracle en `PUBLIC_BIND_IP` si `tailscale serve` ya ocupa `:443` en la interfaz de Tailscale. El usuario y la contraseña se guardan en `server.conf` dentro del volumen `suwayomi-data` —no en `.env`— para que puedas cambiarlos desde **Mi cuenta** sin que se sobrescriban al reiniciar.)*
 4. Ejecuta `docker compose -f infra/docker-compose.prod.yml up -d`. Caddy emite y renueva el certificado Let's Encrypt automáticamente en `:443`, y la app pide usuario/contraseña (JWT de Suwayomi con cookie para las imágenes y refresco automático). `tailscale serve` en `:8080` sigue funcionando en paralelo si lo dejas activo para mantenimiento.
 
 ## 6. Primer uso
