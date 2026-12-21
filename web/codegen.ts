@@ -1,0 +1,34 @@
+import type { CodegenConfig } from '@graphql-codegen/cli';
+
+// Generates typed documents from the committed schema (no live server needed).
+// Unknown fields/arguments in operations/*.graphql make this fail, by design.
+const config: CodegenConfig = {
+  schema: 'src/graphql/schema.graphql',
+  documents: ['src/graphql/operations/**/*.graphql'],
+  ignoreNoDocuments: false,
+  generates: {
+    'src/graphql/generated/': {
+      preset: 'client',
+      presetConfig: {
+        // Plain documents + TypedDocumentNode; no fragment-masking helpers.
+        fragmentMasking: false,
+      },
+      config: {
+        useTypeImports: true,
+        enumsAsTypes: true,
+        strictScalars: true,
+        // Custom scalars declared in schema.graphql (Suwayomi v2.4.2373).
+        scalars: {
+          // 64-bit integer serialized as a string (ids of sources, timestamps in ms).
+          LongString: 'string',
+          Cursor: 'string',
+          // ISO-8601 duration string.
+          Duration: 'string',
+          Upload: 'File',
+        },
+      },
+    },
+  },
+};
+
+export default config;

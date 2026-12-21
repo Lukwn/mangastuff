@@ -1,0 +1,61 @@
+# Manga detail page.
+# Queries read Suwayomi's cache; FetchMangaAndChapters scrapes the source remotely.
+
+fragment MangaDetail on MangaType {
+  ...MangaCard
+  description
+  author
+  artist
+  genre
+  status
+  realUrl
+  initialized
+  lastFetchedAt
+  chaptersLastFetchedAt
+  source {
+    id
+    displayName
+  }
+  categories {
+    nodes {
+      id
+      name
+    }
+  }
+  firstUnreadChapter {
+    id
+  }
+  lastReadChapter {
+    id
+    lastPageRead
+  }
+}
+
+query Manga($id: Int!) {
+  manga(id: $id) {
+    ...MangaDetail
+  }
+}
+
+# Newest first by source order (how the source lists them).
+query MangaChapters($mangaId: Int!) {
+  chapters(condition: { mangaId: $mangaId }, order: [{ by: SOURCE_ORDER, byType: DESC }]) {
+    totalCount
+    nodes {
+      ...ChapterListItem
+    }
+  }
+}
+
+# Remote scrape. Use when `initialized` is false, on pull-to-refresh, or when the
+# cached chapter list is stale (chaptersLastFetchedAt).
+mutation FetchMangaAndChapters($id: Int!, $fetchManga: Boolean!, $fetchChapters: Boolean!) {
+  fetchMangaAndChapters(input: { id: $id, fetchManga: $fetchManga, fetchChapters: $fetchChapters }) {
+    manga {
+      ...MangaDetail
+    }
+    chapters {
+      ...ChapterListItem
+    }
+  }
+}

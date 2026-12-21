@@ -1,0 +1,70 @@
+# Library: categories + mangas in library. Reads Suwayomi's DB only (no scraping).
+
+query Categories {
+  categories(order: [{ by: ORDER, byType: ASC }]) {
+    nodes {
+      id
+      name
+      order
+      default
+      mangas {
+        totalCount
+      }
+    }
+  }
+}
+
+# `filter` lets the UI narrow by category (categoryId), title, status, etc.
+query LibraryMangas($filter: MangaFilterInput, $order: [MangaOrderInput!]) {
+  mangas(condition: { inLibrary: true }, filter: $filter, order: $order) {
+    totalCount
+    nodes {
+      ...MangaCard
+      inLibraryAt
+      latestReadChapter {
+        id
+        lastReadAt
+      }
+      latestUploadedChapter {
+        id
+        uploadDate
+      }
+    }
+  }
+}
+
+mutation SetMangaInLibrary($id: Int!, $inLibrary: Boolean!) {
+  updateManga(input: { id: $id, patch: { inLibrary: $inLibrary } }) {
+    manga {
+      id
+      inLibrary
+    }
+  }
+}
+
+mutation UpdateMangaCategories($id: Int!, $patch: UpdateMangaCategoriesPatchInput!) {
+  updateMangaCategories(input: { id: $id, patch: $patch }) {
+    manga {
+      id
+      categories {
+        nodes {
+          id
+          name
+        }
+      }
+    }
+  }
+}
+
+# Triggers a remote refresh of the library (optionally only some categories).
+mutation UpdateLibrary($categories: [Int!]) {
+  updateLibrary(input: { categories: $categories }) {
+    updateStatus {
+      jobsInfo {
+        isRunning
+        totalJobs
+        finishedJobs
+      }
+    }
+  }
+}

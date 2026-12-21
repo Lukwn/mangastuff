@@ -1,0 +1,22 @@
+{
+  "name": "lector-manga-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "codegen:schema": "graphql-codegen --config codegen.schema.ts",
+    "codegen": "graphql-codegen --config codegen.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "^8.0.0",
+    "@graphql-codegen/client-preset": "^7.0.1",
+    "@graphql-codegen/schema-ast": "^7.0.0",
+    "@types/node": "^26.6.12",
+    "graphql": "^17.1.0",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@graphql-typed-document-node/core": "^3.3.0"
+  }
+}

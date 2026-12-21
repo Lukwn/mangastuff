@@ -1,0 +1,61 @@
+# Extension stores (repos) and extensions.
+
+query ExtensionStores {
+  extensionStores(order: [{ by: NAME, byType: ASC }]) {
+    nodes {
+      indexUrl
+      name
+      badgeLabel
+      isLegacy
+    }
+  }
+}
+
+query Extensions($filter: ExtensionFilterInput) {
+  extensions(filter: $filter, order: [{ by: NAME, byType: ASC }]) {
+    nodes {
+      ...ExtensionItem
+    }
+  }
+}
+
+# Remote refresh of every store's index; returns the updated lists.
+mutation FetchExtensions {
+  fetchExtensions(input: {}) {
+    extensions {
+      ...ExtensionItem
+    }
+    extensionStores {
+      indexUrl
+      name
+    }
+  }
+}
+
+mutation AddExtensionStore($indexUrl: String!) {
+  addExtensionStore(input: { indexUrl: $indexUrl }) {
+    extensionStore {
+      indexUrl
+      name
+      badgeLabel
+      isLegacy
+    }
+  }
+}
+
+mutation RemoveExtensionStore($indexUrl: String!) {
+  removeExtensionStore(input: { indexUrl: $indexUrl }) {
+    extensionStore {
+      indexUrl
+    }
+  }
+}
+
+# `pkgName` is the extension id. patch: { install | update | uninstall: true }.
+mutation UpdateExtension($pkgName: String!, $patch: UpdateExtensionPatchInput!) {
+  updateExtension(input: { id: $pkgName, patch: $patch }) {
+    extension {
+      ...ExtensionItem
+    }
+  }
+}

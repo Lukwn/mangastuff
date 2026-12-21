@@ -1,0 +1,27 @@
+# Sources from installed extensions + browsing/search (remote scrape).
+
+query Sources {
+  sources(order: [{ by: NAME, byType: ASC }]) {
+    nodes {
+      ...SourceItem
+    }
+  }
+}
+
+# type: SEARCH (with query), POPULAR or LATEST. `page` starts at 1.
+mutation FetchSourceManga(
+  $source: LongString!
+  $type: FetchSourceMangaType!
+  $page: Int!
+  $query: String
+  $filters: [FilterChangeInput!]
+) {
+  fetchSourceManga(
+    input: { source: $source, type: $type, page: $page, query: $query, filters: $filters }
+  ) {
+    hasNextPage
+    mangas {
+      ...MangaCard
+    }
+  }
+}

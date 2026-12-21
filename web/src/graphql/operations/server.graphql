@@ -1,0 +1,8 @@
+# Server info: lets the UI warn if the running Suwayomi differs from the schema we generated against.
+query AboutServer {
+  aboutServer {
+    name
+    version
+    buildType
+  }
+}

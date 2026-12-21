@@ -25,6 +25,6 @@ Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se pu
 ## Estado
 
 - [x] Fase 1 · Arquitectura, `CLAUDE.md`, compose de desarrollo
-- [ ] Fase 1 · Introspección del esquema GraphQL y codegen (`web/`)
+- [x] Fase 1 · Introspección del esquema GraphQL (Suwayomi v2.4.2373) y codegen (`web/`)
 - [ ] Frontend: lector, biblioteca, búsqueda, ficha, sincronización de progreso
 - [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64

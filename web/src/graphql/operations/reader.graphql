@@ -1,0 +1,52 @@
+# Reader: chapter metadata, page URLs and progress sync.
+
+query ReaderChapter($id: Int!) {
+  chapter(id: $id) {
+    ...ChapterListItem
+    manga {
+      id
+      title
+    }
+  }
+}
+
+# Remote fetch of the page list. `pages` are image URLs served by Suwayomi
+# (the only REST paths we consume). Also used to prefetch the next chapter.
+mutation FetchChapterPages($chapterId: Int!) {
+  fetchChapterPages(input: { chapterId: $chapterId }) {
+    pages
+    chapter {
+      id
+      pageCount
+      lastPageRead
+      isRead
+    }
+    syncConflict {
+      deviceName
+      remotePage
+    }
+  }
+}
+
+# Progress sync (debounced + on chapter exit). Omit fields you don't want to change.
+mutation UpdateChapterProgress($id: Int!, $lastPageRead: Int, $isRead: Boolean) {
+  updateChapter(input: { id: $id, patch: { lastPageRead: $lastPageRead, isRead: $isRead } }) {
+    chapter {
+      id
+      lastPageRead
+      isRead
+      lastReadAt
+    }
+  }
+}
+
+mutation UpdateChapters($ids: [Int!]!, $patch: UpdateChapterPatchInput!) {
+  updateChapters(input: { ids: $ids, patch: $patch }) {
+    chapters {
+      id
+      isRead
+      isBookmarked
+      lastPageRead
+    }
+  }
+}

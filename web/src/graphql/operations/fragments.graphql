@@ -1,0 +1,51 @@
+# Shared selections. Fragment masking is off, so spread fields are directly typed.
+
+fragment MangaCard on MangaType {
+  id
+  title
+  thumbnailUrl
+  inLibrary
+  unreadCount
+  downloadCount
+  sourceId
+}
+
+fragment ChapterListItem on ChapterType {
+  id
+  mangaId
+  name
+  chapterNumber
+  sourceOrder
+  scanlator
+  uploadDate
+  isRead
+  isBookmarked
+  isDownloaded
+  lastPageRead
+  lastReadAt
+  pageCount
+}
+
+fragment SourceItem on SourceType {
+  id
+  name
+  displayName
+  lang
+  iconUrl
+  supportsLatest
+  isConfigurable
+  contentWarning
+}
+
+fragment ExtensionItem on ExtensionType {
+  pkgName
+  name
+  lang
+  versionName
+  iconUrl
+  isInstalled
+  hasUpdate
+  isObsolete
+  contentWarning
+  storeIndexUrl
+}

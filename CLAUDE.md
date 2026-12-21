@@ -6,7 +6,8 @@ Lector web de manga **privado y autohospedado**. Backend: **Suwayomi-Server** (r
 
 ```
 infra/   Docker Compose (Suwayomi + Byparr), .env.example; más adelante prod + Caddy
-web/     Frontend (Vite + React + TS). En Fase 1 solo codegen GraphQL
+web/     Frontend (Vite + React + TS). De momento solo codegen GraphQL
+  codegen.schema.ts / codegen.ts  introspección / generación de tipos
   src/graphql/schema.graphql     esquema introspeccionado (SE COMMITEA)
   src/graphql/operations/*.graphql  queries/mutations del proyecto
   src/graphql/generated/         salida de codegen (NO se commitea)
@@ -30,6 +31,22 @@ web/     Frontend (Vite + React + TS). En Fase 1 solo codegen GraphQL
 - Si se sube `SUWAYOMI_TAG`: regenerar esquema (`pnpm codegen:schema`), luego `pnpm codegen`, y arreglar lo que rompa. Commitear el esquema junto con el cambio de tag.
 - Suwayomi usa **mutaciones** para forzar el scraping remoto (refrescar capítulos de un manga, obtener las páginas de un capítulo, etc.); las **queries** solo leen lo que ya está en su base de datos. Al abrir un capítulo/ficha, decidir explícitamente si basta la caché o hay que lanzar la mutación de fetch.
 - El progreso (capítulo y última página leída) se sincroniza contra Suwayomi con su mutación correspondiente; con *debounce* y al salir del capítulo, nunca en cada scroll.
+
+### Mapa de la API verificado (Suwayomi v2.4.2373)
+
+Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scraping remoto = mutación.
+
+| Necesidad | Operación | Notas |
+|---|---|---|
+| Biblioteca / categorías | `LibraryMangas`, `Categories` | `mangas(condition: { inLibrary: true }, filter: { categoryId })`. La categoría por defecto es `id: 0` |
+| Ficha (caché) | `Manga`, `MangaChapters` | Capítulos ordenados por `SOURCE_ORDER DESC` |
+| Ficha (remoto) | `FetchMangaAndChapters` | Si `initialized` es false o la lista está obsoleta (`chaptersLastFetchedAt`) |
+| Páginas de capítulo | `FetchChapterPages` | **Mutación.** Devuelve `pages: [String!]!` (URLs de imagen) y un posible `syncConflict` |
+| Progreso | `UpdateChapterProgress` | `updateChapter(patch: { lastPageRead, isRead })` |
+| Fuentes / búsqueda | `Sources`, `FetchSourceManga` | `type`: `SEARCH`, `POPULAR` o `LATEST`, `page` empieza en 1. `source` es `LongString` |
+| Repos / extensiones | `ExtensionStores`, `Extensions`, `FetchExtensions`, `Add/RemoveExtensionStore`, `UpdateExtension` | Los repos se llaman *extension stores*; `extensionRepos` está obsoleto. El id de una extensión es su `pkgName` |
+
+Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestamps en ms), `Cursor`, `Duration` (ISO-8601) → `string`; `Upload` → `File`.
 
 ## Reglas del lector (prioridad máxima)
 
@@ -64,11 +81,13 @@ docker compose -f infra/docker-compose.yml up -d
 docker compose -f infra/docker-compose.yml logs -f suwayomi
 docker compose -f infra/docker-compose.yml down
 
-# Frontend (desde web/, cuando exista)
+# Frontend (desde web/)
 pnpm install
-pnpm codegen:schema   # introspección de http://localhost:4567/api/graphql -> schema.graphql
-pnpm codegen          # tipos y documentos a partir de schema.graphql + operations/
-pnpm dev
+pnpm codegen:schema   # codegen.schema.ts: introspección de http://localhost:4567/api/graphql -> schema.graphql
+                      # (otra URL: $env:SUWAYOMI_GRAPHQL_URL)
+pnpm codegen          # codegen.ts: tipos y documentos a partir de schema.graphql + operations/
+pnpm typecheck
+pnpm dev              # cuando exista la app Vite
 ```
 
 URLs dev: GraphQL `http://localhost:4567/api/graphql` · WebUI de Suwayomi `http://localhost:4567`.
