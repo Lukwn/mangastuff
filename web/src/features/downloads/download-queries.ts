@@ -11,7 +11,6 @@ import {
   type DownloadStatusQuery,
   EnqueueChapterDownloadsDocument,
   type PartialSettingsTypeInput,
-  type SettingsDownloadConversionTypeInput,
   StartDownloaderDocument,
   StopDownloaderDocument,
   UpdateDownloadSettingsDocument,
@@ -22,7 +21,6 @@ import { queryKeys } from '../../lib/query-keys';
 export type DownloadStatus = DownloadStatusQuery['downloadStatus'];
 export type DownloadQueueItem = DownloadQueueItemFragment;
 export type DownloadSettings = DownloadSettingsQuery['settings'];
-export type DownloadConversion = DownloadSettings['downloadConversions'][number];
 
 export const downloadStatusQueryOptions = () =>
   queryOptions({
@@ -154,28 +152,4 @@ export function useUpdateDownloadSettings() {
       queryClient.setQueryData(queryKeys.downloadSettings, data.setSettings.settings);
     },
   });
-}
-
-export function isWebpConversionEnabled(conversions: readonly DownloadConversion[]): boolean {
-  return conversions.some((rule) => rule.target.toLowerCase() === 'image/webp');
-}
-
-export function webpQualityPercent(conversions: readonly DownloadConversion[]): number {
-  const rule = conversions.find((item) => item.target.toLowerCase() === 'image/webp');
-  const level = rule?.compressionLevel;
-  if (typeof level !== 'number' || !Number.isFinite(level)) return 80;
-  return Math.min(95, Math.max(60, Math.round(level * 100)));
-}
-
-/**
- * Builds Suwayomi `downloadConversions` rules for compressing JPEG/PNG pages to WebP
- * (leaving already-WebP and animated GIF untouched).
- */
-export function buildWebpConversions(enabled: boolean, qualityPercent: number): SettingsDownloadConversionTypeInput[] {
-  if (!enabled) return [];
-  const compressionLevel = Math.min(0.95, Math.max(0.6, qualityPercent / 100));
-  return [
-    { mimeType: 'image/jpeg', target: 'image/webp', compressionLevel },
-    { mimeType: 'image/png', target: 'image/webp', compressionLevel },
-  ];
 }

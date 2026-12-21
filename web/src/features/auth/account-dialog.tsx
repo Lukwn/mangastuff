@@ -187,7 +187,7 @@ export function AccountDialog({ open, onClose }: AccountDialogProps) {
             onClick={onClose}
             className="text-sm text-neutral-300 underline hover:text-white"
           >
-            Descargas y compresión →
+            Descargas →
           </Link>
         </div>
 

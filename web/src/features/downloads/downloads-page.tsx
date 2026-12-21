@@ -8,17 +8,14 @@ import { MangaCard } from '../library/manga-card';
 import {
   type DownloadQueueItem,
   type DownloadSettings,
-  buildWebpConversions,
   downloadSettingsQueryOptions,
   downloadStatusQueryOptions,
-  isWebpConversionEnabled,
   useClearDownloader,
   useDequeueDownloads,
   useDownloadStatusSync,
   useStartDownloader,
   useStopDownloader,
   useUpdateDownloadSettings,
-  webpQualityPercent,
 } from './download-queries';
 
 const GRID =
@@ -145,9 +142,9 @@ export function DownloadsPage() {
         )}
       </section>
 
-      <section aria-labelledby="compression-heading" className="space-y-3">
-        <h2 id="compression-heading" className="text-lg font-semibold tracking-tight">
-          Almacenamiento y compresión en el servidor
+      <section aria-labelledby="download-settings-heading" className="space-y-3">
+        <h2 id="download-settings-heading" className="text-lg font-semibold tracking-tight">
+          Ajustes de descarga
         </h2>
         {settings.isPending ? (
           <p className="text-sm text-neutral-500">Cargando ajustes…</p>
@@ -157,7 +154,7 @@ export function DownloadsPage() {
           </p>
         ) : (
           <DownloadSettingsCard
-            key={`${settings.data.downloadAsCbz}-${isWebpConversionEnabled(settings.data.downloadConversions)}-${webpQualityPercent(settings.data.downloadConversions)}-${settings.data.autoDownloadNewChapters}`}
+            key={`${settings.data.downloadAsCbz}-${settings.data.autoDownloadNewChapters}`}
             initial={settings.data}
           />
         )}
@@ -240,35 +237,18 @@ function QueueRow({
 
 function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
   const update = useUpdateDownloadSettings();
-  const initialWebp = isWebpConversionEnabled(initial.downloadConversions);
-  const initialQuality = webpQualityPercent(initial.downloadConversions);
-
   const [asCbz, setAsCbz] = useState(initial.downloadAsCbz);
-  const [webpEnabled, setWebpEnabled] = useState(initialWebp);
-  const [quality, setQuality] = useState(initialQuality);
   const [autoDownload, setAutoDownload] = useState(initial.autoDownloadNewChapters);
   const [saved, setSaved] = useState(false);
 
-  const dirty =
-    asCbz !== initial.downloadAsCbz ||
-    webpEnabled !== initialWebp ||
-    (webpEnabled && quality !== initialQuality) ||
-    autoDownload !== initial.autoDownloadNewChapters;
+  const dirty = asCbz !== initial.downloadAsCbz || autoDownload !== initial.autoDownloadNewChapters;
 
-  const recommendedActive = initial.downloadAsCbz && initialWebp;
-
-  const saveSettings = (next: {
-    downloadAsCbz: boolean;
-    webpEnabled: boolean;
-    quality: number;
-    autoDownloadNewChapters: boolean;
-  }) => {
+  const saveSettings = () => {
     setSaved(false);
     update.mutate(
       {
-        downloadAsCbz: next.downloadAsCbz,
-        downloadConversions: buildWebpConversions(next.webpEnabled, next.quality),
-        autoDownloadNewChapters: next.autoDownloadNewChapters,
+        downloadAsCbz: asCbz,
+        autoDownloadNewChapters: autoDownload,
       },
       {
         onSuccess: () => setSaved(true),
@@ -278,36 +258,6 @@ function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
 
   return (
     <div className="space-y-4 rounded-xl border border-neutral-900 bg-neutral-950/60 p-4 sm:p-5">
-      {!recommendedActive && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-neutral-800 bg-neutral-900/50 p-3 text-sm">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <p className="font-medium text-neutral-100">Compresión recomendada desactivada</p>
-            <p className="text-xs text-neutral-400">
-              Guarda cada capítulo en un único <code className="text-neutral-300">.cbz</code> y convierte JPG/PNG a WebP
-              (80 %) para ocupar ~40–70 % menos sin perder fluidez.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={update.isPending}
-            onClick={() => {
-              setAsCbz(true);
-              setWebpEnabled(true);
-              setQuality(80);
-              saveSettings({
-                downloadAsCbz: true,
-                webpEnabled: true,
-                quality: 80,
-                autoDownloadNewChapters: autoDownload,
-              });
-            }}
-            className="shrink-0 rounded-md bg-neutral-100 px-3 py-1.5 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
-          >
-            Activar CBZ + WebP (80 %)
-          </button>
-        </div>
-      )}
-
       <div className="space-y-3 text-sm">
         <label className="flex cursor-pointer items-start gap-3">
           <input
@@ -322,52 +272,10 @@ function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
           <span>
             <span className="block font-medium text-neutral-100">Guardar en formato .cbz</span>
             <span className="block text-xs text-neutral-500">
-              Empaqueta cada capítulo en un archivo único (más limpio para copias y mover entre equipos).
+              Empaqueta cada capítulo en un archivo único conservando la calidad original.
             </span>
           </span>
         </label>
-
-        <label className="flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            checked={webpEnabled}
-            onChange={(event) => {
-              setSaved(false);
-              setWebpEnabled(event.target.checked);
-            }}
-            className="mt-0.5 size-4 accent-neutral-200"
-          />
-          <span>
-            <span className="block font-medium text-neutral-100">Comprimir páginas JPG/PNG a WebP</span>
-            <span className="block text-xs text-neutral-500">
-              Ahorra ~40–70 % de espacio en el disco de la VM con lectura instantánea (usa libwebp nativo de Suwayomi).
-            </span>
-          </span>
-        </label>
-
-        {webpEnabled && (
-          <label className="block space-y-1.5 pl-7">
-            <span className="flex justify-between text-xs text-neutral-400">
-              <span>Calidad WebP</span>
-              <span className="tabular-nums text-neutral-200">{quality}%</span>
-            </span>
-            <input
-              type="range"
-              min={60}
-              max={95}
-              step={5}
-              value={quality}
-              onChange={(event) => {
-                setSaved(false);
-                setQuality(Number(event.target.value));
-              }}
-              className="w-full accent-neutral-200"
-            />
-            <span className="block text-xs text-neutral-600">
-              80 % es el equilibrio ideal entre tamaño reducido y nitidez en manga.
-            </span>
-          </label>
-        )}
 
         <label className="flex cursor-pointer items-start gap-3">
           <input
@@ -404,14 +312,7 @@ function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
         <button
           type="button"
           disabled={!dirty || update.isPending}
-          onClick={() =>
-            saveSettings({
-              downloadAsCbz: asCbz,
-              webpEnabled,
-              quality,
-              autoDownloadNewChapters: autoDownload,
-            })
-          }
+          onClick={saveSettings}
           className="rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
         >
           {update.isPending ? 'Guardando…' : 'Guardar ajustes'}

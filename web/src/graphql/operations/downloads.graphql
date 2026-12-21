@@ -1,4 +1,4 @@
-# Server-side downloads: queue, chapter download/delete actions, and CBZ + WebP settings.
+# Server-side downloads: queue, chapter download/delete actions, and CBZ settings.
 
 fragment DownloadQueueItem on DownloadType {
   position
@@ -30,11 +30,6 @@ query DownloadStatus {
 query DownloadSettings {
   settings {
     downloadAsCbz
-    downloadConversions {
-      mimeType
-      target
-      compressionLevel
-    }
     autoDownloadNewChapters
     autoDownloadNewChaptersLimit
   }
@@ -44,11 +39,6 @@ mutation UpdateDownloadSettings($settings: PartialSettingsTypeInput!) {
   setSettings(input: { settings: $settings }) {
     settings {
       downloadAsCbz
-      downloadConversions {
-        mimeType
-        target
-        compressionLevel
-      }
       autoDownloadNewChapters
       autoDownloadNewChaptersLimit
     }

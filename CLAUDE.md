@@ -90,7 +90,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 ## Descargas en servidor (`web/src/features/downloads/`)
 
 - `/downloads`: cola de descargas activa con *polling* adaptativo (1,5 s descargando, 5 s pausada, parada si está vacía), pausar/reanudar (`StartDownloader` / `StopDownloader`), vaciar cola (`ClearDownloader`) y quitar elementos (`DequeueChapterDownloads`).
-- **Compresión CBZ + WebP nativa en Suwayomi:** ajustes de `downloadAsCbz`, `downloadConversions` (`image/jpeg` y `image/png` → `image/webp` con calidad 60–95 %, usando `libwebp-imageio.so` `aarch64` ya empaquetado en Suwayomi `v2.4.2373`) y `autoDownloadNewChapters`. Incluye botón de 1 clic «Activar CBZ + WebP (80 %)».
+- **Formato `.cbz` original:** ajustes de `downloadAsCbz` y `autoDownloadNewChapters` (sin recomprimir imágenes; calidad original de la fuente).
 - Lista de mangas descargados en la VM (`downloadCount > 0`). En la ficha (`chapter-list.tsx`), botón de descarga directa por capítulo (`↓` / progreso con cancelar / `!` reintentar / `✓`) y menú masivo (`Sin leer`, `Siguientes 5/10`, `Todos`, `Borrar descargados`).
 
 ## Inicio y Descubrir (`web/src/features/home/`)

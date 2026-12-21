@@ -59,5 +59,5 @@ Despliegue en la VM ARM64 con Tailscale: [docs/despliegue.md](docs/despliegue.md
 - [x] Biblioteca · Gestión de categorías (crear, renombrar, borrar, reordenar) y actualización de la biblioteca
 - [x] Explorar · Fuentes por idioma, catálogo (populares / recientes / búsqueda) con scroll infinito y búsqueda global
 - [x] Extensiones · Repositorios, instalar / actualizar / desinstalar, filtros de idioma y +18
-- [x] Descargas en servidor · Cola `/downloads`, descarga por capítulo y en lote, compresión nativa `.cbz` + `WebP`
+- [x] Descargas en servidor · Cola `/downloads`, descarga por capítulo y en lote, formato `.cbz` (calidad original)
 - [x] Producción · Compose prod (SPA compilada en una imagen Caddy + proxy `/api`), `tailscale serve`, copias de seguridad: guía en [docs/despliegue.md](docs/despliegue.md)
