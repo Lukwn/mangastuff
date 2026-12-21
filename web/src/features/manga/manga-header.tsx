@@ -45,7 +45,7 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
         </div>
       )}
 
-      <Link to="/" className="text-sm text-neutral-400 hover:text-white">
+      <Link to="/library" className="text-sm text-neutral-400 hover:text-white">
         ← Biblioteca
       </Link>
 

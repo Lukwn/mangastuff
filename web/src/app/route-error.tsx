@@ -13,7 +13,7 @@ export function RouteError() {
       <p className="text-lg font-medium">Algo ha fallado</p>
       <p className="max-w-md text-sm text-neutral-400">{message}</p>
       <Link to="/" className="rounded-md bg-neutral-800 px-4 py-2 text-sm hover:bg-neutral-700">
-        Volver a la biblioteca
+        Volver al inicio
       </Link>
     </div>
   );

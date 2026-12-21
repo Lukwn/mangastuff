@@ -14,7 +14,7 @@ web/     Frontend (Vite + React + TS, PWA)
   pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: library, browse, manga, reader, extensions
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, extensions
   src/components/                   componentes compartidos
   src/lib/                          graphql-client (execute), query-client
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
@@ -86,6 +86,13 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Progreso en doble página: cuenta la **última** página visible del pliego; el indicador muestra el rango ("2-3 / 10").
 - Entrada: `tap-zones.ts` (tercios; los laterales siguen la dirección; normal / invertidas / desactivadas; también en cascada), `paged/use-paged-gestures.ts` (toques, *swipe* horizontal solo con ajuste pantalla/ancho, rueda del ratón al llegar al borde) y `use-reader-keyboard.ts` (Esc funciona aunque el foco esté en un control).
 - HUD (`reader-chrome.tsx`): selector de capítulo, *scrubber* de página (invertido en RTL) y enlaces anterior/siguiente. Los controles pierden el foco tras usarlos con puntero, para que Espacio/flechas vuelvan al lector; mover el *scrubber* no oculta el HUD aunque la cascada haga scroll.
+
+## Inicio y Descubrir (`web/src/features/home/`)
+
+- `/` muestra **Inicio** (la Biblioteca pasa a `/library`): búsqueda rápida en extensiones, carriles locales «Seguir leyendo» y «Novedades en tu biblioteca» (reutilizando `MangaCard` y `LibraryMangas`), y la sección **Descubrir** alimentada por la API pública GraphQL de **AniList** (`anilist-client.ts`, sin auth y con CORS).
+- Una sola petición `DiscoverHome` trae destacado + carriles: «En tendencia», «Nuevos estrenos» (últimos 18 meses), «Para ti» (según los 3 géneros más frecuentes de tu biblioteca, excluyendo los que ya tienes), «Populares en emisión» y «Mejor valorados». Filtro persistente por origen (`Todos` / `Manga` / `Manhwa` / `Manhua`, `lector.home-settings`).
+- **Pitfall de AniList:** omitir variables opcionales (`country`, `genres`) cuando no se filtran — enviar `null` explícito hace que AniList devuelva listas vacías (`IS NULL`).
+- Pulsar una tarjeta abre `DiscoverPreviewDialog` (`<dialog>` nativo) con portada, banner, sinopsis limpia, nota, géneros y enlace directo a la biblioteca (si ya coincide por título/sinónimo) o a la búsqueda global (`/browse/search?q=...`) pasando `state: { altTitles }` para probar títulos alternativos (inglés, romaji, sinónimos) en un clic.
 
 ## Biblioteca (`web/src/features/library/`)
 

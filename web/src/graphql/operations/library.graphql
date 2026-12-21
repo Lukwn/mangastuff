@@ -22,6 +22,7 @@ query LibraryMangas {
     totalCount
     nodes {
       ...MangaCard
+      genre
       inLibraryAt
       categories {
         nodes {

@@ -53,6 +53,7 @@ Despliegue en la VM ARM64 con Tailscale: [docs/despliegue.md](docs/despliegue.md
 - [x] Lector · Página simple LTR/RTL (tecla M para cambiar de modo, modo y dirección por manga)
 - [x] Lector · Doble página (LTR/RTL, portada sola, páginas apaisadas solas), zonas táctiles configurables
 - [x] Lector · Ajustes por defecto + por manga, *scrubber*, selector de capítulo, Esc, transición al capítulo anterior
+- [x] Inicio / Descubrir · «Seguir leyendo» y novedades de tu biblioteca + carriles de AniList (tendencias, estrenos, populares, recomendaciones «Para ti»), vista previa y salto directo a buscar en extensiones (con títulos alternativos)
 - [x] Biblioteca · Pestañas por categoría, búsqueda, filtro "Sin leer", orden persistente, "continuar leyendo"
 - [x] Ficha de manga · Detalles, capítulos con acciones de leído/marcador, biblioteca y categorías, actualización desde la fuente
 - [x] Biblioteca · Gestión de categorías (crear, renombrar, borrar, reordenar) y actualización de la biblioteca

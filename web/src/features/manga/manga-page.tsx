@@ -50,7 +50,7 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
           >
             Reintentar
           </button>
-          <Link to="/" className="rounded-md px-4 py-2 text-neutral-300 hover:bg-neutral-900">
+          <Link to="/library" className="rounded-md px-4 py-2 text-neutral-300 hover:bg-neutral-900">
             Volver a la biblioteca
           </Link>
         </div>

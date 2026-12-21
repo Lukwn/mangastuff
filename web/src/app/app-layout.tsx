@@ -5,7 +5,8 @@ import { execute } from '../lib/graphql-client';
 import { queryKeys } from '../lib/query-keys';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Biblioteca', end: true },
+  { to: '/', label: 'Inicio', end: true },
+  { to: '/library', label: 'Biblioteca', end: false },
   { to: '/browse', label: 'Explorar', end: false },
   { to: '/extensions', label: 'Extensiones', end: false },
 ] as const;

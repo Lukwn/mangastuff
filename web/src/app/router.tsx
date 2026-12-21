@@ -3,6 +3,7 @@ import { BrowsePage } from '../features/browse/browse-page';
 import { GlobalSearchPage } from '../features/browse/global-search-page';
 import { SourcePage } from '../features/browse/source-page';
 import { ExtensionsPage } from '../features/extensions/extensions-page';
+import { HomePage } from '../features/home/home-page';
 import { LibraryPage } from '../features/library/library-page';
 import { MangaPage } from '../features/manga/manga-page';
 import { AppLayout } from './app-layout';
@@ -15,7 +16,8 @@ export const router = createBrowserRouter([
     Component: AppLayout,
     ErrorBoundary: RouteError,
     children: [
-      { index: true, Component: LibraryPage },
+      { index: true, Component: HomePage },
+      { path: 'library', Component: LibraryPage },
       { path: 'browse', Component: BrowsePage },
       { path: 'browse/search', Component: GlobalSearchPage },
       { path: 'browse/source/:sourceId', Component: SourcePage },
