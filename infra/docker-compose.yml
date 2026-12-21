@@ -1,0 +1,78 @@
+# Development stack: Suwayomi-Server + Byparr (Cloudflare solver).
+#
+#   cp infra/.env.example infra/.env
+#   docker compose -f infra/docker-compose.yml up -d
+#
+# arm64: both images are multi-arch (checked 2026-12-21: linux/amd64 + linux/arm64),
+# so there is no `platform:` pin; Docker pulls the right variant on the Oracle VM.
+# To smoke-test the arm64 variant locally (slow, QEMU emulation on Docker Desktop):
+#   DOCKER_DEFAULT_PLATFORM=linux/arm64 docker compose -f infra/docker-compose.yml up -d
+#
+# Security: no HTTP auth on purpose. Ports bind to 127.0.0.1 only; in production the
+# only entry point will be `tailscale serve` -> Caddy (docker-compose.prod.yml, later phase).
+
+name: lector-manga
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  suwayomi:
+    image: ghcr.io/suwayomi/suwayomi-server:${SUWAYOMI_TAG:-v2.4.2373}
+    container_name: lector-suwayomi
+    restart: unless-stopped
+    depends_on:
+      - byparr
+    ports:
+      # GraphQL at http://localhost:4567/api/graphql, bundled WebUI at http://localhost:4567
+      - "127.0.0.1:${SUWAYOMI_PORT:-4567}:4567"
+    environment:
+      # NOTE: every variable set here OVERRIDES the matching server.conf setting on each
+      # start (changes made in the WebUI for it are lost). Only set what we want to own.
+      TZ: ${TZ:-Europe/Madrid}
+      AUTH_MODE: none
+      FLARESOLVERR_ENABLED: "true"
+      FLARESOLVERR_URL: http://byparr:8191
+      FLARESOLVERR_TIMEOUT: ${FLARESOLVERR_TIMEOUT:-60}
+      # Bundled WebUI kept in dev: handy to manage extensions/sources while our UI is built.
+      WEB_UI_ENABLED: ${WEB_UI_ENABLED:-true}
+      # Chromium WebView (KCEF) for extensions that need it. Costs RAM/disk.
+      KCEF_ENABLED: ${KCEF_ENABLED:-true}
+      # JSON array of extension store URLs. Empty = keep what is configured in Suwayomi.
+      EXTENSION_STORES: ${EXTENSION_STORES:-}
+      # Extra JVM flags, e.g. -Xmx1g. Empty = image defaults.
+      JAVA_TOOL_OPTIONS: ${SUWAYOMI_JAVA_TOOL_OPTIONS:-}
+    volumes:
+      - suwayomi-data:/home/suwayomi/.local/share/Tachidesk
+    healthcheck:
+      # Ubuntu-based image: bash TCP probe, no curl dependency.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4567"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      # First boot downloads KCEF/WebUI and can take a few minutes.
+      start_period: 180s
+    logging: *default-logging
+
+  byparr:
+    image: ghcr.io/thephaseless/byparr:${BYPARR_TAG:-2.0.1}
+    container_name: lector-byparr
+    restart: unless-stopped
+    # Not published: only Suwayomi talks to it over the compose network.
+    # Uncomment to debug via http://localhost:8191/docs
+    # ports:
+    #   - "127.0.0.1:8191:8191"
+    # Browser timezone/locale are derived from the egress IP (recommended). To force them,
+    # add an `environment:` block with BROWSER_TIMEZONE (e.g. Europe/Madrid) and
+    # BROWSER_LOCALE (e.g. es-ES); do not pass them empty.
+    # Recommended upstream: keep browser temp files in RAM to avoid disk wear.
+    shm_size: "1gb"
+    tmpfs:
+      - /tmp:exec,mode=1777,size=1G
+    logging: *default-logging
+
+volumes:
+  suwayomi-data:

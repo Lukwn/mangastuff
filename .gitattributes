@@ -1,0 +1,15 @@
+# Normalize line endings; the VM is Linux, so infra files must stay LF.
+* text=auto eol=lf
+
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.sh        text eol=lf
+Caddyfile   text eol=lf
+*.env.example text eol=lf
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ico  binary
+*.woff2 binary

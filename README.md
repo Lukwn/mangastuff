@@ -1,0 +1,30 @@
+# lector-manga
+
+Lector de manga privado y autohospedado: **Suwayomi-Server** como backend (extensiones de Mihon) + frontend propio (Vite + React + TypeScript, PWA). Convenciones del proyecto en [CLAUDE.md](CLAUDE.md).
+
+## Arranque rápido (desarrollo)
+
+Requisitos: Docker Desktop (WSL2), Node 26+, pnpm (`npm i -g pnpm`).
+
+```powershell
+Copy-Item infra/.env.example infra/.env
+docker compose -f infra/docker-compose.yml up -d
+```
+
+El primer arranque de Suwayomi tarda unos minutos (descarga WebView/WebUI). Comprueba el estado con:
+
+```powershell
+docker compose -f infra/docker-compose.yml ps
+```
+
+- API GraphQL: http://localhost:4567/api/graphql
+- WebUI integrada de Suwayomi: http://localhost:4567 (para añadir repos de extensiones e instalarlas mientras no exista nuestra UI)
+
+Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se publica: solo Suwayomi lo usa por la red interna de Compose.
+
+## Estado
+
+- [x] Fase 1 · Arquitectura, `CLAUDE.md`, compose de desarrollo
+- [ ] Fase 1 · Introspección del esquema GraphQL y codegen (`web/`)
+- [ ] Frontend: lector, biblioteca, búsqueda, ficha, sincronización de progreso
+- [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64

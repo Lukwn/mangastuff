@@ -1,0 +1,30 @@
+# Secrets / local config
+.env
+.env.*
+!.env.example
+
+# Dependencies & build output
+node_modules/
+dist/
+dev-dist/
+*.tsbuildinfo
+.vite/
+
+# GraphQL codegen output (schema.graphql IS committed)
+web/src/graphql/generated/
+
+# Local container data (if bind mounts are ever used)
+infra/data/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
