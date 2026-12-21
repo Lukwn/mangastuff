@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { AccountSettingsDocument, ChangePasswordDocument } from '../../graphql/generated/graphql';
 import { loginWithCredentials, useAuthStore, verifyCredentials } from '../../lib/auth';
 import { execute } from '../../lib/graphql-client';
@@ -179,6 +180,16 @@ export function AccountDialog({ open, onClose }: AccountDialogProps) {
             {saving ? 'Guardando…' : 'Guardar contraseña'}
           </button>
         </form>
+
+        <div className="flex items-center justify-between border-t border-neutral-900 pt-3">
+          <Link
+            to="/downloads"
+            onClick={onClose}
+            className="text-sm text-neutral-300 underline hover:text-white"
+          >
+            Descargas y compresión →
+          </Link>
+        </div>
 
         <div className="flex items-center justify-between border-t border-neutral-900 pt-3">
           <button

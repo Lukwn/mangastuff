@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AccountDialog } from '../features/auth/account-dialog';
+import { downloadStatusQueryOptions } from '../features/downloads/download-queries';
 import { AboutServerDocument } from '../graphql/generated/graphql';
 import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
@@ -85,6 +86,8 @@ export function AppLayout() {
   const [accountOpen, setAccountOpen] = useState(false);
   const accessToken = useAuthStore((state) => state.accessToken);
   const hasSession = accessToken !== null;
+  const downloads = useQuery(downloadStatusQueryOptions());
+  const queueCount = downloads.data?.queue.length ?? 0;
   const about = useQuery({
     queryKey: queryKeys.aboutServer,
     queryFn: ({ signal }) => execute(AboutServerDocument, undefined, { signal }),
@@ -113,6 +116,21 @@ export function AppLayout() {
               {item.label}
             </NavLink>
           ))}
+          <NavLink
+            to="/downloads"
+            className={({ isActive }) =>
+              `inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
+                isActive ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:text-white'
+              }`
+            }
+          >
+            <span>Descargas</span>
+            {queueCount > 0 && (
+              <span className="rounded-full bg-neutral-100 px-1.5 text-[11px] font-semibold text-black tabular-nums">
+                {queueCount}
+              </span>
+            )}
+          </NavLink>
           {hasSession && (
             <button
               type="button"

@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 import { BrowsePage } from '../features/browse/browse-page';
 import { GlobalSearchPage } from '../features/browse/global-search-page';
 import { SourcePage } from '../features/browse/source-page';
+import { DownloadsPage } from '../features/downloads/downloads-page';
 import { ExtensionsPage } from '../features/extensions/extensions-page';
 import { HomePage } from '../features/home/home-page';
 import { LibraryPage } from '../features/library/library-page';
@@ -22,6 +23,7 @@ export const router = createBrowserRouter([
       { path: 'browse/search', Component: GlobalSearchPage },
       { path: 'browse/source/:sourceId', Component: SourcePage },
       { path: 'extensions', Component: ExtensionsPage },
+      { path: 'downloads', Component: DownloadsPage },
       { path: 'manga/:mangaId', Component: MangaPage },
       { path: '*', Component: NotFoundPage },
     ],

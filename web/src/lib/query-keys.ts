@@ -6,6 +6,8 @@ export const queryKeys = {
   categories: ['categories'] as const,
   libraryMangas: ['libraryMangas'] as const,
   libraryUpdateStatus: ['libraryUpdateStatus'] as const,
+  downloadStatus: ['downloadStatus'] as const,
+  downloadSettings: ['downloadSettings'] as const,
   discoverHome: (origin: string, genresKey: string) => ['discoverHome', origin, genresKey] as const,
   /** Root of cached manga details, for invalidating after bulk/library changes. */
   mangaRoot: ['manga'] as const,

@@ -14,7 +14,7 @@ web/     Frontend (Vite + React + TS, PWA)
   pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, extensions
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, extensions, downloads
   src/components/                   componentes compartidos
   src/lib/                          graphql-client (execute), query-client
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
@@ -86,6 +86,12 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Progreso en doble página: cuenta la **última** página visible del pliego; el indicador muestra el rango ("2-3 / 10").
 - Entrada: `tap-zones.ts` (tercios; los laterales siguen la dirección; normal / invertidas / desactivadas; también en cascada), `paged/use-paged-gestures.ts` (toques, *swipe* horizontal solo con ajuste pantalla/ancho, rueda del ratón al llegar al borde) y `use-reader-keyboard.ts` (Esc funciona aunque el foco esté en un control).
 - HUD (`reader-chrome.tsx`): selector de capítulo, *scrubber* de página (invertido en RTL) y enlaces anterior/siguiente. Los controles pierden el foco tras usarlos con puntero, para que Espacio/flechas vuelvan al lector; mover el *scrubber* no oculta el HUD aunque la cascada haga scroll.
+
+## Descargas en servidor (`web/src/features/downloads/`)
+
+- `/downloads`: cola de descargas activa con *polling* adaptativo (1,5 s descargando, 5 s pausada, parada si está vacía), pausar/reanudar (`StartDownloader` / `StopDownloader`), vaciar cola (`ClearDownloader`) y quitar elementos (`DequeueChapterDownloads`).
+- **Compresión CBZ + WebP nativa en Suwayomi:** ajustes de `downloadAsCbz`, `downloadConversions` (`image/jpeg` y `image/png` → `image/webp` con calidad 60–95 %, usando `libwebp-imageio.so` `aarch64` ya empaquetado en Suwayomi `v2.4.2373`) y `autoDownloadNewChapters`. Incluye botón de 1 clic «Activar CBZ + WebP (80 %)».
+- Lista de mangas descargados en la VM (`downloadCount > 0`). En la ficha (`chapter-list.tsx`), botón de descarga directa por capítulo (`↓` / progreso con cancelar / `!` reintentar / `✓`) y menú masivo (`Sin leer`, `Siguientes 5/10`, `Todos`, `Borrar descargados`).
 
 ## Inicio y Descubrir (`web/src/features/home/`)
 

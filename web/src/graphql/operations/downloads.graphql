@@ -1,0 +1,121 @@
+# Server-side downloads: queue, chapter download/delete actions, and CBZ + WebP settings.
+
+fragment DownloadQueueItem on DownloadType {
+  position
+  progress
+  state
+  tries
+  chapter {
+    id
+    name
+    chapterNumber
+    mangaId
+  }
+  manga {
+    id
+    title
+    thumbnailUrl
+  }
+}
+
+query DownloadStatus {
+  downloadStatus {
+    state
+    queue {
+      ...DownloadQueueItem
+    }
+  }
+}
+
+query DownloadSettings {
+  settings {
+    downloadAsCbz
+    downloadConversions {
+      mimeType
+      target
+      compressionLevel
+    }
+    autoDownloadNewChapters
+    autoDownloadNewChaptersLimit
+  }
+}
+
+mutation UpdateDownloadSettings($settings: PartialSettingsTypeInput!) {
+  setSettings(input: { settings: $settings }) {
+    settings {
+      downloadAsCbz
+      downloadConversions {
+        mimeType
+        target
+        compressionLevel
+      }
+      autoDownloadNewChapters
+      autoDownloadNewChaptersLimit
+    }
+  }
+}
+
+mutation EnqueueChapterDownloads($ids: [Int!]!) {
+  enqueueChapterDownloads(input: { ids: $ids }) {
+    downloadStatus {
+      state
+      queue {
+        ...DownloadQueueItem
+      }
+    }
+  }
+}
+
+mutation DequeueChapterDownloads($ids: [Int!]!) {
+  dequeueChapterDownloads(input: { ids: $ids }) {
+    downloadStatus {
+      state
+      queue {
+        ...DownloadQueueItem
+      }
+    }
+  }
+}
+
+mutation DeleteDownloadedChapters($ids: [Int!]!) {
+  deleteDownloadedChapters(input: { ids: $ids }) {
+    chapters {
+      id
+      isDownloaded
+      mangaId
+    }
+  }
+}
+
+mutation StartDownloader {
+  startDownloader(input: {}) {
+    downloadStatus {
+      state
+      queue {
+        ...DownloadQueueItem
+      }
+    }
+  }
+}
+
+mutation StopDownloader {
+  stopDownloader(input: {}) {
+    downloadStatus {
+      state
+      queue {
+        ...DownloadQueueItem
+      }
+    }
+  }
+}
+
+mutation ClearDownloader {
+  clearDownloader(input: {}) {
+    downloadStatus {
+      state
+      queue {
+        ...DownloadQueueItem
+      }
+    }
+  }
+}

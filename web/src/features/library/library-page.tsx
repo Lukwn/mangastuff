@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { queryKeys } from '../../lib/query-keys';
+import { downloadStatusQueryOptions } from '../downloads/download-queries';
 import {
   categoriesQueryOptions,
   libraryMangasQueryOptions,
@@ -32,6 +33,8 @@ export function LibraryPage() {
   const categories = useQuery(categoriesQueryOptions());
   const mangas = useQuery(libraryMangasQueryOptions());
   const updateStatus = useQuery(libraryUpdateStatusQueryOptions());
+  const downloadStatus = useQuery(downloadStatusQueryOptions());
+  const queueCount = downloadStatus.data?.queue.length ?? 0;
   const updateLibrary = useUpdateLibrary();
   const stopUpdate = useStopLibraryUpdate();
   const settings = useLibrarySettings();
@@ -122,6 +125,17 @@ export function LibraryPage() {
               {updateLibrary.isPending ? 'Actualizando…' : 'Actualizar'}
             </button>
           )}
+          <Link
+            to="/downloads"
+            className="inline-flex items-center gap-1.5 rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white"
+          >
+            <span>Descargas</span>
+            {queueCount > 0 && (
+              <span className="rounded-full bg-neutral-100 px-1.5 text-[11px] font-semibold text-black tabular-nums">
+                {queueCount}
+              </span>
+            )}
+          </Link>
           <button
             type="button"
             onClick={() => setManageCategoriesOpen(true)}
