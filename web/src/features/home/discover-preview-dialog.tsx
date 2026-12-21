@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { LibraryManga } from '../library/library-utils';
 import type { DiscoverMedia } from './anilist-client';
+import { mediaRecommendationsQueryOptions } from './home-queries';
 import {
   cleanDescription,
   genreLabel,
@@ -14,6 +16,7 @@ import {
 interface DiscoverPreviewDialogProps {
   media: DiscoverMedia;
   libraryMatch: LibraryManga | undefined;
+  onSelectMedia?: (media: DiscoverMedia) => void;
   onClose: () => void;
 }
 
@@ -21,9 +24,15 @@ interface DiscoverPreviewDialogProps {
  * Quick preview of an AniList entry on a native <dialog>, with direct links to read
  * it from the library or search it across installed extensions (including alt titles).
  */
-export function DiscoverPreviewDialog({ media, libraryMatch, onClose }: DiscoverPreviewDialogProps) {
+export function DiscoverPreviewDialog({
+  media,
+  libraryMatch,
+  onSelectMedia,
+  onClose,
+}: DiscoverPreviewDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const recommendations = useQuery(mediaRecommendationsQueryOptions(media.id, true));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -207,6 +216,47 @@ export function DiscoverPreviewDialog({ media, libraryMatch, onClose }: Discover
                   {expanded ? 'Mostrar menos' : 'Mostrar más'}
                 </button>
               )}
+            </div>
+          )}
+
+          {onSelectMedia && (recommendations.data?.length ?? 0) > 0 && (
+            <div className="space-y-2 border-t border-neutral-900 pt-3">
+              <p className="text-xs font-medium tracking-wide text-neutral-500 uppercase">Similares</p>
+              <ul className="no-scrollbar -mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1">
+                {recommendations.data?.map((rec) => {
+                  const recTitle = preferredTitle(rec);
+                  return (
+                    <li key={rec.id} className="w-20 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onSelectMedia(rec)}
+                        className="group block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-neutral-200"
+                      >
+                        <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-neutral-900">
+                          {rec.coverImage.large ? (
+                            <img
+                              src={rec.coverImage.large}
+                              alt={`Portada de ${recTitle}`}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]"
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-lg font-semibold text-neutral-700">
+                              {recTitle.slice(0, 1).toUpperCase()}
+                            </div>
+                          )}
+                          {rec.averageScore !== null && (
+                            <span className="absolute top-1 left-1 rounded bg-black/75 px-1 py-0.5 text-[10px] font-medium text-neutral-100 tabular-nums">
+                              ★{rec.averageScore}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[11px] leading-tight text-neutral-300">{recTitle}</p>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
 

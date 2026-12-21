@@ -25,3 +25,53 @@ mutation FetchSourceManga(
     }
   }
 }
+
+fragment FilterLeafFields on Filter {
+  __typename
+  ... on CheckBoxFilter {
+    name
+    defaultBool: default
+  }
+  ... on HeaderFilter {
+    name
+  }
+  ... on SelectFilter {
+    name
+    defaultSelect: default
+    values
+  }
+  ... on SeparatorFilter {
+    name
+  }
+  ... on SortFilter {
+    name
+    values
+    defaultSort: default {
+      index
+      ascending
+    }
+  }
+  ... on TextFilter {
+    name
+    defaultText: default
+  }
+  ... on TriStateFilter {
+    name
+    defaultTriState: default
+  }
+}
+
+query SourceFilters($id: LongString!) {
+  source(id: $id) {
+    id
+    filters {
+      ...FilterLeafFields
+      ... on GroupFilter {
+        name
+        filters {
+          ...FilterLeafFields
+        }
+      }
+    }
+  }
+}

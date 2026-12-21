@@ -9,15 +9,20 @@ export const queryKeys = {
   downloadStatus: ['downloadStatus'] as const,
   downloadSettings: ['downloadSettings'] as const,
   discoverHome: (origin: string, genresKey: string) => ['discoverHome', origin, genresKey] as const,
+  discoverBrowse: (origin: string, genresKey: string, status: string, sort: string) =>
+    ['discoverBrowse', origin, genresKey, status, sort] as const,
+  mediaRecommendations: (mediaId: number) => ['mediaRecommendations', mediaId] as const,
   /** Root of cached manga details, for invalidating after bulk/library changes. */
   mangaRoot: ['manga'] as const,
   manga: (mangaId: number) => ['manga', mangaId] as const,
   sources: ['sources'] as const,
+  sourceFilters: (sourceId: string) => ['sourceFilters', sourceId] as const,
   extensions: ['extensions'] as const,
   extensionStores: ['extensionStores'] as const,
   /** Root of a source's catalog pages (popular / latest / search), all page lists. */
   sourceMangaRoot: ['sourceManga'] as const,
-  sourceManga: (sourceId: string, type: string, query: string) => ['sourceManga', sourceId, type, query] as const,
+  sourceManga: (sourceId: string, type: string, query: string, filtersKey = '') =>
+    ['sourceManga', sourceId, type, query, filtersKey] as const,
   chapter: (chapterId: number) => ['chapter', chapterId] as const,
   chapterPages: (chapterId: number) => ['chapterPages', chapterId] as const,
   /** Root of cached chapter lists (never includes `chapterPages`). */

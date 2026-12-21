@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { SourceItemFragment } from '../../graphql/generated/graphql';
 import { BrowseMangaCard } from './browse-manga-card';
-import { sourceSearchPreviewQueryOptions, sourcesQueryOptions } from './browse-queries';
+import { type SourcePage, sourceSearchPreviewQueryOptions, sourcesQueryOptions } from './browse-queries';
 import { useBrowseSettings } from './browse-settings';
 import { SearchForm } from './search-form';
 import { SourceIcon } from './source-icon';
@@ -17,8 +17,8 @@ function readAltTitles(state: unknown): string[] {
 }
 
 /**
- * Searches every installed source (of the chosen languages) at once. Each source is a
- * separate, rate-limited scrape; its row fills in as soon as it answers.
+ * Searches every installed source (or only pinned ones) at once. Hits float to the top
+ * while empty/errored sources fold cleanly into a collapsible section at the bottom.
  */
 export function GlobalSearchPage() {
   const navigate = useNavigate();
@@ -28,11 +28,23 @@ export function GlobalSearchPage() {
   const altTitles = useMemo(() => readAltTitles(location.state), [location.state]);
   const sources = useQuery(sourcesQueryOptions());
   const languages = useBrowseSettings((state) => state.languages);
+  const pinnedSourceIds = useBrowseSettings((state) => state.pinnedSourceIds);
+  const globalSearchScope = useBrowseSettings((state) => state.globalSearchScope);
+  const setGlobalSearchScope = useBrowseSettings((state) => state.setGlobalSearchScope);
 
-  const searched = useMemo(
+  const allLanguageSources = useMemo(
     () => groupSourcesByLanguage(sources.data ?? [], languages).flatMap((group) => group.sources),
     [sources.data, languages],
   );
+  const pinnedSources = useMemo(() => {
+    const pinnedSet = new Set(pinnedSourceIds);
+    return (sources.data ?? [])
+      .filter((source) => pinnedSet.has(source.id))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }, [sources.data, pinnedSourceIds]);
+
+  const activeScope = pinnedSources.length > 0 ? globalSearchScope : 'all';
+  const searched = activeScope === 'pinned' ? pinnedSources : allLanguageSources;
 
   return (
     <section className="space-y-5">
@@ -54,6 +66,36 @@ export function GlobalSearchPage() {
           }
         }}
       />
+
+      {pinnedSources.length > 0 && (
+        <div role="group" aria-label="Ámbito de búsqueda" className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            aria-pressed={activeScope === 'pinned'}
+            onClick={() => setGlobalSearchScope('pinned')}
+            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+              activeScope === 'pinned'
+                ? 'border-neutral-200 bg-neutral-100 font-medium text-black'
+                : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
+            }`}
+          >
+            Solo fijadas ({pinnedSources.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeScope === 'all'}
+            onClick={() => setGlobalSearchScope('all')}
+            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+              activeScope === 'all'
+                ? 'border-neutral-200 bg-neutral-100 font-medium text-black'
+                : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
+            }`}
+          >
+            Todas ({allLanguageSources.length})
+          </button>
+        </div>
+      )}
+
       {altTitles.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-neutral-500">Otros títulos:</span>
@@ -82,7 +124,8 @@ export function GlobalSearchPage() {
           })}
         </div>
       )}
-      {languages && (
+
+      {activeScope === 'all' && languages && (
         <p className="text-xs text-neutral-500">
           Solo en las fuentes de los idiomas elegidos en{' '}
           <Link to="/browse" className="underline hover:text-white">
@@ -111,26 +154,89 @@ export function GlobalSearchPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-6">
-          {searched.map((source) => (
-            <SourceResults key={source.id} source={source} query={query} />
-          ))}
-        </div>
+        <SearchResultsList sources={searched} query={query} />
       )}
     </section>
   );
 }
 
-function SourceResults({ source, query }: { source: SourceItemFragment; query: string }) {
-  const results = useQuery(sourceSearchPreviewQueryOptions(source.id, query));
-  const mangas = results.data?.mangas ?? [];
+interface RankedResult {
+  source: SourceItemFragment;
+  isPending: boolean;
+  isError: boolean;
+  data: SourcePage | undefined;
+  refetch: () => void;
+}
+
+function SearchResultsList({ sources, query }: { sources: readonly SourceItemFragment[]; query: string }) {
+  const results = useQueries({
+    queries: sources.map((source) => sourceSearchPreviewQueryOptions(source.id, query)),
+  });
+
+  const entries: RankedResult[] = sources.map((source, index) => {
+    const result = results[index];
+    return {
+      source,
+      isPending: result?.isPending ?? true,
+      isError: result?.isError ?? false,
+      data: result?.data,
+      refetch: () => {
+        void result?.refetch();
+      },
+    };
+  });
+
+  const withHits = entries.filter((entry) => (entry.data?.mangas.length ?? 0) > 0);
+  const pending = entries.filter((entry) => entry.isPending);
+  const emptyOrError = entries.filter((entry) => !entry.isPending && (entry.isError || (entry.data?.mangas.length ?? 0) === 0));
+
+  return (
+    <div className="space-y-6">
+      {withHits.map((entry) => (
+        <SourceResultRow key={entry.source.id} entry={entry} query={query} />
+      ))}
+
+      {pending.map((entry) => (
+        <SourceResultRow key={entry.source.id} entry={entry} query={query} />
+      ))}
+
+      {emptyOrError.length > 0 && (
+        <details className="group rounded-lg border border-neutral-900">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm text-neutral-400 select-none hover:text-neutral-200">
+            <span aria-hidden="true" className="text-neutral-500 transition-transform group-open:rotate-90">
+              ›
+            </span>
+            <span>Sin resultados o error ({emptyOrError.length})</span>
+          </summary>
+          <div className="space-y-4 border-t border-neutral-900 px-3 py-3">
+            {emptyOrError.map((entry) => (
+              <SourceResultRow key={entry.source.id} entry={entry} query={query} compact />
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function SourceResultRow({
+  entry,
+  query,
+  compact = false,
+}: {
+  entry: RankedResult;
+  query: string;
+  compact?: boolean;
+}) {
+  const { source, isPending, isError, data, refetch } = entry;
+  const mangas = data?.mangas ?? [];
 
   return (
     <section data-testid="global-search-source" aria-label={source.displayName}>
-      <div className="mb-2 flex items-center gap-2">
+      <div className={`${compact ? 'flex items-center gap-2' : 'mb-2 flex items-center gap-2'}`}>
         <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size="size-6" />
         <h2 className="min-w-0 truncate text-sm font-medium text-neutral-100">{source.displayName}</h2>
-        <span className="text-xs text-neutral-500">{languageLabel(source.lang)}</span>
+        <span className="shrink-0 text-xs text-neutral-500">{languageLabel(source.lang)}</span>
         {mangas.length > 0 && (
           <Link
             to={`/browse/source/${source.id}?q=${encodeURIComponent(query)}`}
@@ -139,31 +245,32 @@ function SourceResults({ source, query }: { source: SourceItemFragment; query: s
             Ver todo →
           </Link>
         )}
-      </div>
-      {results.isPending ? (
-        <div className="flex gap-3 overflow-hidden" aria-busy="true">
-          {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className="aspect-[2/3] w-28 shrink-0 animate-pulse rounded-lg bg-neutral-900" />
-          ))}
-        </div>
-      ) : results.isError ? (
-        <p className="flex items-center gap-3 text-sm text-neutral-500">
-          La fuente no respondió.
-          <button type="button" onClick={() => void results.refetch()} className="text-neutral-300 underline">
-            Reintentar
+        {compact && isError && (
+          <button type="button" onClick={refetch} className="ml-auto shrink-0 text-xs text-amber-400 underline">
+            Error · Reintentar
           </button>
-        </p>
-      ) : mangas.length === 0 ? (
-        <p className="text-sm text-neutral-500">Sin resultados.</p>
-      ) : (
-        <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
-          {mangas.map((manga) => (
-            <li key={manga.id} className="w-28 shrink-0">
-              <BrowseMangaCard manga={manga} />
-            </li>
-          ))}
-        </ul>
-      )}
+        )}
+        {compact && !isError && (
+          <span className="ml-auto shrink-0 text-xs text-neutral-600">Sin resultados</span>
+        )}
+      </div>
+
+      {!compact &&
+        (isPending ? (
+          <div className="no-scrollbar flex gap-3 overflow-hidden" aria-busy="true">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="aspect-[2/3] w-28 shrink-0 animate-pulse rounded-lg bg-neutral-900" />
+            ))}
+          </div>
+        ) : (
+          <ul className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-2 sm:gap-3">
+            {mangas.map((manga) => (
+              <li key={manga.id} className="w-28 shrink-0">
+                <BrowseMangaCard manga={manga} />
+              </li>
+            ))}
+          </ul>
+        ))}
     </section>
   );
 }

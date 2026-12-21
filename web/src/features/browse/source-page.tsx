@@ -1,11 +1,13 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import type { FetchSourceMangaType } from '../../graphql/generated/graphql';
+import type { FetchSourceMangaType, FilterChangeInput } from '../../graphql/generated/graphql';
 import { BrowseMangaCard } from './browse-manga-card';
-import { sourceCatalogQueryOptions, sourcesQueryOptions } from './browse-queries';
+import { sourceCatalogQueryOptions, sourceFiltersQueryOptions, sourcesQueryOptions } from './browse-queries';
 import { useBrowseSettings } from './browse-settings';
 import { SearchForm } from './search-form';
+import { countActiveFilters, hasInteractiveFilters } from './source-filter-utils';
+import { SourceFiltersDialog } from './source-filters-dialog';
 import { SourceIcon } from './source-icon';
 import { dedupeById, languageLabel } from './source-utils';
 
@@ -16,22 +18,42 @@ const LOAD_MORE_MARGIN = '800px';
 
 type Mode = 'populares' | 'recientes';
 
-/** One source's catalog: popular, latest or search results, with infinite scroll. */
+/** One source's catalog: popular, latest, search, and native source filters with infinite scroll. */
 export function SourcePage() {
   const { sourceId = '' } = useParams();
+  return <SourceCatalog key={sourceId} sourceId={sourceId} />;
+}
+
+function SourceCatalog({ sourceId }: { sourceId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q')?.trim() ?? '';
   const mode: Mode = searchParams.get('modo') === 'recientes' ? 'recientes' : 'populares';
 
+  const [appliedFilters, setAppliedFilters] = useState<FilterChangeInput[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   const sources = useQuery(sourcesQueryOptions());
   const source = sources.data?.find((item) => item.id === sourceId);
+  const filtersQuery = useQuery({ ...sourceFiltersQueryOptions(sourceId), enabled: source !== undefined });
   const setLastSourceId = useBrowseSettings((state) => state.setLastSourceId);
   useEffect(() => {
     if (source) setLastSourceId(source.id);
   }, [source, setLastSourceId]);
 
-  const type: FetchSourceMangaType = query ? 'SEARCH' : mode === 'recientes' && source?.supportsLatest ? 'LATEST' : 'POPULAR';
-  const catalog = useInfiniteQuery({ ...sourceCatalogQueryOptions(sourceId, type, query), enabled: source !== undefined });
+  const filterDefs = filtersQuery.data ?? [];
+  const supportsFilters = hasInteractiveFilters(filterDefs);
+  const activeFilterCount = countActiveFilters(appliedFilters);
+
+  const hasSearchOrFilters = query !== '' || activeFilterCount > 0;
+  const type: FetchSourceMangaType = hasSearchOrFilters
+    ? 'SEARCH'
+    : mode === 'recientes' && source?.supportsLatest
+      ? 'LATEST'
+      : 'POPULAR';
+  const catalog = useInfiniteQuery({
+    ...sourceCatalogQueryOptions(sourceId, type, query, appliedFilters),
+    enabled: source !== undefined,
+  });
   const mangas = useMemo(() => dedupeById(catalog.data?.pages.flatMap((page) => page.mangas) ?? []), [catalog.data]);
 
   // Infinite scroll: a sentinel after the grid requests the next page.
@@ -88,17 +110,42 @@ export function SourcePage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <div role="tablist" aria-label="Catálogo" className="flex gap-1 rounded-lg bg-neutral-900 p-1 text-sm">
-          <Tab selected={!query && type === 'POPULAR'} onClick={() => setParams({ modo: 'populares' })}>
+          <Tab
+            selected={!hasSearchOrFilters && type === 'POPULAR'}
+            onClick={() => {
+              setAppliedFilters([]);
+              setParams({ modo: 'populares' });
+            }}
+          >
             Populares
           </Tab>
           {source?.supportsLatest && (
-            <Tab selected={!query && type === 'LATEST'} onClick={() => setParams({ modo: 'recientes' })}>
+            <Tab
+              selected={!hasSearchOrFilters && type === 'LATEST'}
+              onClick={() => {
+                setAppliedFilters([]);
+                setParams({ modo: 'recientes' });
+              }}
+            >
               Recientes
             </Tab>
           )}
         </div>
+        {supportsFilters && (
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            className={`rounded-md border px-3 py-2 text-sm transition-colors ${
+              activeFilterCount > 0
+                ? 'border-neutral-200 bg-neutral-100 font-medium text-black'
+                : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
+            }`}
+          >
+            Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+          </button>
+        )}
         <div className="w-full sm:w-auto sm:min-w-64 sm:flex-1">
           <SearchForm
             key={query}
@@ -108,11 +155,26 @@ export function SourcePage() {
           />
         </div>
       </div>
-      {query && (
-        <p className="text-sm text-neutral-400">
-          Resultados de «{query}» ·{' '}
-          <button type="button" onClick={() => setParams({ modo: mode })} className="text-neutral-100 underline">
-            quitar búsqueda
+
+      {(query || activeFilterCount > 0) && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-400">
+          {query && <span>Resultados de «{query}»</span>}
+          {query && activeFilterCount > 0 && <span aria-hidden="true">·</span>}
+          {activeFilterCount > 0 && (
+            <span>
+              {activeFilterCount} {activeFilterCount === 1 ? 'filtro activo' : 'filtros activos'}
+            </span>
+          )}
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => {
+              setAppliedFilters([]);
+              setParams({ modo: mode });
+            }}
+            className="text-neutral-100 underline"
+          >
+            quitar todo
           </button>
         </p>
       )}
@@ -167,6 +229,19 @@ export function SourcePage() {
             )}
           </div>
         </>
+      )}
+
+      {filtersOpen && (
+        <SourceFiltersDialog
+          open
+          filters={filterDefs}
+          initialChanges={appliedFilters}
+          onApply={(changes) => {
+            setAppliedFilters(changes);
+            setFiltersOpen(false);
+          }}
+          onClose={() => setFiltersOpen(false)}
+        />
       )}
     </section>
   );

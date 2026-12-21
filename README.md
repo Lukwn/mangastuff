@@ -53,11 +53,11 @@ Despliegue en la VM ARM64 con Tailscale: [docs/despliegue.md](docs/despliegue.md
 - [x] Lector · Página simple LTR/RTL (tecla M para cambiar de modo, modo y dirección por manga)
 - [x] Lector · Doble página (LTR/RTL, portada sola, páginas apaisadas solas), zonas táctiles configurables
 - [x] Lector · Ajustes por defecto + por manga, *scrubber*, selector de capítulo, Esc, transición al capítulo anterior
-- [x] Inicio / Descubrir · «Seguir leyendo» y novedades de tu biblioteca + carriles de AniList (tendencias, estrenos, populares, recomendaciones «Para ti»), vista previa y salto directo a buscar en extensiones (con títulos alternativos)
+- [x] Inicio / Descubrir · «Seguir leyendo» y novedades de tu biblioteca (filtrable por categoría) + AniList con filtros de origen/estado/géneros, modo catálogo paginado, similares y salto a extensiones
 - [x] Biblioteca · Pestañas por categoría, búsqueda, filtro "Sin leer", orden persistente, "continuar leyendo"
 - [x] Ficha de manga · Detalles, capítulos con acciones de leído/marcador, biblioteca y categorías, actualización desde la fuente
 - [x] Biblioteca · Gestión de categorías (crear, renombrar, borrar, reordenar) y actualización de la biblioteca
-- [x] Explorar · Fuentes por idioma, catálogo (populares / recientes / búsqueda) con scroll infinito y búsqueda global
+- [x] Explorar · Fuentes fijadas, buscador de fuentes, filtros nativos por extensión, catálogo infinito y búsqueda global (solo fijadas / todas, aciertos primero)
 - [x] Extensiones · Repositorios, instalar / actualizar / desinstalar, filtros de idioma y +18
 - [x] Descargas en servidor · Cola `/downloads`, descarga por capítulo y en lote, formato `.cbz` (calidad original)
 - [x] Producción · Compose prod (SPA compilada en una imagen Caddy + proxy `/api`), `tailscale serve`, copias de seguridad: guía en [docs/despliegue.md](docs/despliegue.md)

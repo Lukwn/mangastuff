@@ -96,9 +96,9 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 ## Inicio y Descubrir (`web/src/features/home/`)
 
 - `/` muestra **Inicio** (la Biblioteca pasa a `/library`): búsqueda rápida en extensiones, carriles locales «Seguir leyendo» y «Novedades en tu biblioteca» (reutilizando `MangaCard` y `LibraryMangas`), y la sección **Descubrir** alimentada por la API pública GraphQL de **AniList** (`anilist-client.ts`, sin auth y con CORS).
-- Una sola petición `DiscoverHome` trae destacado + carriles: «En tendencia», «Nuevos estrenos» (últimos 18 meses), «Para ti» (según los 3 géneros más frecuentes de tu biblioteca, excluyendo los que ya tienes), «Populares en emisión» y «Mejor valorados». Filtro persistente por origen (`Todos` / `Manga` / `Manhwa` / `Manhua`, `lector.home-settings`).
-- **Pitfall de AniList:** omitir variables opcionales (`country`, `genres`) cuando no se filtran — enviar `null` explícito hace que AniList devuelva listas vacías (`IS NULL`).
-- Pulsar una tarjeta abre `DiscoverPreviewDialog` (`<dialog>` nativo) con portada, banner, sinopsis limpia, nota, géneros y enlace directo a la biblioteca (si ya coincide por título/sinónimo) o a la búsqueda global (`/browse/search?q=...`) pasando `state: { altTitles }` para probar títulos alternativos (inglés, romaji, sinónimos) en un clic.
+- Una sola petición `DiscoverHome` trae destacado + carriles: «En tendencia», «Nuevos estrenos» (últimos 18 meses), «Para ti» (según los 3 géneros más frecuentes de tu biblioteca, excluyendo los que ya tienes), «Populares en emisión» y «Mejor valorados». Filtros por origen (`Todos` / `Manga` / `Manhwa` / `Manhua`, persistido en `lector.home-settings`), estado (`En emisión` / `Finalizado`) y géneros multi-selección; al filtrar o pulsar «Ver todo →» cambia a modo catálogo paginado con scroll infinito (`DiscoverBrowse`). Filtro rápido por categoría en los carriles locales de tu biblioteca.
+- **Pitfall de AniList:** omitir variables opcionales (`country`, `genres`, `status`, `minStartDate`) cuando no se filtran — enviar `null` explícito hace que AniList devuelva listas vacías (`IS NULL`).
+- Pulsar una tarjeta abre `DiscoverPreviewDialog` (`<dialog>` nativo) con portada, banner, sinopsis limpia, nota, géneros, carril de **Similares** (`MediaRecommendations`) y enlace directo a la biblioteca (si ya coincide por título/sinónimo) o a la búsqueda global (`/browse/search?q=...`) pasando `state: { altTitles }` para probar títulos alternativos (inglés, romaji, sinónimos) en un clic.
 
 ## Biblioteca (`web/src/features/library/`)
 
@@ -121,9 +121,9 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 ## Explorar (`web/src/features/browse/`)
 
-- `/browse`: fuentes instaladas (`Sources`, solo BD) agrupadas por idioma (local primero; nombres con `Intl.DisplayNames`), filtro de idiomas y «Usada recientemente» (persistentes, `lector.browse-settings`). Pulsar un idioma con «Todos» activo deja solo ese.
-- `/browse/source/:id`: catálogo Populares / Recientes (solo si `supportsLatest`) y búsqueda en la fuente; estado en la URL (`?modo=recientes`, `?q=`). Scroll infinito con IntersectionObserver y deduplicado por id.
-- `/browse/search?q=`: búsqueda global en las fuentes de los idiomas elegidos; cada fuente es una consulta independiente (su error no afecta al resto) y como mucho 4 a la vez (`lib/concurrency.ts`; las que siguen en cola se descartan si se aborta la búsqueda).
+- `/browse`: fuentes instaladas (`Sources`, solo BD) agrupadas por idioma (local primero; nombres con `Intl.DisplayNames`), buscador por nombre, fuentes **fijadas** (`★`), filtro de idiomas y «Usada recientemente» (persistentes, `lector.browse-settings` v2). Pulsar un idioma con «Todos» activo deja solo ese.
+- `/browse/source/:id`: catálogo Populares / Recientes (solo si `supportsLatest`), búsqueda y **filtros nativos de la extensión** (`SourceFilters` + `source-filters-dialog.tsx`: checkbox, tri-state incluir/excluir, select, sort, texto y grupos); estado en la URL (`?modo=recientes`, `?q=`). Scroll infinito con IntersectionObserver y deduplicado por id.
+- `/browse/search?q=`: búsqueda global en todas las fuentes de los idiomas elegidos o **solo en fijadas**; resultados con aciertos arriba, pendientes en medio y vacíos/errores plegados abajo. Cada fuente es una consulta independiente (`useQueries`, como mucho 4 a la vez vía `lib/concurrency.ts`). La ficha de manga enlaza aquí con «Buscar en otras fuentes».
 - `FetchSourceManga` es una **mutación que hace scraping**, pero idempotente: se modela como query (infinita en el catálogo) con `staleTime` de 5 min para no repetir el scraping al volver atrás. Solo se lanza al enviar el formulario, nunca al teclear.
 - Al añadir/quitar un manga de la biblioteca se parchea su marca «En biblioteca» en los catálogos cacheados (`setInLibraryInCatalogs`) sin volver a consultar la fuente.
 - En dev, `StrictMode` monta dos veces: React Query aborta y repite la primera petición, así que cada scraping se hace dos veces. En producción no pasa (verificado con `pnpm preview`).

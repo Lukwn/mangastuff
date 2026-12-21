@@ -126,6 +126,12 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
             >
               {refreshing ? 'Actualizando…' : 'Actualizar'}
             </button>
+            <Link
+              to={`/browse/search?q=${encodeURIComponent(manga.title)}`}
+              className="px-2 py-2 text-sm text-neutral-400 underline hover:text-white"
+            >
+              Buscar en otras fuentes
+            </Link>
             {manga.realUrl && (
               <a
                 href={manga.realUrl}

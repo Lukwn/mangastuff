@@ -1,13 +1,19 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+export type GlobalSearchScope = 'all' | 'pinned';
+
 interface BrowseSettingsState {
   /** Languages shown (sources list and global search); null = all. */
   languages: string[] | null;
   lastSourceId: string | null;
+  pinnedSourceIds: string[];
+  globalSearchScope: GlobalSearchScope;
   toggleLanguage: (lang: string, allLanguages: readonly string[]) => void;
   showAllLanguages: () => void;
   setLastSourceId: (sourceId: string) => void;
+  togglePinnedSource: (sourceId: string) => void;
+  setGlobalSearchScope: (scope: GlobalSearchScope) => void;
 }
 
 export const useBrowseSettings = create<BrowseSettingsState>()(
@@ -15,6 +21,8 @@ export const useBrowseSettings = create<BrowseSettingsState>()(
     (set) => ({
       languages: null,
       lastSourceId: null,
+      pinnedSourceIds: [],
+      globalSearchScope: 'all',
       toggleLanguage: (lang, allLanguages) =>
         set((state) => {
           // From "all", picking a language shows only that one.
@@ -26,7 +34,31 @@ export const useBrowseSettings = create<BrowseSettingsState>()(
         }),
       showAllLanguages: () => set({ languages: null }),
       setLastSourceId: (lastSourceId) => set({ lastSourceId }),
+      togglePinnedSource: (sourceId) =>
+        set((state) => {
+          const exists = state.pinnedSourceIds.includes(sourceId);
+          const pinnedSourceIds = exists
+            ? state.pinnedSourceIds.filter((id) => id !== sourceId)
+            : [...state.pinnedSourceIds, sourceId];
+          return {
+            pinnedSourceIds,
+            globalSearchScope: pinnedSourceIds.length === 0 ? 'all' : state.globalSearchScope,
+          };
+        }),
+      setGlobalSearchScope: (globalSearchScope) => set({ globalSearchScope }),
     }),
-    { name: 'lector.browse-settings', version: 1 },
+    {
+      name: 'lector.browse-settings',
+      version: 2,
+      migrate: (persisted) => {
+        const prev = (typeof persisted === 'object' && persisted !== null ? persisted : {}) as Partial<BrowseSettingsState>;
+        return {
+          languages: prev.languages ?? null,
+          lastSourceId: prev.lastSourceId ?? null,
+          pinnedSourceIds: Array.isArray(prev.pinnedSourceIds) ? prev.pinnedSourceIds : [],
+          globalSearchScope: prev.globalSearchScope === 'pinned' ? 'pinned' : 'all',
+        };
+      },
+    },
   ),
 );

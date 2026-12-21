@@ -22,6 +22,25 @@ const CANONICAL_GENRES = [
   'Thriller',
 ] as const;
 
+/** Curated genres offered as filter pills in Descubrir. */
+export const DISCOVER_GENRES: readonly string[] = [
+  'Action',
+  'Adventure',
+  'Fantasy',
+  'Romance',
+  'Comedy',
+  'Drama',
+  'Mystery',
+  'Psychological',
+  'Sci-Fi',
+  'Supernatural',
+  'Horror',
+  'Thriller',
+  'Sports',
+  'Slice of Life',
+  'Mecha',
+];
+
 const GENRE_BY_NORMALIZED = new Map<string, string>([
   ...CANONICAL_GENRES.map((genre) => [normalizeForSearch(genre), genre] as const),
   ['accion', 'Action'],
