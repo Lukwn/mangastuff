@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { categoriesQueryOptions } from '../library/library-queries';
-import { DEFAULT_CATEGORY_ID } from '../library/library-utils';
+import { categoriesQueryOptions, useCreateCategory } from '../library/library-queries';
+import { DEFAULT_CATEGORY_ID, hasCategoryName } from '../library/library-utils';
 
 interface CategoryDialogProps {
   open: boolean;
@@ -19,7 +19,9 @@ interface CategoryDialogProps {
 export function CategoryDialog({ open, current, saving, onSave, onClose }: CategoryDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const categories = useQuery({ ...categoriesQueryOptions(), enabled: open });
+  const create = useCreateCategory();
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set(current));
+  const [newName, setNewName] = useState('');
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -28,9 +30,14 @@ export function CategoryDialog({ open, current, saving, onSave, onClose }: Categ
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  const choices = (categories.data ?? [])
+  const allCategories = categories.data ?? [];
+  const choices = allCategories
     .filter((category) => category.id !== DEFAULT_CATEGORY_ID)
     .sort((a, b) => a.order - b.order);
+
+  const trimmedNew = newName.trim();
+  const duplicateNew = hasCategoryName(allCategories, trimmedNew);
+  const canCreate = trimmedNew !== '' && !duplicateNew && !create.isPending;
 
   const toggle = (id: number) =>
     setSelected((previous) => {
@@ -66,7 +73,7 @@ export function CategoryDialog({ open, current, saving, onSave, onClose }: Categ
           <p className="text-sm text-neutral-500">Cargando…</p>
         ) : choices.length === 0 ? (
           <p className="text-sm text-neutral-400">
-            No hay categorías. Créalas en la WebUI de Suwayomi; sin categoría, el manga queda en «Default».
+            Sin categorías todavía. Crea una abajo o guarda para dejarlo en «Default».
           </p>
         ) : (
           <ul className="max-h-72 space-y-1 overflow-y-auto">
@@ -85,6 +92,45 @@ export function CategoryDialog({ open, current, saving, onSave, onClose }: Categ
             ))}
           </ul>
         )}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!canCreate) return;
+            create.mutate(trimmedNew, {
+              onSuccess: (created) => {
+                setNewName('');
+                if (created) {
+                  setSelected((previous) => new Set(previous).add(created.id));
+                }
+              },
+            });
+          }}
+          className="space-y-1.5"
+        >
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              placeholder="Nueva categoría"
+              aria-label="Nueva categoría"
+              className="min-w-0 flex-1 rounded-md border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-sm placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!canCreate}
+              className="shrink-0 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:bg-neutral-900 disabled:opacity-50"
+            >
+              {create.isPending ? 'Creando…' : 'Crear'}
+            </button>
+          </div>
+          {duplicateNew && <p className="text-xs text-red-400">Ya existe una categoría con ese nombre.</p>}
+          {create.isError && (
+            <p role="alert" className="text-xs text-red-400">
+              No se pudo crear la categoría: {create.error.message}
+            </p>
+          )}
+        </form>
         <div className="flex justify-end gap-2">
           <button
             type="button"

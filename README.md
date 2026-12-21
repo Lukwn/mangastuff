@@ -55,7 +55,7 @@ Despliegue en la VM ARM64 con Tailscale: [docs/despliegue.md](docs/despliegue.md
 - [x] Lector · Ajustes por defecto + por manga, *scrubber*, selector de capítulo, Esc, transición al capítulo anterior
 - [x] Biblioteca · Pestañas por categoría, búsqueda, filtro "Sin leer", orden persistente, "continuar leyendo"
 - [x] Ficha de manga · Detalles, capítulos con acciones de leído/marcador, biblioteca y categorías, actualización desde la fuente
-- [ ] Biblioteca · Gestión de categorías (crear, renombrar, borrar)
+- [x] Biblioteca · Gestión de categorías (crear, renombrar, borrar, reordenar) y actualización de la biblioteca
 - [x] Explorar · Fuentes por idioma, catálogo (populares / recientes / búsqueda) con scroll infinito y búsqueda global
 - [x] Extensiones · Repositorios, instalar / actualizar / desinstalar, filtros de idioma y +18
 - [x] Producción · Compose prod (SPA compilada en una imagen Caddy + proxy `/api`), `tailscale serve`, copias de seguridad: guía en [docs/despliegue.md](docs/despliegue.md)

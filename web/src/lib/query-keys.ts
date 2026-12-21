@@ -4,6 +4,9 @@ export const queryKeys = {
   aboutServer: ['aboutServer'] as const,
   categories: ['categories'] as const,
   libraryMangas: ['libraryMangas'] as const,
+  libraryUpdateStatus: ['libraryUpdateStatus'] as const,
+  /** Root of cached manga details, for invalidating after bulk/library changes. */
+  mangaRoot: ['manga'] as const,
   manga: (mangaId: number) => ['manga', mangaId] as const,
   sources: ['sources'] as const,
   extensions: ['extensions'] as const,
@@ -13,5 +16,7 @@ export const queryKeys = {
   sourceManga: (sourceId: string, type: string, query: string) => ['sourceManga', sourceId, type, query] as const,
   chapter: (chapterId: number) => ['chapter', chapterId] as const,
   chapterPages: (chapterId: number) => ['chapterPages', chapterId] as const,
+  /** Root of cached chapter lists (never includes `chapterPages`). */
+  mangaChaptersRoot: ['mangaChapters'] as const,
   mangaChapters: (mangaId: number) => ['mangaChapters', mangaId] as const,
 };

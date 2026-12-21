@@ -28,8 +28,13 @@ DATA_DIR=/home/suwayomi/.local/share/Tachidesk
 STAMP=$(date +%Y-%m-%d_%H-%M)
 
 mkdir -p "$DEST/tachibk"
-$COMPOSE cp "suwayomi:$DATA_DIR/backups/." "$DEST/tachibk/"
-echo "$(date -Is) tachibk: $(ls "$DEST/tachibk" | wc -l) file(s) in $DEST/tachibk"
+CONTAINER=$($COMPOSE ps -aq suwayomi)
+[ -n "$CONTAINER" ] || { echo "Suwayomi container does not exist" >&2; exit 1; }
+if $COMPOSE cp "suwayomi:$DATA_DIR/backups/." "$DEST/tachibk/"; then
+  echo "$(date -Is) tachibk: $(ls "$DEST/tachibk" | wc -l) file(s) in $DEST/tachibk"
+else
+  echo "$(date -Is) tachibk: no backups directory yet in $DATA_DIR/backups (skipping)"
+fi
 
 if [ "$FULL" = true ]; then
   VOLUME=$(docker volume ls -q \

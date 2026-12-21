@@ -1,9 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useDeferredValue, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { categoriesQueryOptions, libraryMangasQueryOptions } from './library-queries';
+import { queryKeys } from '../../lib/query-keys';
+import {
+  categoriesQueryOptions,
+  libraryMangasQueryOptions,
+  libraryUpdateStatusQueryOptions,
+  useStopLibraryUpdate,
+  useUpdateLibrary,
+} from './library-queries';
 import { useLibrarySettings } from './library-settings';
 import { type LibrarySortBy, type LibraryTab, buildTabs, selectMangas } from './library-utils';
+import { ManageCategoriesDialog } from './manage-categories-dialog';
 import { MangaCard } from './manga-card';
 
 const CATEGORY_PARAM = 'categoria';
@@ -19,12 +27,33 @@ const SORT_OPTIONS: { value: LibrarySortBy; label: string }[] = [
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5';
 
 export function LibraryPage() {
+  const queryClient = useQueryClient();
   const categories = useQuery(categoriesQueryOptions());
   const mangas = useQuery(libraryMangasQueryOptions());
+  const updateStatus = useQuery(libraryUpdateStatusQueryOptions());
+  const updateLibrary = useUpdateLibrary();
+  const stopUpdate = useStopLibraryUpdate();
   const settings = useLibrarySettings();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
+  const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const deferredSearch = useDeferredValue(search);
+
+  const isUpdating = updateStatus.data?.isRunning ?? false;
+  const totalJobs = updateStatus.data?.totalJobs ?? 0;
+  const finishedJobs = updateStatus.data?.finishedJobs ?? 0;
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && !isUpdating) {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.libraryMangas }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.categories }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.mangaRoot }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.mangaChaptersRoot }),
+      ]);
+    }
+    wasRunning.current = isUpdating;
+  }, [isUpdating, queryClient]);
 
   const tabs = useMemo(
     () => (categories.data && mangas.data ? buildTabs(categories.data, mangas.data) : []),
@@ -57,58 +86,101 @@ export function LibraryPage() {
     );
 
   const failed = categories.error ?? mangas.error;
+  const updateError = updateLibrary.error ?? stopUpdate.error;
   const filtering = search.trim() !== '' || settings.unreadOnly;
+  const updatingLabel =
+    totalJobs > 0 ? `Actualizando (${finishedJobs}/${totalJobs})…` : 'Actualizando…';
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold tracking-tight">
-          Biblioteca
-          {mangas.data && <span className="ml-2 text-base font-normal text-neutral-500">{mangas.data.length}</span>}
-        </h1>
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar en la biblioteca"
-          aria-label="Buscar en la biblioteca"
-          className="w-full rounded-md border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-sm placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none sm:w-56"
-        />
-        <div className="flex items-center gap-1">
-          <select
-            value={settings.sortBy}
-            onChange={(event) => settings.setSortBy(event.target.value as LibrarySortBy)}
-            aria-label="Ordenar por"
-            className="rounded-md border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="mr-auto text-2xl font-semibold tracking-tight">
+            Biblioteca
+            {mangas.data && <span className="ml-2 text-base font-normal text-neutral-500">{mangas.data.length}</span>}
+          </h1>
+          {isUpdating ? (
+            <>
+              <span className="px-2 py-1.5 text-sm text-neutral-400 tabular-nums">{updatingLabel}</span>
+              <button
+                type="button"
+                disabled={stopUpdate.isPending}
+                onClick={() => stopUpdate.mutate()}
+                className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white disabled:opacity-50"
+              >
+                {stopUpdate.isPending ? 'Deteniendo…' : 'Detener'}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={!mangas.data || mangas.data.length === 0 || updateLibrary.isPending}
+              onClick={() => updateLibrary.mutate(undefined)}
+              className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white disabled:opacity-50"
+            >
+              {updateLibrary.isPending ? 'Actualizando…' : 'Actualizar'}
+            </button>
+          )}
           <button
             type="button"
-            onClick={settings.toggleDescending}
-            aria-label={settings.descending ? 'Orden descendente' : 'Orden ascendente'}
-            title={settings.descending ? 'Descendente' : 'Ascendente'}
-            className="rounded-md border border-neutral-800 px-2.5 py-1.5 text-sm text-neutral-300 hover:text-white"
+            onClick={() => setManageCategoriesOpen(true)}
+            className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white"
           >
-            {settings.descending ? '↓' : '↑'}
+            Categorías
           </button>
         </div>
-        <button
-          type="button"
-          aria-pressed={settings.unreadOnly}
-          onClick={() => settings.setUnreadOnly(!settings.unreadOnly)}
-          className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
-            settings.unreadOnly
-              ? 'border-neutral-200 bg-neutral-100 text-black'
-              : 'border-neutral-800 text-neutral-300 hover:text-white'
-          }`}
-        >
-          Sin leer
-        </button>
+
+        {updateError && (
+          <p role="alert" className="text-sm text-red-400">
+            No se pudo actualizar la biblioteca: {updateError.message}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar en la biblioteca"
+            aria-label="Buscar en la biblioteca"
+            className="w-full rounded-md border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-sm placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none sm:mr-auto sm:w-64"
+          />
+          <div className="flex items-center gap-1">
+            <select
+              value={settings.sortBy}
+              onChange={(event) => settings.setSortBy(event.target.value as LibrarySortBy)}
+              aria-label="Ordenar por"
+              className="rounded-md border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={settings.toggleDescending}
+              aria-label={settings.descending ? 'Orden descendente' : 'Orden ascendente'}
+              title={settings.descending ? 'Descendente' : 'Ascendente'}
+              className="rounded-md border border-neutral-800 px-2.5 py-1.5 text-sm text-neutral-300 hover:text-white"
+            >
+              {settings.descending ? '↓' : '↑'}
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-pressed={settings.unreadOnly}
+            onClick={() => settings.setUnreadOnly(!settings.unreadOnly)}
+            className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
+              settings.unreadOnly
+                ? 'border-neutral-200 bg-neutral-100 text-black'
+                : 'border-neutral-800 text-neutral-300 hover:text-white'
+            }`}
+          >
+            Sin leer
+          </button>
+        </div>
       </div>
 
       {tabs.length > 1 && (
@@ -187,6 +259,10 @@ export function LibraryPage() {
             <MangaCard key={manga.id} manga={manga} />
           ))}
         </div>
+      )}
+
+      {manageCategoriesOpen && (
+        <ManageCategoriesDialog open onClose={() => setManageCategoriesOpen(false)} />
       )}
     </section>
   );

@@ -19,7 +19,10 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 border-b border-neutral-800 bg-black/90 backdrop-blur">
+      <header
+        className="sticky top-0 z-10 border-b border-neutral-800 bg-black/90 backdrop-blur"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
         <nav className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2">
           <span className="mr-4 font-semibold tracking-tight">Lector</span>
           {NAV_ITEMS.map((item) => (
@@ -43,7 +46,10 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <footer className="px-4 py-3 text-center text-xs text-neutral-600">
+      <footer
+        className="px-4 py-3 text-center text-xs text-neutral-600"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
         {about.isSuccess && `${about.data.aboutServer.name} ${about.data.aboutServer.version}`}
         {about.isError && 'Sin conexión con Suwayomi'}
       </footer>

@@ -51,6 +51,19 @@ export function normalizeForSearch(text: string): string {
   return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 }
 
+/** True when another category already has the same name (ignoring case and accents). */
+export function hasCategoryName(
+  categories: readonly LibraryCategory[],
+  name: string,
+  excludeId?: number,
+): boolean {
+  const target = normalizeForSearch(name);
+  if (target === '') return false;
+  return categories.some(
+    (category) => category.id !== excludeId && normalizeForSearch(category.name) === target,
+  );
+}
+
 const timestamp = (value: string | null | undefined) => (value ? Number(value) : 0);
 
 const SORT_KEYS: Record<LibrarySortBy, (manga: LibraryManga) => number | string> = {

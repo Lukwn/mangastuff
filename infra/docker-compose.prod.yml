@@ -1,6 +1,6 @@
 # Production stack for the Oracle VM (ARM64): Suwayomi + Byparr + Caddy (SPA + /api).
 #
-#   cp infra/.env.example infra/.env        # then adjust
+#   touch infra/.env                        # overrides only; image tags come from git
 #   docker compose -f infra/docker-compose.prod.yml up -d --build
 #   sudo tailscale serve --bg http://127.0.0.1:8080   # HTTPS on https://<vm>.<tailnet>.ts.net
 #

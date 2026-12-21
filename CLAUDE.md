@@ -48,7 +48,7 @@ Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scrapin
 
 | Necesidad | Operación | Notas |
 |---|---|---|
-| Biblioteca / categorías | `LibraryMangas`, `Categories` | `mangas(condition: { inLibrary: true }, filter: { categoryId })`. La categoría por defecto es `id: 0` |
+| Biblioteca / categorías | `LibraryMangas`, `Categories`, `CreateCategory`, `RenameCategory`, `DeleteCategory`, `ReorderCategory`, `UpdateLibrary`, `LibraryUpdateStatus`, `StopLibraryUpdate` | `mangas(condition: { inLibrary: true }, filter: { categoryId })`. La categoría por defecto es `id: 0` |
 | Ficha (caché) | `Manga`, `MangaChapters` | Capítulos ordenados por `SOURCE_ORDER DESC` |
 | Ficha (remoto) | `FetchMangaAndChapters` | Si `initialized` es false o la lista está obsoleta (`chaptersLastFetchedAt`) |
 | Ficha (acciones) | `SetMangaInLibrary`, `UpdateMangaCategories`, `UpdateChapters` | Categorías con `addToCategories` / `removeFromCategories` (diferencia, no `clearCategories`) |
@@ -95,6 +95,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Búsqueda sin tildes ni mayúsculas (`normalizeForSearch`). Órdenes: alfabético, última lectura, último capítulo, fecha de añadido, sin leer; cada uno con su dirección natural.
 - Tarjeta: portada (`loading="lazy"`, con respaldo si falla), contador de no leídos y botón "continuar" al `firstUnreadChapter`.
 - Guardar progreso en el lector invalida `libraryMangas` para que los contadores estén al día al volver.
+- Gestión de categorías (`manage-categories-dialog.tsx`): `<dialog>` nativo para crear, renombrar en línea (Esc cancela solo la edición), reordenar (`↑`/`↓` usando el `order` del vecino) y borrar con confirmación en línea; también permite crear categorías al vuelo desde el selector de la ficha (`category-dialog.tsx`). La categoría por defecto (`id: 0`) no es editable.
+- Actualización de la biblioteca: botón «Actualizar» (`UpdateLibrary`) con seguimiento por *polling* cada 2 s (`LibraryUpdateStatus`) y botón «Detener» (`StopLibraryUpdate`). Al terminar, se invalidan biblioteca, categorías, fichas y listas de capítulos (sin tocar `chapterPages`).
 
 ## Ficha de manga (`web/src/features/manga/`)
 
