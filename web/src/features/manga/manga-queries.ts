@@ -9,6 +9,7 @@ import {
 } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
+import { setInLibraryInCatalogs } from '../browse/browse-queries';
 import { mangaChaptersQueryOptions } from '../reader/reader-queries';
 
 export { mangaChaptersQueryOptions };
@@ -56,9 +57,12 @@ function useInvalidateMangaViews(mangaId: number) {
 }
 
 export function useSetInLibrary(mangaId: number) {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateMangaViews(mangaId);
   return useMutation({
     mutationFn: (inLibrary: boolean) => execute(SetMangaInLibraryDocument, { id: mangaId, inLibrary }),
+    // Cached catalog pages keep their "in library" badge right without re-scraping.
+    onSuccess: (_data, inLibrary) => setInLibraryInCatalogs(queryClient, mangaId, inLibrary),
     onSettled: invalidate,
   });
 }

@@ -101,6 +101,15 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Biblioteca y categorías (diálogo con `<dialog>` nativo) desde la cabecera; las mutaciones invalidan ficha, biblioteca y categorías.
 - Lista de capítulos: recientes/antiguos y «Ocultar leídos» (persistentes, `lector.manga-page-settings`), progreso «Página X de Y», marcador, descargado. Acciones por capítulo en línea (marcar leído / no leído —que reinicia `lastPageRead`—, marcar anteriores como leídos, marcador) con actualización optimista. Filas con `content-visibility: auto` para listas largas.
 
+## Explorar (`web/src/features/browse/`)
+
+- `/browse`: fuentes instaladas (`Sources`, solo BD) agrupadas por idioma (local primero; nombres con `Intl.DisplayNames`), filtro de idiomas y «Usada recientemente» (persistentes, `lector.browse-settings`). Pulsar un idioma con «Todos» activo deja solo ese.
+- `/browse/source/:id`: catálogo Populares / Recientes (solo si `supportsLatest`) y búsqueda en la fuente; estado en la URL (`?modo=recientes`, `?q=`). Scroll infinito con IntersectionObserver y deduplicado por id.
+- `/browse/search?q=`: búsqueda global en las fuentes de los idiomas elegidos; cada fuente es una consulta independiente (su error no afecta al resto) y como mucho 4 a la vez (`lib/concurrency.ts`; las que siguen en cola se descartan si se aborta la búsqueda).
+- `FetchSourceManga` es una **mutación que hace scraping**, pero idempotente: se modela como query (infinita en el catálogo) con `staleTime` de 5 min para no repetir el scraping al volver atrás. Solo se lanza al enviar el formulario, nunca al teclear.
+- Al añadir/quitar un manga de la biblioteca se parchea su marca «En biblioteca» en los catálogos cacheados (`setInLibraryInCatalogs`) sin volver a consultar la fuente.
+- En dev, `StrictMode` monta dos veces: React Query aborta y repite la primera petición, así que cada scraping se hace dos veces. En producción no pasa (verificado con `pnpm preview`).
+
 ### Probar el lector, la biblioteca y la ficha
 
 - `node scripts/seed-test-manga.mjs` genera en `infra/data/local` (montado como fuente local de Suwayomi) el webtoon de prueba (3 capítulos, páginas de alturas distintas con la etiqueta "C1 P03"; la página 5 del capítulo 3 es apaisada para probar la detección de pliegos) y cuatro mangas pequeños con portada para la biblioteca. Para registrarlos: `fetchSourceManga(source: "0", type: POPULAR, page: 1)`, luego `fetchMangaAndChapters` y `updateMangas(patch: { inLibrary: true })`. Si una portada da 500 tras regenerar, `fetchManga` la refresca.

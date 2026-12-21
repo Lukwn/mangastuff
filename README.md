@@ -52,5 +52,6 @@ Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se pu
 - [x] Biblioteca · Pestañas por categoría, búsqueda, filtro "Sin leer", orden persistente, "continuar leyendo"
 - [x] Ficha de manga · Detalles, capítulos con acciones de leído/marcador, biblioteca y categorías, actualización desde la fuente
 - [ ] Biblioteca · Gestión de categorías (crear, renombrar, borrar)
-- [ ] Frontend: búsqueda en fuentes, extensiones
+- [x] Explorar · Fuentes por idioma, catálogo (populares / recientes / búsqueda) con scroll infinito y búsqueda global
+- [ ] Extensiones · Repositorios, instalar / actualizar / desinstalar
 - [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64

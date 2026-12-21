@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 import { BrowsePage } from '../features/browse/browse-page';
+import { GlobalSearchPage } from '../features/browse/global-search-page';
+import { SourcePage } from '../features/browse/source-page';
 import { ExtensionsPage } from '../features/extensions/extensions-page';
 import { LibraryPage } from '../features/library/library-page';
 import { MangaPage } from '../features/manga/manga-page';
@@ -15,6 +17,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: LibraryPage },
       { path: 'browse', Component: BrowsePage },
+      { path: 'browse/search', Component: GlobalSearchPage },
+      { path: 'browse/source/:sourceId', Component: SourcePage },
       { path: 'extensions', Component: ExtensionsPage },
       { path: 'manga/:mangaId', Component: MangaPage },
       { path: '*', Component: NotFoundPage },

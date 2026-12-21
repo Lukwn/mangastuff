@@ -1,30 +1,16 @@
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import { Link } from 'react-router';
+import { MangaCover } from '../../components/manga-cover';
 import type { LibraryManga } from './library-utils';
 
 /** Library grid cell: cover, title, unread badge and a "continue reading" shortcut. */
 export const MangaCard = memo(function MangaCard({ manga }: { manga: LibraryManga }) {
-  const [coverFailed, setCoverFailed] = useState(false);
   const continueChapter = manga.firstUnreadChapter;
 
   return (
     <article className="group relative" data-testid="manga-card">
       <Link to={`/manga/${manga.id}`} className="block rounded-lg focus-visible:outline-2 focus-visible:outline-neutral-200">
-        <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-neutral-900">
-          {manga.thumbnailUrl && !coverFailed ? (
-            <img
-              src={manga.thumbnailUrl}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              onError={() => setCoverFailed(true)}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center p-3 text-center text-3xl font-semibold text-neutral-700">
-              {manga.title.slice(0, 1).toUpperCase()}
-            </div>
-          )}
+        <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl}>
           {manga.unreadCount > 0 && (
             <span
               className="absolute top-1.5 left-1.5 rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs font-semibold text-black tabular-nums"
@@ -41,7 +27,7 @@ export const MangaCard = memo(function MangaCard({ manga }: { manga: LibraryMang
               ↓{manga.downloadCount}
             </span>
           )}
-        </div>
+        </MangaCover>
         <h2 className="mt-1.5 line-clamp-2 text-sm leading-snug text-neutral-200" title={manga.title}>
           {manga.title}
         </h2>
