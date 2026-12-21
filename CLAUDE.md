@@ -48,12 +48,15 @@ Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scrapin
 | Biblioteca / categorías | `LibraryMangas`, `Categories` | `mangas(condition: { inLibrary: true }, filter: { categoryId })`. La categoría por defecto es `id: 0` |
 | Ficha (caché) | `Manga`, `MangaChapters` | Capítulos ordenados por `SOURCE_ORDER DESC` |
 | Ficha (remoto) | `FetchMangaAndChapters` | Si `initialized` es false o la lista está obsoleta (`chaptersLastFetchedAt`) |
+| Ficha (acciones) | `SetMangaInLibrary`, `UpdateMangaCategories`, `UpdateChapters` | Categorías con `addToCategories` / `removeFromCategories` (diferencia, no `clearCategories`) |
 | Páginas de capítulo | `FetchChapterPages` | **Mutación.** Devuelve `pages: [String!]!` (URLs de imagen) y un posible `syncConflict` |
 | Progreso | `UpdateChapterProgress` | `updateChapter(patch: { lastPageRead, isRead })` |
 | Fuentes / búsqueda | `Sources`, `FetchSourceManga` | `type`: `SEARCH`, `POPULAR` o `LATEST`, `page` empieza en 1. `source` es `LongString` |
 | Repos / extensiones | `ExtensionStores`, `Extensions`, `FetchExtensions`, `Add/RemoveExtensionStore`, `UpdateExtension` | Los repos se llaman *extension stores*; `extensionRepos` está obsoleto. El id de una extensión es su `pkgName` |
 
-Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestamps en ms), `Cursor`, `Duration` (ISO-8601) → `string`; `Upload` → `File`.
+Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestamps), `Cursor`, `Duration` (ISO-8601) → `string`; `Upload` → `File`.
+
+**Unidades de los timestamps (verificado):** `inLibraryAt`, `lastFetchedAt`, `chaptersLastFetchedAt`, `lastReadAt` y `fetchedAt` van en **segundos** Unix; `uploadDate` va en **milisegundos**. Convertir siempre según el campo.
 
 ## Reglas del lector (prioridad máxima)
 
@@ -90,7 +93,15 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Tarjeta: portada (`loading="lazy"`, con respaldo si falla), contador de no leídos y botón "continuar" al `firstUnreadChapter`.
 - Guardar progreso en el lector invalida `libraryMangas` para que los contadores estén al día al volver.
 
-### Probar el lector y la biblioteca
+## Ficha de manga (`web/src/features/manga/`)
+
+- **Caché primero.** `Manga` y `MangaChapters` (la misma query que usa el lector) se muestran al instante. Al abrir la ficha se decide una vez (`fetchNeed` en `chapter-utils.ts`): si nunca se obtuvo (`initialized` false, `chaptersLastFetchedAt` 0 o sin capítulos) se lanza `FetchMangaAndChapters` mostrando «Obteniendo capítulos…»; si la lista tiene más de 24 h, se refresca en segundo plano sin ocultar la caché; si no, nada. Botón «Actualizar» para forzarlo.
+- El resultado del *scraping* se escribe directamente en la caché de TanStack Query (`setQueryData`) y se invalida la biblioteca.
+- Botón principal: «Empezar a leer» / «Continuar · <capítulo>» (`firstUnreadChapter`) / «Releer desde el principio» (`readTarget`).
+- Biblioteca y categorías (diálogo con `<dialog>` nativo) desde la cabecera; las mutaciones invalidan ficha, biblioteca y categorías.
+- Lista de capítulos: recientes/antiguos y «Ocultar leídos» (persistentes, `lector.manga-page-settings`), progreso «Página X de Y», marcador, descargado. Acciones por capítulo en línea (marcar leído / no leído —que reinicia `lastPageRead`—, marcar anteriores como leídos, marcador) con actualización optimista. Filas con `content-visibility: auto` para listas largas.
+
+### Probar el lector, la biblioteca y la ficha
 
 - `node scripts/seed-test-manga.mjs` genera en `infra/data/local` (montado como fuente local de Suwayomi) el webtoon de prueba (3 capítulos, páginas de alturas distintas con la etiqueta "C1 P03"; la página 5 del capítulo 3 es apaisada para probar la detección de pliegos) y cuatro mangas pequeños con portada para la biblioteca. Para registrarlos: `fetchSourceManga(source: "0", type: POPULAR, page: 1)`, luego `fetchMangaAndChapters` y `updateMangas(patch: { inLibrary: true })`. Si una portada da 500 tras regenerar, `fetchManga` la refresca.
 - El panel del navegador de la app no genera *frames* si la ventana no está en primer plano (`requestAnimationFrame`, IntersectionObserver y `img.decode()` no avanzan): para verificar el lector usar un navegador headless real (p. ej. Edge con `playwright-core`).

@@ -50,6 +50,7 @@ Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se pu
 - [x] Lector · Doble página (LTR/RTL, portada sola, páginas apaisadas solas), zonas táctiles configurables
 - [x] Lector · Ajustes por defecto + por manga, *scrubber*, selector de capítulo, Esc, transición al capítulo anterior
 - [x] Biblioteca · Pestañas por categoría, búsqueda, filtro "Sin leer", orden persistente, "continuar leyendo"
-- [ ] Biblioteca · Gestión de categorías (crear, renombrar, asignar)
-- [ ] Frontend: búsqueda en fuentes, ficha de manga
+- [x] Ficha de manga · Detalles, capítulos con acciones de leído/marcador, biblioteca y categorías, actualización desde la fuente
+- [ ] Biblioteca · Gestión de categorías (crear, renombrar, borrar)
+- [ ] Frontend: búsqueda en fuentes, extensiones
 - [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64

@@ -24,6 +24,8 @@ fragment MangaDetail on MangaType {
   }
   firstUnreadChapter {
     id
+    name
+    lastPageRead
   }
   lastReadChapter {
     id
