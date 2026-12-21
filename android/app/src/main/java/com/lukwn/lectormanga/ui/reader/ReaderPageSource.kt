@@ -1,0 +1,148 @@
+package com.lukwn.lectormanga.ui.reader
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import com.lukwn.lectormanga.data.network.SuwayomiApi
+import com.lukwn.lectormanga.data.storage.SafStorageManager
+import com.lukwn.lectormanga.data.storage.SeekableZipReader
+import com.lukwn.lectormanga.data.storage.ZipPageEntry
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * Unified page source supporting both local SAF `.cbz` archives (random-access, 100% offline)
+ * and remote Suwayomi page URLs (authenticated OkHttp with bounded temp disk cache).
+ *
+ * Strictly enforces a sliding window cache on disk so 2 GB RAM devices stay lean.
+ */
+class ReaderPageSource(
+    context: Context,
+    val chapterId: Int,
+    private val localCbzUri: String?,
+    private val remoteUrls: List<String>,
+    private val safStorage: SafStorageManager,
+    private val okHttpClient: OkHttpClient,
+    private val suwayomiApi: SuwayomiApi,
+) : Closeable {
+
+    val isLocal: Boolean = !localCbzUri.isNullOrBlank()
+
+    private val windowDir = File(context.cacheDir, if (isLocal) "cbz_window/$chapterId" else "reader_cache/$chapterId")
+    private val semaphore = Semaphore(2)
+    private var zipReader: SeekableZipReader? = null
+    private var zipEntries: List<ZipPageEntry> = emptyList()
+
+    private val measuredSizes = ConcurrentHashMap<Int, PageSize>()
+    private val pageFiles = ConcurrentHashMap<Int, File>()
+    private val inFlight = ConcurrentHashMap<Int, Job>()
+
+    val pageCount: Int
+        get() = if (isLocal) zipEntries.size else remoteUrls.size
+
+    @Synchronized
+    fun open() {
+        windowDir.mkdirs()
+        if (isLocal) {
+            val reader = safStorage.openSeekableZip(localCbzUri!!)
+            zipReader = reader
+            zipEntries = reader.pages
+        }
+    }
+
+    fun getCachedSize(index: Int): PageSize? = measuredSizes[index]
+
+    fun getAllSizes(): Map<Int, PageSize> = measuredSizes.toMap()
+
+    fun getReadyFile(index: Int): File? {
+        val file = pageFiles[index]
+        return if (file != null && file.exists() && file.length() > 0L) file else null
+    }
+
+    suspend fun loadPage(index: Int): File = withContext(Dispatchers.IO) {
+        if (index !in 0 until pageCount) throw IndexOutOfBoundsException("Page $index out of range 0..<$pageCount")
+        getReadyFile(index)?.let { return@withContext it }
+
+        semaphore.withPermit {
+            getReadyFile(index)?.let { return@withPermit it }
+            val dest = File(windowDir, "p_%03d.img".format(index))
+            if (isLocal) {
+                val reader = zipReader ?: throw IOException("El archivo .cbz local está cerrado.")
+                val entry = zipEntries[index]
+                reader.extractEntryToFile(entry, dest)
+            } else {
+                val url = suwayomiApi.resolveUrl(remoteUrls[index])
+                    ?: throw IOException("URL de página inválida.")
+                downloadToFile(url, dest)
+            }
+            measureAndCache(index, dest)
+            pageFiles[index] = dest
+            dest
+        }
+    }
+
+    fun evictOutsideWindow(centerIndex: Int, behind: Int = 2, ahead: Int = 5) {
+        val keepStart = (centerIndex - behind).coerceAtLeast(0)
+        val keepEnd = (centerIndex + ahead).coerceAtMost((pageCount - 1).coerceAtLeast(0))
+        val iterator = pageFiles.entries.iterator()
+        while (iterator.hasNext()) {
+            val (idx, file) = iterator.next()
+            if (idx < keepStart || idx > keepEnd) {
+                runCatching { file.delete() }
+                iterator.remove()
+            }
+        }
+    }
+
+    private fun downloadToFile(url: String, dest: File) {
+        dest.parentFile?.mkdirs()
+        val tmp = File(dest.parentFile, "${dest.name}.tmp")
+        try {
+            val req = Request.Builder().url(url).get().build()
+            okHttpClient.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw IOException("HTTP ${res.code} al cargar página")
+                val body = res.body ?: throw IOException("Respuesta vacía")
+                body.byteStream().use { input ->
+                    tmp.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            if (dest.exists()) dest.delete()
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
+        } catch (ce: CancellationException) {
+            tmp.delete()
+            throw ce
+        } catch (t: Throwable) {
+            tmp.delete()
+            throw t
+        }
+    }
+
+    private fun measureAndCache(index: Int, file: File) {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, opts)
+        if (opts.outWidth > 0 && opts.outHeight > 0) {
+            measuredSizes[index] = PageSize(opts.outWidth, opts.outHeight)
+        }
+    }
+
+    override fun close() {
+        inFlight.values.forEach { it.cancel() }
+        inFlight.clear()
+        runCatching { zipReader?.close() }
+        zipReader = null
+        runCatching { windowDir.deleteRecursively() }
+        pageFiles.clear()
+    }
+}

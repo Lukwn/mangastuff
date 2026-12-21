@@ -1,0 +1,158 @@
+package com.lukwn.lectormanga.ui.settings
+
+import android.content.Intent
+import android.os.Bundle
+import android.text.InputType
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import coil.Coil
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.lukwn.lectormanga.BuildConfig
+import com.lukwn.lectormanga.LectorMangaApp
+import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.databinding.FragmentSettingsBinding
+import com.lukwn.lectormanga.ui.auth.LoginActivity
+import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
+import java.io.File
+import kotlinx.coroutines.launch
+
+class SettingsFragment : Fragment() {
+
+    private var _binding: FragmentSettingsBinding? = null
+    private val binding get() = _binding!!
+    private val container get() = (requireActivity().application as LectorMangaApp).container
+
+    private val folderPicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching { container.safStorage.persistTreePermission(uri) }
+            .onSuccess { label ->
+                binding.folderText.text = label
+                Toast.makeText(requireContext(), "Carpeta actualizada", Toast.LENGTH_SHORT).show()
+            }
+            .onFailure { err ->
+                Toast.makeText(requireContext(), "Error: ${err.message}", Toast.LENGTH_LONG).show()
+            }
+    }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        _binding = FragmentSettingsBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        refreshLabels()
+
+        binding.btnChangeFolder.setOnClickListener { folderPicker.launch(null) }
+        binding.btnVerifyFiles.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val removed = container.downloadManager.verifyLocalChapters()
+                Toast.makeText(
+                    requireContext(),
+                    if (removed == 0) "Todos los archivos locales están correctos" else "Limpiados $removed registro(s) sin archivo",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+
+        binding.btnChangePassword.setOnClickListener { showChangePasswordDialog() }
+        binding.btnLogout.setOnClickListener {
+            container.prefs.clearAuth()
+            container.prefs.offlineMode = false
+            startActivity(Intent(requireContext(), LoginActivity::class.java))
+            requireActivity().finish()
+        }
+
+        binding.btnReaderDefaults.setOnClickListener {
+            ReaderSettingsSheet.newInstance(mangaId = -1)
+                .show(childFragmentManager, "reader_defaults")
+        }
+
+        binding.btnClearCache.setOnClickListener {
+            Coil.imageLoader(requireContext()).memoryCache?.clear()
+            Coil.imageLoader(requireContext()).diskCache?.clear()
+            File(requireContext().cacheDir, "reader_cache").deleteRecursively()
+            File(requireContext().cacheDir, "cbz_window").deleteRecursively()
+            Toast.makeText(requireContext(), "Caché temporal limpiada (tus .cbz siguen intactos)", Toast.LENGTH_SHORT).show()
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val about = runCatching { container.suwayomiApi.aboutServer() }.getOrNull()
+            if (_binding != null && about != null) {
+                binding.versionText.text = "App v${BuildConfig.VERSION_NAME} · ${about.name} ${about.version}"
+            }
+        }
+    }
+
+    private fun refreshLabels() {
+        val label = container.safStorage.getTreeLabel()
+        binding.folderText.text = if (container.safStorage.hasValidDownloadFolder() && !label.isNullOrBlank()) {
+            label
+        } else {
+            getString(R.string.downloads_folder_unset)
+        }
+        val user = container.prefs.username ?: "Sin sesión"
+        val mode = if (container.prefs.offlineMode) " (modo sin conexión)" else ""
+        binding.serverInfoText.text = "${container.prefs.serverUrl}\nUsuario: $user$mode"
+        binding.versionText.text = "App v${BuildConfig.VERSION_NAME}"
+    }
+
+    private fun showChangePasswordDialog() {
+        val username = container.prefs.username
+        if (username.isNullOrBlank()) {
+            Toast.makeText(requireContext(), "Inicia sesión primero", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val box = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 16, 48, 8)
+        }
+        val currentEt = EditText(requireContext()).apply {
+            hint = "Contraseña actual"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val newEt = EditText(requireContext()).apply {
+            hint = "Nueva contraseña (mín. 8 caracteres)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        box.addView(currentEt)
+        box.addView(newEt)
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.settings_change_password)
+            .setView(box)
+            .setPositiveButton(R.string.action_save) { _, _ ->
+                val cur = currentEt.text?.toString().orEmpty()
+                val next = newEt.text?.toString().orEmpty()
+                if (next.length < 8) {
+                    Toast.makeText(requireContext(), "La nueva contraseña debe tener al menos 8 caracteres", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                viewLifecycleOwner.lifecycleScope.launch {
+                    runCatching {
+                        container.suwayomiApi.login(username, cur)
+                        container.suwayomiApi.changePassword(next)
+                    }.onSuccess {
+                        Toast.makeText(requireContext(), "Contraseña actualizada", Toast.LENGTH_SHORT).show()
+                    }.onFailure { err ->
+                        Toast.makeText(requireContext(), err.message ?: "Error al cambiar contraseña", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+}

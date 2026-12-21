@@ -61,3 +61,18 @@ Despliegue en la VM ARM64 con Tailscale: [docs/despliegue.md](docs/despliegue.md
 - [x] Extensiones · Repositorios, instalar / actualizar / desinstalar, filtros de idioma y +18
 - [x] Descargas en servidor · Cola `/downloads`, descarga por capítulo y en lote, formato `.cbz` (calidad original)
 - [x] Producción · Compose prod (SPA compilada en una imagen Caddy + proxy `/api`), `tailscale serve`, copias de seguridad: guía en [docs/despliegue.md](docs/despliegue.md)
+- [x] App Android ligera (`android/`) · Cliente nativo Kotlin (Views + Room + Coil + SubsamplingScaleImageView) pensado para tablets con 2 GB de RAM (SM-T580 / LineageOS 19.1), lector en cascada/simple/doble y descargas locales en `.cbz` en una carpeta elegible (interna o microSD vía SAF)
+
+## App Android (`android/`)
+
+Cliente nativo ultraligero que consume `https://mangastuff.duckdns.org` (sin necesidad de Tailscale) y AniList. Permite elegir cualquier carpeta local o tarjeta microSD mediante Storage Access Framework (SAF) para guardar capítulos en `.cbz` (`STORED`, sin pérdida de calidad) y leerlos 100 % sin conexión.
+
+- **Compilación automática:** `.github/workflows/android.yml` genera `lector-manga-release-apk` y `lector-manga-debug-apk` en GitHub Actions en cada push que toque `android/`.
+- **Compilación local (JDK 17 + Android SDK 35):**
+
+```powershell
+cd android
+.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease
+```
+
+Los APK quedan en `android/app/build/outputs/apk/release/app-release.apk` y `debug/app-debug.apk`.

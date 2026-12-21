@@ -1,0 +1,161 @@
+package com.lukwn.lectormanga.ui.browse
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.widget.doAfterTextChanged
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.lukwn.lectormanga.LectorMangaApp
+import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.network.SourceItem
+import com.lukwn.lectormanga.databinding.FragmentBrowseBinding
+import com.lukwn.lectormanga.databinding.ItemSourceRowBinding
+import com.lukwn.lectormanga.ui.common.FormatUtils
+import kotlinx.coroutines.launch
+
+class BrowseFragment : Fragment() {
+
+    private var _binding: FragmentBrowseBinding? = null
+    private val binding get() = _binding!!
+    private val container get() = (requireActivity().application as LectorMangaApp).container
+
+    private var allSources: List<SourceItem> = emptyList()
+    private var query: String = ""
+    private lateinit var adapter: SourcesAdapter
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        _binding = FragmentBrowseBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        adapter = SourcesAdapter(
+            isPinned = { id -> id in container.prefs.pinnedSourceIds },
+            resolveIcon = { url -> container.suwayomiApi.resolveUrl(url) },
+            onTogglePin = { src ->
+                val cur = container.prefs.pinnedSourceIds.toMutableSet()
+                if (!cur.add(src.id)) cur.remove(src.id)
+                container.prefs.pinnedSourceIds = cur
+                applyFilters()
+            },
+            onClick = { src ->
+                startActivity(SourceCatalogActivity.createIntent(requireContext(), src.id, src.displayName, src.supportsLatest))
+            },
+        )
+        binding.recycler.layoutManager = LinearLayoutManager(requireContext())
+        binding.recycler.adapter = adapter
+
+        binding.searchSources.doAfterTextChanged {
+            query = it?.toString().orEmpty()
+            applyFilters()
+        }
+        binding.btnGlobalSearch.setOnClickListener {
+            startActivity(GlobalSearchActivity.createIntent(requireContext(), ""))
+        }
+        binding.btnLangFilter.setOnClickListener { showLangDialog() }
+        binding.swipeRefresh.setOnRefreshListener { loadSources() }
+
+        loadSources()
+    }
+
+    private fun loadSources() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching { container.suwayomiApi.sources() }
+                .onSuccess { list ->
+                    if (_binding == null) return@onSuccess
+                    allSources = list
+                    applyFilters()
+                }
+                .onFailure {
+                    if (_binding != null) {
+                        binding.emptyText.visibility = View.VISIBLE
+                        binding.emptyText.text = "No se pudieron cargar las fuentes (modo sin conexión)."
+                    }
+                }
+            if (_binding != null) binding.swipeRefresh.isRefreshing = false
+        }
+    }
+
+    private fun applyFilters() {
+        val pinned = container.prefs.pinnedSourceIds
+        val langs = container.prefs.selectedLanguages
+        val q = FormatUtils.normalizeForSearch(query)
+
+        val filtered = allSources.filter { src ->
+            val matchLang = langs.isEmpty() || src.lang in langs
+            val matchQ = q.isEmpty() || FormatUtils.normalizeForSearch(src.displayName).contains(q)
+            matchLang && matchQ
+        }.sortedWith(compareByDescending<SourceItem> { it.id in pinned }.thenBy { it.lang }.thenBy { it.displayName })
+
+        binding.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        binding.emptyText.text = getString(R.string.browse_empty)
+        adapter.submitList(filtered)
+    }
+
+    private fun showLangDialog() {
+        val langs = allSources.map { it.lang }.distinct().sorted().toTypedArray()
+        if (langs.isEmpty()) return
+        val selected = container.prefs.selectedLanguages
+        val checked = BooleanArray(langs.size) { langs[it] in selected }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.browse_languages)
+            .setMultiChoiceItems(langs, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton("Aplicar") { _, _ ->
+                container.prefs.selectedLanguages = langs.filterIndexed { i, _ -> checked[i] }.toSet()
+                applyFilters()
+            }
+            .setNeutralButton("Todos") { _, _ ->
+                container.prefs.selectedLanguages = emptySet()
+                applyFilters()
+            }
+            .show()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+
+    private class SourcesAdapter(
+        private val isPinned: (String) -> Boolean,
+        private val resolveIcon: (String?) -> String?,
+        private val onTogglePin: (SourceItem) -> Unit,
+        private val onClick: (SourceItem) -> Unit,
+    ) : RecyclerView.Adapter<SourcesAdapter.VH>() {
+
+        private val items = ArrayList<SourceItem>()
+
+        fun submitList(list: List<SourceItem>) {
+            items.clear()
+            items.addAll(list)
+            notifyDataSetChanged()
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+            VH(ItemSourceRowBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val item = items[position]
+            holder.binding.name.text = item.displayName
+            holder.binding.lang.text = item.lang.uppercase()
+            val iconUrl = resolveIcon(item.iconUrl)
+            if (!iconUrl.isNullOrBlank()) holder.binding.icon.load(iconUrl) else holder.binding.icon.setImageDrawable(null)
+            val pinned = isPinned(item.id)
+            holder.binding.btnPin.setColorFilter(
+                holder.itemView.context.getColor(if (pinned) R.color.warning else R.color.text_muted),
+            )
+            holder.binding.btnPin.setOnClickListener { onTogglePin(item) }
+            holder.binding.root.setOnClickListener { onClick(item) }
+        }
+
+        class VH(val binding: ItemSourceRowBinding) : RecyclerView.ViewHolder(binding.root)
+    }
+}

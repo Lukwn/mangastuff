@@ -1,0 +1,199 @@
+package com.lukwn.lectormanga.data.prefs
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+class AppPrefs(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val _authRequired = MutableStateFlow(false)
+    val authRequired: StateFlow<Boolean> = _authRequired.asStateFlow()
+
+    var serverUrl: String
+        get() = normalizeServerUrl(prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL)
+        set(value) {
+            prefs.edit().putString(KEY_SERVER_URL, normalizeServerUrl(value)).apply()
+        }
+
+    var accessToken: String?
+        get() = prefs.getString(KEY_ACCESS_TOKEN, null)?.takeIf { it.isNotBlank() }
+        private set(value) {
+            prefs.edit().putString(KEY_ACCESS_TOKEN, value).apply()
+        }
+
+    var refreshToken: String?
+        get() = prefs.getString(KEY_REFRESH_TOKEN, null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            prefs.edit().putString(KEY_REFRESH_TOKEN, value).apply()
+        }
+
+    var username: String?
+        get() = prefs.getString(KEY_USERNAME, null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            prefs.edit().putString(KEY_USERNAME, value).apply()
+        }
+
+    var offlineMode: Boolean
+        get() = prefs.getBoolean(KEY_OFFLINE_MODE, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_OFFLINE_MODE, value).apply()
+        }
+
+    var downloadTreeUri: String?
+        get() = prefs.getString(KEY_DOWNLOAD_TREE_URI, null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            prefs.edit().putString(KEY_DOWNLOAD_TREE_URI, value).apply()
+        }
+
+    var downloadTreeLabel: String?
+        get() = prefs.getString(KEY_DOWNLOAD_TREE_LABEL, null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            prefs.edit().putString(KEY_DOWNLOAD_TREE_LABEL, value).apply()
+        }
+
+    var homeOrigin: String
+        get() = prefs.getString(KEY_HOME_ORIGIN, "ALL") ?: "ALL"
+        set(value) {
+            prefs.edit().putString(KEY_HOME_ORIGIN, value).apply()
+        }
+
+    var librarySort: String
+        get() = prefs.getString(KEY_LIBRARY_SORT, "LAST_READ") ?: "LAST_READ"
+        set(value) {
+            prefs.edit().putString(KEY_LIBRARY_SORT, value).apply()
+        }
+
+    var librarySortAsc: Boolean
+        get() = prefs.getBoolean(KEY_LIBRARY_SORT_ASC, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_LIBRARY_SORT_ASC, value).apply()
+        }
+
+    var libraryUnreadOnly: Boolean
+        get() = prefs.getBoolean(KEY_LIBRARY_UNREAD_ONLY, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_LIBRARY_UNREAD_ONLY, value).apply()
+        }
+
+    var libraryDownloadedOnly: Boolean
+        get() = prefs.getBoolean(KEY_LIBRARY_DOWNLOADED_ONLY, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_LIBRARY_DOWNLOADED_ONLY, value).apply()
+        }
+
+    var pinnedSourceIds: Set<String>
+        get() = prefs.getStringSet(KEY_PINNED_SOURCES, emptySet())?.toSet() ?: emptySet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_PINNED_SOURCES, value).apply()
+        }
+
+    var selectedLanguages: Set<String>
+        get() = prefs.getStringSet(KEY_SELECTED_LANGS, emptySet())?.toSet() ?: emptySet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_SELECTED_LANGS, value).apply()
+        }
+
+    var mangaNewestFirst: Boolean
+        get() = prefs.getBoolean(KEY_MANGA_NEWEST_FIRST, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_MANGA_NEWEST_FIRST, value).apply()
+        }
+
+    var mangaHideRead: Boolean
+        get() = prefs.getBoolean(KEY_MANGA_HIDE_READ, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_MANGA_HIDE_READ, value).apply()
+        }
+
+    var readerSettings: ReaderSettingsState
+        get() {
+            val raw = prefs.getString(KEY_READER_SETTINGS, null) ?: return ReaderSettingsState()
+            return runCatching { json.decodeFromString<ReaderSettingsState>(raw) }
+                .getOrElse { ReaderSettingsState() }
+        }
+        set(value) {
+            prefs.edit().putString(KEY_READER_SETTINGS, json.encodeToString(value)).apply()
+        }
+
+    fun setTokens(accessToken: String, refreshToken: String, username: String? = null) {
+        val editor = prefs.edit()
+            .putString(KEY_ACCESS_TOKEN, accessToken)
+            .putString(KEY_REFRESH_TOKEN, refreshToken)
+            .putBoolean(KEY_OFFLINE_MODE, false)
+        if (!username.isNullOrBlank()) {
+            editor.putString(KEY_USERNAME, username)
+        }
+        editor.apply()
+        _authRequired.value = false
+    }
+
+    fun updateAccessToken(token: String) {
+        prefs.edit()
+            .putString(KEY_ACCESS_TOKEN, token)
+            .apply()
+        _authRequired.value = false
+    }
+
+    fun setAuthRequired(required: Boolean) {
+        _authRequired.value = required
+    }
+
+    fun clearAuth() {
+        prefs.edit()
+            .remove(KEY_ACCESS_TOKEN)
+            .remove(KEY_REFRESH_TOKEN)
+            .apply()
+    }
+
+    fun hasTokens(): Boolean = !accessToken.isNullOrBlank() || !refreshToken.isNullOrBlank()
+
+    fun effectiveReaderSettings(mangaId: Int): EffectiveReaderSettings {
+        val state = readerSettings
+        val override = state.mangaOverrides[mangaId]
+        return EffectiveReaderSettings(
+            mode = override?.mode ?: state.defaults.mode,
+            direction = override?.direction ?: state.defaults.direction,
+            fit = override?.fit ?: state.defaults.fit,
+            singleCover = override?.singleCover ?: state.defaults.singleCover,
+            preloadAhead = state.preloadAhead.coerceIn(1, 5),
+            tapZones = state.tapZones,
+            keepScreenOn = state.keepScreenOn,
+            volumeKeysNav = state.volumeKeysNav,
+        )
+    }
+
+    companion object {
+        const val DEFAULT_SERVER_URL = "https://mangastuff.duckdns.org"
+        private const val PREFS_NAME = "lector_manga_prefs"
+        private const val KEY_SERVER_URL = "server_url"
+        private const val KEY_ACCESS_TOKEN = "access_token"
+        private const val KEY_REFRESH_TOKEN = "refresh_token"
+        private const val KEY_USERNAME = "username"
+        private const val KEY_OFFLINE_MODE = "offline_mode"
+        private const val KEY_DOWNLOAD_TREE_URI = "download_tree_uri"
+        private const val KEY_DOWNLOAD_TREE_LABEL = "download_tree_label"
+        private const val KEY_HOME_ORIGIN = "home_origin"
+        private const val KEY_LIBRARY_SORT = "library_sort"
+        private const val KEY_LIBRARY_SORT_ASC = "library_sort_asc"
+        private const val KEY_LIBRARY_UNREAD_ONLY = "library_unread_only"
+        private const val KEY_LIBRARY_DOWNLOADED_ONLY = "library_downloaded_only"
+        private const val KEY_PINNED_SOURCES = "pinned_sources"
+        private const val KEY_SELECTED_LANGS = "selected_langs"
+        private const val KEY_MANGA_NEWEST_FIRST = "manga_newest_first"
+        private const val KEY_MANGA_HIDE_READ = "manga_hide_read"
+        private const val KEY_READER_SETTINGS = "reader_settings"
+
+        fun normalizeServerUrl(raw: String): String {
+            val trimmed = raw.trim().trimEnd('/')
+            return if (trimmed.isEmpty()) DEFAULT_SERVER_URL else trimmed
+        }
+    }
+}

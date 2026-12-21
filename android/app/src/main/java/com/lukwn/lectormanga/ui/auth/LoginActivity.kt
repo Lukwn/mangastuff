@@ -1,0 +1,76 @@
+package com.lukwn.lectormanga.ui.auth
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.lukwn.lectormanga.LectorMangaApp
+import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.prefs.AppPrefs
+import com.lukwn.lectormanga.databinding.ActivityLoginBinding
+import com.lukwn.lectormanga.ui.MainActivity
+import kotlinx.coroutines.launch
+
+class LoginActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityLoginBinding
+    private val container get() = (application as LectorMangaApp).container
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityLoginBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.inputServerUrl.setText(container.prefs.serverUrl)
+        binding.inputUsername.setText(container.prefs.username.orEmpty())
+
+        binding.btnLogin.setOnClickListener { submit() }
+        binding.btnOffline.setOnClickListener {
+            container.prefs.offlineMode = true
+            container.prefs.setAuthRequired(false)
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+        }
+    }
+
+    private fun submit() {
+        val serverUrl = AppPrefs.normalizeServerUrl(binding.inputServerUrl.text?.toString().orEmpty())
+        val username = binding.inputUsername.text?.toString()?.trim().orEmpty()
+        val password = binding.inputPassword.text?.toString().orEmpty()
+
+        if (username.isEmpty() || password.isEmpty()) {
+            showError(getString(R.string.login_error_empty))
+            return
+        }
+
+        binding.errorText.visibility = View.GONE
+        binding.btnLogin.isEnabled = false
+        binding.progress.visibility = View.VISIBLE
+
+        lifecycleScope.launch {
+            try {
+                // Verify reachability on public aboutServer first.
+                runCatching { container.suwayomiApi.aboutServer(baseUrlOverride = serverUrl) }
+                val tokens = container.suwayomiApi.login(username, password, baseUrlOverride = serverUrl)
+                if (tokens.accessToken.isBlank() || tokens.refreshToken.isBlank()) {
+                    throw IllegalStateException("El servidor no devolvió tokens de sesión.")
+                }
+                container.prefs.serverUrl = serverUrl
+                container.prefs.setTokens(tokens.accessToken, tokens.refreshToken, username)
+                startActivity(Intent(this@LoginActivity, MainActivity::class.java))
+                finish()
+            } catch (t: Throwable) {
+                showError(t.message ?: "No se pudo iniciar sesión.")
+            } finally {
+                binding.btnLogin.isEnabled = true
+                binding.progress.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun showError(msg: String) {
+        binding.errorText.text = msg
+        binding.errorText.visibility = View.VISIBLE
+    }
+}

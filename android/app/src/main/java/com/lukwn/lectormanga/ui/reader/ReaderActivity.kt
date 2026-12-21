@@ -1,0 +1,475 @@
+package com.lukwn.lectormanga.ui.reader
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.SeekBar
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.lukwn.lectormanga.LectorMangaApp
+import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.prefs.EffectiveReaderSettings
+import com.lukwn.lectormanga.data.prefs.ReaderMode
+import com.lukwn.lectormanga.data.prefs.ReadingDirection
+import com.lukwn.lectormanga.databinding.ActivityReaderBinding
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+data class ChapterNavEntry(
+    val id: Int,
+    val name: String,
+    val sourceOrder: Int,
+    val lastPageRead: Int,
+    val isRead: Boolean,
+)
+
+class ReaderActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityReaderBinding
+    private val container get() = (application as LectorMangaApp).container
+
+    private var mangaId: Int = 0
+    private var mangaTitle: String = ""
+    private var chapterId: Int = 0
+    private var chapters: List<ChapterNavEntry> = emptyList() // oldest -> newest
+    private var activeSource: ReaderPageSource? = null
+    private var activeMode: ReaderMode = ReaderMode.CASCADE
+    private var cascadeView: CascadeReaderView? = null
+    private var pagedView: PagedReaderView? = null
+
+    private var currentPage: Int = 0
+    private var totalPages: Int = 0
+    private var hudVisible: Boolean = false
+    private var progressDebounceJob: Job? = null
+    private var isScrubbing: Boolean = false
+    private var isAlreadyRead: Boolean = false
+    private var nextChapterPrefetched: Boolean = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityReaderBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        mangaId = intent.getIntExtra(EXTRA_MANGA_ID, 0)
+        mangaTitle = intent.getStringExtra(EXTRA_MANGA_TITLE).orEmpty()
+        chapterId = intent.getIntExtra(EXTRA_CHAPTER_ID, 0)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setHudVisible(false)
+
+        binding.btnBack.setOnClickListener { finish() }
+        binding.btnErrorBack.setOnClickListener { finish() }
+        binding.btnErrorRetry.setOnClickListener { loadChapter(chapterId, startAtEnd = false) }
+        binding.chapterPicker.setOnClickListener { showChapterPicker() }
+        binding.btnSettings.setOnClickListener { openSettings() }
+        binding.btnPrevChapter.setOnClickListener { navigateAdjacentChapter(-1) }
+        binding.btnNextChapter.setOnClickListener { navigateAdjacentChapter(1) }
+        binding.btnQuickMode.setOnClickListener { cycleMode() }
+
+        binding.pageScrubber.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || totalPages <= 0) return
+                val eff = container.prefs.effectiveReaderSettings(mangaId)
+                val page = if (eff.mode != ReaderMode.CASCADE && eff.direction == ReadingDirection.RTL) {
+                    (totalPages - 1) - progress
+                } else {
+                    progress
+                }
+                binding.hudPageLabel.text = "${page + 1} / $totalPages"
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isScrubbing = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isScrubbing = false
+                if (totalPages <= 0) return
+                val progress = seekBar?.progress ?: 0
+                val eff = container.prefs.effectiveReaderSettings(mangaId)
+                val page = if (eff.mode != ReaderMode.CASCADE && eff.direction == ReadingDirection.RTL) {
+                    (totalPages - 1) - progress
+                } else {
+                    progress
+                }
+                cascadeView?.goToPage(page)
+                pagedView?.goToPage(page)
+            }
+        })
+
+        applyWindowFlags(container.prefs.effectiveReaderSettings(mangaId))
+        loadChapterListAndStart()
+    }
+
+    private fun loadChapterListAndStart() {
+        lifecycleScope.launch {
+            val remoteList = runCatching { container.suwayomiApi.mangaChapters(mangaId) }.getOrNull()
+            val localList = container.db.localLibraryDao().getChaptersForManga(mangaId)
+
+            val entries = if (!remoteList.isNullOrEmpty()) {
+                remoteList.sortedBy { it.sourceOrder }.map {
+                    ChapterNavEntry(it.id, it.name, it.sourceOrder, it.lastPageRead, it.isRead)
+                }
+            } else {
+                localList.sortedBy { it.sourceOrder }.map {
+                    ChapterNavEntry(it.id, it.name, it.sourceOrder, it.lastPageRead, it.isRead)
+                }
+            }
+            chapters = entries
+            if (chapterId == 0 && entries.isNotEmpty()) {
+                chapterId = entries.first().id
+            }
+            loadChapter(chapterId, startAtEnd = false)
+        }
+    }
+
+    private fun loadChapter(targetChapterId: Int, startAtEnd: Boolean) {
+        flushProgressNow()
+        chapterId = targetChapterId
+        nextChapterPrefetched = false
+        binding.loadingOverlay.visibility = View.VISIBLE
+        binding.errorOverlay.visibility = View.GONE
+        binding.hudMangaTitle.text = mangaTitle
+
+        val navEntry = chapters.find { it.id == targetChapterId }
+        binding.hudChapterName.text = navEntry?.name.orEmpty()
+
+        activeSource?.close()
+        activeSource = null
+
+        lifecycleScope.launch {
+            try {
+                // Check Room first so downloaded chapters open instantaneously offline.
+                val localCh = container.db.localLibraryDao().getChapter(targetChapterId)
+                val source = if (localCh != null && container.safStorage.exists(localCh.cbzUri)) {
+                    isAlreadyRead = localCh.isRead
+                    val s = ReaderPageSource(
+                        context = this@ReaderActivity,
+                        chapterId = targetChapterId,
+                        localCbzUri = localCh.cbzUri,
+                        remoteUrls = emptyList(),
+                        safStorage = container.safStorage,
+                        okHttpClient = container.httpClient.authClient,
+                        suwayomiApi = container.suwayomiApi,
+                    )
+                    s.open()
+                    s
+                } else {
+                    val pagesResult = container.suwayomiApi.fetchChapterPages(targetChapterId)
+                    isAlreadyRead = pagesResult.chapter?.isRead == true
+                    val s = ReaderPageSource(
+                        context = this@ReaderActivity,
+                        chapterId = targetChapterId,
+                        localCbzUri = null,
+                        remoteUrls = pagesResult.pages,
+                        safStorage = container.safStorage,
+                        okHttpClient = container.httpClient.authClient,
+                        suwayomiApi = container.suwayomiApi,
+                    )
+                    s.open()
+                    s
+                }
+
+                if (source.pageCount <= 0) {
+                    source.close()
+                    throw IllegalStateException("Este capítulo no contiene páginas.")
+                }
+
+                activeSource = source
+                totalPages = source.pageCount
+                currentPage = when {
+                    startAtEnd -> (totalPages - 1).coerceAtLeast(0)
+                    localCh != null && !localCh.isRead -> localCh.lastPageRead.coerceIn(0, totalPages - 1)
+                    navEntry != null && !navEntry.isRead -> navEntry.lastPageRead.coerceIn(0, totalPages - 1)
+                    else -> 0
+                }
+
+                binding.hudSourceBadge.text = if (source.isLocal) {
+                    getString(R.string.local_badge)
+                } else {
+                    getString(R.string.online_badge)
+                }
+                binding.hudSourceBadge.setBackgroundResource(
+                    if (source.isLocal) R.drawable.bg_badge else R.drawable.bg_badge_dark,
+                )
+
+                val idx = chapters.indexOfFirst { it.id == targetChapterId }
+                binding.btnPrevChapter.alpha = if (idx > 0) 1f else 0.35f
+                binding.btnNextChapter.alpha = if (idx in 0 until chapters.lastIndex) 1f else 0.35f
+
+                binding.pageScrubber.max = (totalPages - 1).coerceAtLeast(0)
+                binding.loadingOverlay.visibility = View.GONE
+
+                mountReaderView(container.prefs.effectiveReaderSettings(mangaId), currentPage)
+            } catch (t: Throwable) {
+                binding.loadingOverlay.visibility = View.GONE
+                binding.errorOverlay.visibility = View.VISIBLE
+                binding.errorText.text = t.message ?: "No se pudo abrir el capítulo."
+            }
+        }
+    }
+
+    private fun mountReaderView(settings: EffectiveReaderSettings, initialPage: Int) {
+        val source = activeSource ?: return
+        activeMode = settings.mode
+        applyWindowFlags(settings)
+
+        binding.readerContainer.removeAllViews()
+        cascadeView = null
+        pagedView = null
+
+        val idx = chapters.indexOfFirst { it.id == chapterId }
+        val hasNext = idx in 0 until chapters.lastIndex
+        val nextName = if (hasNext) chapters[idx + 1].name else null
+
+        binding.btnQuickMode.text = when (settings.mode) {
+            ReaderMode.CASCADE -> "Cascada"
+            ReaderMode.SINGLE_PAGE -> "Simple · ${settings.direction.name}"
+            ReaderMode.DOUBLE_PAGE -> "Doble · ${settings.direction.name}"
+        }
+
+        if (settings.mode == ReaderMode.CASCADE) {
+            val view = CascadeReaderView(this)
+            view.onPageChanged = { page ->
+                onPageUpdated(page, "${page + 1} / $totalPages", settings)
+            }
+            view.onToggleHud = { setHudVisible(!hudVisible) }
+            view.onNextChapter = { navigateAdjacentChapter(1) }
+            view.onBackToManga = { finish() }
+            binding.readerContainer.addView(view)
+            view.bind(
+                source = source,
+                coroutineScope = lifecycleScope,
+                initialPage = initialPage,
+                preloadAhead = settings.preloadAhead,
+                tapZones = settings.tapZones,
+                hasNextChapter = hasNext,
+                nextChapterName = nextName,
+            )
+            cascadeView = view
+        } else {
+            val view = PagedReaderView(this)
+            view.onSpreadChanged = { page, label ->
+                onPageUpdated(page, label, settings)
+            }
+            view.onToggleHud = { setHudVisible(!hudVisible) }
+            view.onNextChapter = { navigateAdjacentChapter(1) }
+            view.onPrevChapter = { navigateAdjacentChapter(-1, startAtEnd = true) }
+            view.onBackToManga = { finish() }
+            binding.readerContainer.addView(view)
+            view.bind(
+                source = source,
+                coroutineScope = lifecycleScope,
+                initialPage = initialPage,
+                doublePage = settings.mode == ReaderMode.DOUBLE_PAGE,
+                direction = settings.direction,
+                fit = settings.fit,
+                singleCover = settings.singleCover,
+                preloadAhead = settings.preloadAhead,
+                tapZones = settings.tapZones,
+                hasNextChapter = hasNext,
+                nextChapterName = nextName,
+            )
+            pagedView = view
+        }
+    }
+
+    private fun onPageUpdated(page: Int, label: String, settings: EffectiveReaderSettings) {
+        currentPage = page
+        if (!isScrubbing) {
+            binding.hudPageLabel.text = label
+            val scrubPos = if (settings.mode != ReaderMode.CASCADE && settings.direction == ReadingDirection.RTL) {
+                (totalPages - 1 - page).coerceIn(0, binding.pageScrubber.max)
+            } else {
+                page.coerceIn(0, binding.pageScrubber.max)
+            }
+            binding.pageScrubber.progress = scrubPos
+        }
+
+        if (page >= totalPages - 1) {
+            isAlreadyRead = true
+        }
+        scheduleProgressSave()
+
+        if (!nextChapterPrefetched && totalPages > 4 && page >= totalPages - 4) {
+            nextChapterPrefetched = true
+            prefetchNextChapterMeta()
+        }
+    }
+
+    private fun prefetchNextChapterMeta() {
+        val idx = chapters.indexOfFirst { it.id == chapterId }
+        if (idx !in 0 until chapters.lastIndex) return
+        val nextId = chapters[idx + 1].id
+        lifecycleScope.launch {
+            if (container.db.localLibraryDao().getChapter(nextId) == null) {
+                runCatching { container.suwayomiApi.fetchChapterPages(nextId) }
+            }
+        }
+    }
+
+    private fun scheduleProgressSave() {
+        progressDebounceJob?.cancel()
+        progressDebounceJob = lifecycleScope.launch {
+            delay(1500)
+            persistProgress(chapterId, currentPage, isAlreadyRead)
+        }
+    }
+
+    private fun flushProgressNow() {
+        progressDebounceJob?.cancel()
+        if (chapterId > 0 && totalPages > 0) {
+            val ch = chapterId
+            val pg = currentPage
+            val read = isAlreadyRead
+            lifecycleScope.launch { persistProgress(ch, pg, read) }
+        }
+    }
+
+    private suspend fun persistProgress(chId: Int, page: Int, isRead: Boolean) {
+        container.db.localLibraryDao().updateChapterProgress(chId, page, isRead)
+        try {
+            container.suwayomiApi.updateChapterProgress(
+                id = chId,
+                lastPageRead = page,
+                isRead = if (isRead) true else null,
+            )
+        } catch (_: Throwable) {
+            container.downloadManager.queueProgressSync(chId, mangaId, page, isRead)
+        }
+    }
+
+    private fun navigateAdjacentChapter(delta: Int, startAtEnd: Boolean = false) {
+        val idx = chapters.indexOfFirst { it.id == chapterId }
+        if (idx < 0) return
+        val targetIdx = idx + delta
+        if (targetIdx !in chapters.indices) return
+        loadChapter(chapters[targetIdx].id, startAtEnd = startAtEnd)
+    }
+
+    private fun showChapterPicker() {
+        if (chapters.isEmpty()) return
+        val reversed = chapters.asReversed()
+        val labels = reversed.map { if (it.isRead) "✓ ${it.name}" else it.name }.toTypedArray()
+        val checked = reversed.indexOfFirst { it.id == chapterId }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.manga_chapters)
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                dialog.dismiss()
+                val chosen = reversed[which]
+                if (chosen.id != chapterId) {
+                    loadChapter(chosen.id, startAtEnd = false)
+                }
+            }
+            .setNegativeButton(R.string.action_close, null)
+            .show()
+    }
+
+    private fun openSettings() {
+        val sheet = ReaderSettingsSheet.newInstance(mangaId)
+        sheet.onSettingsChanged = {
+            val settings = container.prefs.effectiveReaderSettings(mangaId)
+            applyWindowFlags(settings)
+            if (settings.mode != activeMode) {
+                mountReaderView(settings, currentPage)
+            } else {
+                cascadeView?.updateSettings(settings.preloadAhead, settings.tapZones)
+                pagedView?.updateSettings(
+                    direction = settings.direction,
+                    fit = settings.fit,
+                    singleCover = settings.singleCover,
+                    preloadAhead = settings.preloadAhead,
+                    tapZones = settings.tapZones,
+                )
+            }
+        }
+        sheet.show(supportFragmentManager, "reader_settings")
+    }
+
+    private fun cycleMode() {
+        val state = container.prefs.readerSettings
+        val current = container.prefs.effectiveReaderSettings(mangaId).mode
+        val next = when (current) {
+            ReaderMode.CASCADE -> ReaderMode.SINGLE_PAGE
+            ReaderMode.SINGLE_PAGE -> ReaderMode.DOUBLE_PAGE
+            ReaderMode.DOUBLE_PAGE -> ReaderMode.CASCADE
+        }
+        val existing = state.mangaOverrides[mangaId] ?: com.lukwn.lectormanga.data.prefs.MangaReaderOverride()
+        container.prefs.readerSettings = state.copy(
+            mangaOverrides = state.mangaOverrides + (mangaId to existing.copy(mode = next)),
+        )
+        mountReaderView(container.prefs.effectiveReaderSettings(mangaId), currentPage)
+    }
+
+    private fun applyWindowFlags(settings: EffectiveReaderSettings) {
+        if (settings.keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun setHudVisible(visible: Boolean) {
+        hudVisible = visible
+        binding.hudTop.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.hudBottom.visibility = if (visible) View.VISIBLE else View.GONE
+
+        val controller = WindowInsetsControllerCompat(window, binding.root)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (visible) {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val settings = container.prefs.effectiveReaderSettings(mangaId)
+        if (settings.volumeKeysNav) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    cascadeView?.step(1) ?: pagedView?.step(1)
+                    return true
+                }
+                KeyEvent.KEYCODE_VOLUME_UP -> {
+                    cascadeView?.step(-1) ?: pagedView?.step(-1)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        flushProgressNow()
+    }
+
+    override fun onDestroy() {
+        progressDebounceJob?.cancel()
+        activeSource?.close()
+        activeSource = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val EXTRA_MANGA_ID = "manga_id"
+        private const val EXTRA_MANGA_TITLE = "manga_title"
+        private const val EXTRA_CHAPTER_ID = "chapter_id"
+
+        fun createIntent(context: Context, mangaId: Int, mangaTitle: String, chapterId: Int): Intent =
+            Intent(context, ReaderActivity::class.java).apply {
+                putExtra(EXTRA_MANGA_ID, mangaId)
+                putExtra(EXTRA_MANGA_TITLE, mangaTitle)
+                putExtra(EXTRA_CHAPTER_ID, chapterId)
+            }
+    }
+}

@@ -1,0 +1,69 @@
+package com.lukwn.lectormanga.data.network
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class AniListTitle(
+    val romaji: String? = null,
+    val english: String? = null,
+    val native: String? = null,
+)
+
+@Serializable
+data class AniListCover(
+    val large: String? = null,
+    val extraLarge: String? = null,
+    val color: String? = null,
+)
+
+@Serializable
+data class AniListDate(
+    val year: Int? = null,
+    val month: Int? = null,
+)
+
+@Serializable
+data class DiscoverMedia(
+    val id: Int,
+    val title: AniListTitle = AniListTitle(),
+    val synonyms: List<String> = emptyList(),
+    val coverImage: AniListCover = AniListCover(),
+    val bannerImage: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val status: String? = null,
+    val countryOfOrigin: String? = null,
+    val format: String? = null,
+    val genres: List<String> = emptyList(),
+    val chapters: Int? = null,
+    val startDate: AniListDate? = null,
+    val siteUrl: String? = null,
+    val description: String? = null,
+    val isAdult: Boolean? = null,
+) {
+    fun displayTitle(): String =
+        title.english?.takeIf { it.isNotBlank() }
+            ?: title.romaji?.takeIf { it.isNotBlank() }
+            ?: title.native.orEmpty()
+
+    fun altTitles(): List<String> = buildList {
+        title.english?.takeIf { it.isNotBlank() }?.let(::add)
+        title.romaji?.takeIf { it.isNotBlank() }?.let(::add)
+        synonyms.filter { it.isNotBlank() }.take(4).forEach(::add)
+    }.distinct()
+
+    fun bestCover(): String? = coverImage.large ?: coverImage.extraLarge
+}
+
+data class DiscoverHomeData(
+    val trending: List<DiscoverMedia>,
+    val newReleases: List<DiscoverMedia>,
+    val popularReleasing: List<DiscoverMedia>,
+    val topRated: List<DiscoverMedia>,
+    val recommended: List<DiscoverMedia>,
+)
+
+data class DiscoverPageResult(
+    val items: List<DiscoverMedia>,
+    val hasNextPage: Boolean,
+)

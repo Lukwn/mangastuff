@@ -1,0 +1,476 @@
+package com.lukwn.lectormanga.data.network
+
+import com.lukwn.lectormanga.data.prefs.AppPrefs
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+class SuwayomiApi(
+    private val prefs: AppPrefs,
+    private val client: SuwayomiGraphQlClient,
+) {
+    fun resolveUrl(pathOrUrl: String?): String? {
+        if (pathOrUrl.isNullOrBlank()) return null
+        if (pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")) return pathOrUrl
+        return "${prefs.serverUrl}${if (pathOrUrl.startsWith("/")) "" else "/"}$pathOrUrl"
+    }
+
+    suspend fun aboutServer(baseUrlOverride: String? = null): AboutServer {
+        @Serializable
+        data class Resp(val aboutServer: AboutServer)
+        return client.execute(
+            query = "query AboutServer { aboutServer { name version buildType } }",
+            deserializer = Resp.serializer(),
+            authenticated = false,
+            baseUrlOverride = baseUrlOverride,
+        ).aboutServer
+    }
+
+    suspend fun login(username: String, password: String, baseUrlOverride: String? = null): LoginPayload {
+        @Serializable
+        data class Resp(val login: LoginPayload)
+        val vars = buildJsonObject {
+            put("username", username)
+            put("password", password)
+        }
+        return client.execute(
+            query = """
+                mutation Login(${'$'}username: String!, ${'$'}password: String!) {
+                    login(input: { username: ${'$'}username, password: ${'$'}password }) {
+                        accessToken
+                        refreshToken
+                    }
+                }
+            """.trimIndent(),
+            variables = vars,
+            deserializer = Resp.serializer(),
+            authenticated = false,
+            baseUrlOverride = baseUrlOverride,
+        ).login
+    }
+
+    suspend fun accountSettings(): AccountSettings {
+        @Serializable
+        data class Resp(val settings: AccountSettings)
+        return client.execute(
+            query = "query AccountSettings { settings { authMode authUsername } }",
+            deserializer = Resp.serializer(),
+        ).settings
+    }
+
+    suspend fun changePassword(newPassword: String) {
+        @Serializable
+        data class SettingsWrapper(val authUsername: String? = null)
+        @Serializable
+        data class SetSettings(val settings: SettingsWrapper)
+        @Serializable
+        data class Resp(val setSettings: SetSettings)
+        val vars = buildJsonObject { put("password", newPassword) }
+        client.execute(
+            query = """
+                mutation ChangePassword(${'$'}password: String!) {
+                    setSettings(input: { settings: { authPassword: ${'$'}password } }) {
+                        settings { authUsername }
+                    }
+                }
+            """.trimIndent(),
+            variables = vars,
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    suspend fun categories(): List<Category> {
+        @Serializable
+        data class Nodes(val nodes: List<Category> = emptyList())
+        @Serializable
+        data class Resp(val categories: Nodes)
+        return client.execute(
+            query = """
+                query Categories {
+                    categories(order: [{ by: ORDER, byType: ASC }]) {
+                        nodes { id name order default mangas { totalCount } }
+                    }
+                }
+            """.trimIndent(),
+            deserializer = Resp.serializer(),
+        ).categories.nodes
+    }
+
+    suspend fun libraryMangas(): List<MangaCard> {
+        @Serializable
+        data class Nodes(val nodes: List<MangaCard> = emptyList())
+        @Serializable
+        data class Resp(val mangas: Nodes)
+        return client.execute(
+            query = """
+                query LibraryMangas {
+                    mangas(condition: { inLibrary: true }, order: [{ by: TITLE, byType: ASC }]) {
+                        nodes {
+                            id title thumbnailUrl inLibrary unreadCount downloadCount sourceId
+                            genre inLibraryAt
+                            categories { nodes { id } }
+                            firstUnreadChapter { id name lastPageRead }
+                            latestReadChapter { id name lastReadAt lastPageRead }
+                            latestUploadedChapter { id uploadDate }
+                        }
+                    }
+                }
+            """.trimIndent(),
+            deserializer = Resp.serializer(),
+        ).mangas.nodes
+    }
+
+    suspend fun setMangaInLibrary(id: Int, inLibrary: Boolean): Boolean {
+        @Serializable
+        data class M(val id: Int, val inLibrary: Boolean)
+        @Serializable
+        data class Update(val manga: M)
+        @Serializable
+        data class Resp(val updateManga: Update)
+        val vars = buildJsonObject {
+            put("id", id)
+            put("inLibrary", inLibrary)
+        }
+        return client.execute(
+            query = """
+                mutation SetMangaInLibrary(${'$'}id: Int!, ${'$'}inLibrary: Boolean!) {
+                    updateManga(input: { id: ${'$'}id, patch: { inLibrary: ${'$'}inLibrary } }) {
+                        manga { id inLibrary }
+                    }
+                }
+            """.trimIndent(),
+            variables = vars,
+            deserializer = Resp.serializer(),
+        ).updateManga.manga.inLibrary
+    }
+
+    suspend fun updateMangaCategories(id: Int, addIds: List<Int>, removeIds: List<Int>) {
+        @Serializable
+        data class M(val id: Int)
+        @Serializable
+        data class Update(val manga: M)
+        @Serializable
+        data class Resp(val updateMangaCategories: Update)
+        val vars = buildJsonObject {
+            put("id", id)
+            put(
+                "patch",
+                buildJsonObject {
+                    if (addIds.isNotEmpty()) put("addToCategories", buildJsonArray { addIds.forEach { add(JsonPrimitive(it)) } })
+                    if (removeIds.isNotEmpty()) put("removeFromCategories", buildJsonArray { removeIds.forEach { add(JsonPrimitive(it)) } })
+                },
+            )
+        }
+        client.execute(
+            query = """
+                mutation UpdateMangaCategories(${'$'}id: Int!, ${'$'}patch: UpdateMangaCategoriesPatchInput!) {
+                    updateMangaCategories(input: { id: ${'$'}id, patch: ${'$'}patch }) {
+                        manga { id }
+                    }
+                }
+            """.trimIndent(),
+            variables = vars,
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    suspend fun updateLibrary(): LibraryJobsInfo {
+        @Serializable
+        data class Status(val jobsInfo: LibraryJobsInfo)
+        @Serializable
+        data class Payload(val updateStatus: Status)
+        @Serializable
+        data class Resp(val updateLibrary: Payload)
+        return client.execute(
+            query = """
+                mutation UpdateLibrary {
+                    updateLibrary(input: {}) {
+                        updateStatus { jobsInfo { isRunning totalJobs finishedJobs } }
+                    }
+                }
+            """.trimIndent(),
+            deserializer = Resp.serializer(),
+        ).updateLibrary.updateStatus.jobsInfo
+    }
+
+    suspend fun libraryUpdateStatus(): LibraryJobsInfo {
+        @Serializable
+        data class Status(val jobsInfo: LibraryJobsInfo)
+        @Serializable
+        data class Resp(val libraryUpdateStatus: Status)
+        return client.execute(
+            query = """
+                query LibraryUpdateStatus {
+                    libraryUpdateStatus { jobsInfo { isRunning totalJobs finishedJobs } }
+                }
+            """.trimIndent(),
+            deserializer = Resp.serializer(),
+        ).libraryUpdateStatus.jobsInfo
+    }
+
+    suspend fun stopLibraryUpdate() {
+        @Serializable
+        data class Stop(val clientMutationId: String? = null)
+        @Serializable
+        data class Resp(val updateStop: Stop)
+        client.execute(
+            query = "mutation StopLibraryUpdate { updateStop(input: {}) { clientMutationId } }",
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    suspend fun manga(id: Int): MangaDetail {
+        @Serializable
+        data class Resp(val manga: MangaDetail)
+        return client.execute(
+            query = "query Manga(${'$'}id: Int!) { manga(id: ${'$'}id) { $MANGA_DETAIL_FIELDS } }",
+            variables = buildJsonObject { put("id", id) },
+            deserializer = Resp.serializer(),
+        ).manga
+    }
+
+    suspend fun mangaChapters(mangaId: Int): List<Chapter> {
+        @Serializable
+        data class Nodes(val nodes: List<Chapter> = emptyList())
+        @Serializable
+        data class Resp(val chapters: Nodes)
+        return client.execute(
+            query = """
+                query MangaChapters(${'$'}mangaId: Int!) {
+                    chapters(condition: { mangaId: ${'$'}mangaId }, order: [{ by: SOURCE_ORDER, byType: DESC }]) {
+                        nodes { $CHAPTER_FIELDS }
+                    }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject { put("mangaId", mangaId) },
+            deserializer = Resp.serializer(),
+        ).chapters.nodes
+    }
+
+    suspend fun fetchMangaAndChapters(id: Int, fetchManga: Boolean = true, fetchChapters: Boolean = true): FetchMangaAndChaptersResult {
+        @Serializable
+        data class Resp(val fetchMangaAndChapters: FetchMangaAndChaptersResult)
+        val vars = buildJsonObject {
+            put("id", id)
+            put("fetchManga", fetchManga)
+            put("fetchChapters", fetchChapters)
+        }
+        return client.execute(
+            query = """
+                mutation FetchMangaAndChapters(${'$'}id: Int!, ${'$'}fetchManga: Boolean!, ${'$'}fetchChapters: Boolean!) {
+                    fetchMangaAndChapters(input: { id: ${'$'}id, fetchManga: ${'$'}fetchManga, fetchChapters: ${'$'}fetchChapters }) {
+                        manga { $MANGA_DETAIL_FIELDS }
+                        chapters { $CHAPTER_FIELDS }
+                    }
+                }
+            """.trimIndent(),
+            variables = vars,
+            deserializer = Resp.serializer(),
+        ).fetchMangaAndChapters
+    }
+
+    suspend fun fetchChapterPages(chapterId: Int): FetchChapterPagesResult {
+        @Serializable
+        data class Resp(val fetchChapterPages: FetchChapterPagesResult)
+        return client.execute(
+            query = """
+                mutation FetchChapterPages(${'$'}chapterId: Int!) {
+                    fetchChapterPages(input: { chapterId: ${'$'}chapterId }) {
+                        pages
+                        chapter { id pageCount lastPageRead isRead }
+                    }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject { put("chapterId", chapterId) },
+            deserializer = Resp.serializer(),
+        ).fetchChapterPages
+    }
+
+    suspend fun updateChapterProgress(id: Int, lastPageRead: Int? = null, isRead: Boolean? = null) {
+        @Serializable
+        data class Ch(val id: Int)
+        @Serializable
+        data class Payload(val chapter: Ch)
+        @Serializable
+        data class Resp(val updateChapter: Payload)
+        val vars = buildJsonObject {
+            put("id", id)
+            if (lastPageRead != null) put("lastPageRead", lastPageRead)
+            if (isRead != null) put("isRead", isRead)
+        }
+        client.execute(
+            query = """
+                mutation UpdateChapterProgress(${'$'}id: Int!, ${'$'}lastPageRead: Int, ${'$'}isRead: Boolean) {
+                    updateChapter(input: { id: ${'$'}id, patch: { lastPageRead: ${'$'}lastPageRead, isRead: ${'$'}isRead } }) {
+                        chapter { id }
+                    }
+                }
+            """.trimIndent(),
+            variables = vars,
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    suspend fun updateChapters(ids: List<Int>, isRead: Boolean? = null, isBookmarked: Boolean? = null, lastPageRead: Int? = null) {
+        if (ids.isEmpty()) return
+        @Serializable
+        data class Ch(val id: Int)
+        @Serializable
+        data class Payload(val chapters: List<Ch> = emptyList())
+        @Serializable
+        data class Resp(val updateChapters: Payload)
+        val vars = buildJsonObject {
+            put("ids", buildJsonArray { ids.forEach { add(JsonPrimitive(it)) } })
+            put(
+                "patch",
+                buildJsonObject {
+                    if (isRead != null) put("isRead", isRead)
+                    if (isBookmarked != null) put("isBookmarked", isBookmarked)
+                    if (lastPageRead != null) put("lastPageRead", lastPageRead)
+                },
+            )
+        }
+        client.execute(
+            query = """
+                mutation UpdateChapters(${'$'}ids: [Int!]!, ${'$'}patch: UpdateChapterPatchInput!) {
+                    updateChapters(input: { ids: ${'$'}ids, patch: ${'$'}patch }) {
+                        chapters { id }
+                    }
+                }
+            """.trimIndent(),
+            variables = vars,
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    suspend fun sources(): List<SourceItem> {
+        @Serializable
+        data class Nodes(val nodes: List<SourceItem> = emptyList())
+        @Serializable
+        data class Resp(val sources: Nodes)
+        return client.execute(
+            query = """
+                query Sources {
+                    sources(order: [{ by: NAME, byType: ASC }]) {
+                        nodes { id name displayName lang iconUrl supportsLatest isConfigurable contentWarning }
+                    }
+                }
+            """.trimIndent(),
+            deserializer = Resp.serializer(),
+        ).sources.nodes
+    }
+
+    suspend fun sourceFilters(sourceId: String): List<SourceFilter> {
+        @Serializable
+        data class Src(val id: String, val filters: List<SourceFilter> = emptyList())
+        @Serializable
+        data class Resp(val source: Src)
+        return client.execute(
+            query = """
+                query SourceFilters(${'$'}id: LongString!) {
+                    source(id: ${'$'}id) {
+                        id
+                        filters {
+                            $FILTER_LEAF_FIELDS
+                            ... on GroupFilter {
+                                name
+                                filters { $FILTER_LEAF_FIELDS }
+                            }
+                        }
+                    }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject { put("id", sourceId) },
+            deserializer = Resp.serializer(),
+        ).source.filters
+    }
+
+    suspend fun fetchSourceManga(
+        sourceId: String,
+        type: String, // POPULAR, LATEST, SEARCH
+        page: Int,
+        query: String? = null,
+        filters: List<FilterChange> = emptyList(),
+    ): FetchSourceMangaResult {
+        @Serializable
+        data class Resp(val fetchSourceManga: FetchSourceMangaResult)
+        val vars = buildJsonObject {
+            put("source", sourceId)
+            put("type", type)
+            put("page", page)
+            if (!query.isNullOrBlank()) put("query", query)
+            if (filters.isNotEmpty()) {
+                put("filters", buildJsonArray { filters.forEach { add(encodeFilterChange(it)) } })
+            }
+        }
+        return client.execute(
+            query = """
+                mutation FetchSourceManga(
+                    ${'$'}source: LongString!
+                    ${'$'}type: FetchSourceMangaType!
+                    ${'$'}page: Int!
+                    ${'$'}query: String
+                    ${'$'}filters: [FilterChangeInput!]
+                ) {
+                    fetchSourceManga(
+                        input: { source: ${'$'}source, type: ${'$'}type, page: ${'$'}page, query: ${'$'}query, filters: ${'$'}filters }
+                    ) {
+                        hasNextPage
+                        mangas { id title thumbnailUrl inLibrary unreadCount downloadCount sourceId }
+                    }
+                }
+            """.trimIndent(),
+            variables = vars,
+            deserializer = Resp.serializer(),
+        ).fetchSourceManga
+    }
+
+    private fun encodeFilterChange(fc: FilterChange): JsonObject = buildJsonObject {
+        put("position", fc.position)
+        fc.checkBoxState?.let { put("checkBoxState", it) }
+        fc.selectState?.let { put("selectState", it) }
+        fc.textState?.let { put("textState", it) }
+        fc.triState?.let { put("triState", it) }
+        if (fc.sortIndex != null && fc.sortAscending != null) {
+            put(
+                "sortState",
+                buildJsonObject {
+                    put("index", fc.sortIndex)
+                    put("ascending", fc.sortAscending)
+                },
+            )
+        }
+        fc.groupChange?.let { put("groupChange", encodeFilterChange(it)) }
+    }
+
+    companion object {
+        private const val MANGA_DETAIL_FIELDS = """
+            id title thumbnailUrl inLibrary unreadCount downloadCount sourceId
+            description author artist genre status realUrl initialized
+            lastFetchedAt chaptersLastFetchedAt
+            source { id displayName }
+            categories { nodes { id name } }
+            firstUnreadChapter { id name lastPageRead }
+            lastReadChapter { id name lastPageRead }
+        """
+
+        private const val CHAPTER_FIELDS = """
+            id mangaId name chapterNumber sourceOrder scanlator uploadDate
+            isRead isBookmarked isDownloaded lastPageRead lastReadAt pageCount
+        """
+
+        private const val FILTER_LEAF_FIELDS = """
+            __typename
+            ... on CheckBoxFilter { name defaultBool: default }
+            ... on HeaderFilter { name }
+            ... on SelectFilter { name defaultSelect: default values }
+            ... on SeparatorFilter { name }
+            ... on SortFilter { name values defaultSort: default { index ascending } }
+            ... on TextFilter { name defaultText: default }
+            ... on TriStateFilter { name defaultTriState: default }
+        """
+    }
+}

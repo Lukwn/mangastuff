@@ -9,6 +9,15 @@ infra/   Docker Compose dev (Suwayomi + Byparr) y prod (+ Caddy), .env.example
   web.Dockerfile / caddy/Caddyfile  imagen prod: compila la SPA y la sirve con Caddy (+ proxy /api)
   scripts/backup.sh                 copias de Suwayomi fuera del volumen (ver docs/despliegue.md)
 docs/    despliegue.md: guía de la VM (Docker, Tailscale, actualizaciones, copias)
+android/ App Android nativa ultraligera (Kotlin + Views + Room + Coil + SubsamplingScaleImageView)
+  app/src/main/java/com/lukwn/lectormanga/
+    data/prefs/    AppPrefs, ReaderSettings (2 niveles: por defecto + por manga)
+    data/network/  SuwayomiAuth, SuwayomiHttpClient (plain + auth), SuwayomiApi, AniListApi
+    data/storage/  SanitizeFilename, SafStorageManager (SAF tree), SeekableZipReader (.cbz random-access)
+    data/db/       Room (local_mangas, local_chapters, download_tasks, pending_progress)
+    data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager
+    ui/            MainActivity (bottom nav / nav rail sw600dp), auth, home, library, browse, manga, reader, downloads, settings
+.github/workflows/android.yml   CI que compila y sube APK release/debug
 web/     Frontend (Vite + React + TS, PWA)
   codegen.schema.ts / codegen.ts    introspección / generación de tipos
   pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build

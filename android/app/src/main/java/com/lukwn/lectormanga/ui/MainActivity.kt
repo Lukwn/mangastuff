@@ -1,0 +1,102 @@
+package com.lukwn.lectormanga.ui
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.lukwn.lectormanga.LectorMangaApp
+import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.databinding.ActivityMainBinding
+import com.lukwn.lectormanga.ui.auth.LoginActivity
+import com.lukwn.lectormanga.ui.browse.BrowseFragment
+import com.lukwn.lectormanga.ui.downloads.DownloadsFragment
+import com.lukwn.lectormanga.ui.home.HomeFragment
+import com.lukwn.lectormanga.ui.library.LibraryFragment
+import com.lukwn.lectormanga.ui.settings.SettingsFragment
+import kotlinx.coroutines.launch
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private val container get() = (application as LectorMangaApp).container
+
+    private var currentTabId: Int = R.id.nav_home
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val prefs = container.prefs
+        if (!prefs.hasTokens() && !prefs.offlineMode) {
+            openLogin()
+            return
+        }
+
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        val onSelect: (Int) -> Boolean = { id ->
+            if (id != currentTabId) {
+                currentTabId = id
+                showTab(id)
+            }
+            true
+        }
+
+        binding.bottomNav?.setOnItemSelectedListener { onSelect(it.itemId) }
+        binding.navRail?.setOnItemSelectedListener { onSelect(it.itemId) }
+
+        currentTabId = savedInstanceState?.getInt(KEY_TAB) ?: R.id.nav_home
+        if (savedInstanceState == null) {
+            showTab(currentTabId)
+        }
+        binding.bottomNav?.selectedItemId = currentTabId
+        binding.navRail?.selectedItemId = currentTabId
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                container.prefs.authRequired.collect { required ->
+                    if (required && !container.prefs.offlineMode) {
+                        openLogin()
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_TAB, currentTabId)
+    }
+
+    fun switchToTab(tabId: Int) {
+        currentTabId = tabId
+        binding.bottomNav?.selectedItemId = tabId
+        binding.navRail?.selectedItemId = tabId
+        showTab(tabId)
+    }
+
+    private fun showTab(tabId: Int) {
+        val fragment: Fragment = when (tabId) {
+            R.id.nav_library -> LibraryFragment()
+            R.id.nav_browse -> BrowseFragment()
+            R.id.nav_downloads -> DownloadsFragment()
+            R.id.nav_settings -> SettingsFragment()
+            else -> HomeFragment()
+        }
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragment_container, fragment)
+            .commit()
+    }
+
+    private fun openLogin() {
+        startActivity(Intent(this, LoginActivity::class.java))
+        finish()
+    }
+
+    companion object {
+        private const val KEY_TAB = "active_tab"
+    }
+}

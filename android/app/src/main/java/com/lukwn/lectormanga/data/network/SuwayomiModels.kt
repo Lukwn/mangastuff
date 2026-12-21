@@ -1,0 +1,195 @@
+package com.lukwn.lectormanga.data.network
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class AboutServer(
+    val name: String = "",
+    val version: String = "",
+    val buildType: String = "",
+)
+
+@Serializable
+data class LoginPayload(
+    val accessToken: String = "",
+    val refreshToken: String = "",
+)
+
+@Serializable
+data class AccountSettings(
+    val authMode: String? = null,
+    val authUsername: String? = null,
+)
+
+@Serializable
+data class CategoryRef(
+    val id: Int,
+    val name: String = "",
+)
+
+@Serializable
+data class CategoryCount(
+    val totalCount: Int = 0,
+)
+
+@Serializable
+data class Category(
+    val id: Int,
+    val name: String,
+    val order: Int = 0,
+    val default: Boolean = false,
+    val mangas: CategoryCount = CategoryCount(),
+)
+
+@Serializable
+data class ChapterRef(
+    val id: Int,
+    val name: String = "",
+    val lastPageRead: Int = 0,
+    val lastReadAt: String? = null,
+    val uploadDate: String? = null,
+)
+
+@Serializable
+data class CategoryNodes(
+    val nodes: List<CategoryRef> = emptyList(),
+)
+
+@Serializable
+data class MangaCard(
+    val id: Int,
+    val title: String,
+    val thumbnailUrl: String? = null,
+    val inLibrary: Boolean = false,
+    val unreadCount: Int = 0,
+    val downloadCount: Int = 0,
+    val sourceId: String = "",
+    val genre: List<String> = emptyList(),
+    val inLibraryAt: String? = null,
+    val categories: CategoryNodes = CategoryNodes(),
+    val firstUnreadChapter: ChapterRef? = null,
+    val latestReadChapter: ChapterRef? = null,
+    val latestUploadedChapter: ChapterRef? = null,
+)
+
+@Serializable
+data class SourceRef(
+    val id: String = "",
+    val displayName: String = "",
+)
+
+@Serializable
+data class MangaDetail(
+    val id: Int,
+    val title: String,
+    val thumbnailUrl: String? = null,
+    val inLibrary: Boolean = false,
+    val unreadCount: Int = 0,
+    val downloadCount: Int = 0,
+    val sourceId: String = "",
+    val description: String? = null,
+    val author: String? = null,
+    val artist: String? = null,
+    val genre: List<String> = emptyList(),
+    val status: String? = null,
+    val realUrl: String? = null,
+    val initialized: Boolean = false,
+    val lastFetchedAt: String? = null,
+    val chaptersLastFetchedAt: String? = null,
+    val source: SourceRef? = null,
+    val categories: CategoryNodes = CategoryNodes(),
+    val firstUnreadChapter: ChapterRef? = null,
+    val lastReadChapter: ChapterRef? = null,
+)
+
+@Serializable
+data class Chapter(
+    val id: Int,
+    val mangaId: Int,
+    val name: String,
+    val chapterNumber: Double = -1.0,
+    val sourceOrder: Int = 0,
+    val scanlator: String? = null,
+    val uploadDate: String? = null, // milliseconds
+    val isRead: Boolean = false,
+    val isBookmarked: Boolean = false,
+    val isDownloaded: Boolean = false,
+    val lastPageRead: Int = 0,
+    val lastReadAt: String? = null, // seconds
+    val pageCount: Int = -1,
+)
+
+@Serializable
+data class FetchMangaAndChaptersResult(
+    val manga: MangaDetail,
+    val chapters: List<Chapter>,
+)
+
+@Serializable
+data class FetchChapterPagesResult(
+    val pages: List<String> = emptyList(),
+    val chapter: ChapterPagesInfo? = null,
+)
+
+@Serializable
+data class ChapterPagesInfo(
+    val id: Int,
+    val pageCount: Int = -1,
+    val lastPageRead: Int = 0,
+    val isRead: Boolean = false,
+)
+
+@Serializable
+data class SourceItem(
+    val id: String,
+    val name: String,
+    val displayName: String,
+    val lang: String,
+    val iconUrl: String? = null,
+    val supportsLatest: Boolean = false,
+    val isConfigurable: Boolean = false,
+    val contentWarning: Boolean? = null,
+)
+
+@Serializable
+data class FetchSourceMangaResult(
+    val hasNextPage: Boolean = false,
+    val mangas: List<MangaCard> = emptyList(),
+)
+
+@Serializable
+data class LibraryJobsInfo(
+    val isRunning: Boolean = false,
+    val totalJobs: Int = 0,
+    val finishedJobs: Int = 0,
+)
+
+@Serializable
+data class SortDefault(
+    val index: Int = 0,
+    val ascending: Boolean = false,
+)
+
+@Serializable
+data class SourceFilter(
+    val __typename: String = "",
+    val name: String = "",
+    val defaultBool: Boolean? = null,
+    val defaultSelect: Int? = null,
+    val defaultText: String? = null,
+    val defaultTriState: String? = null,
+    val defaultSort: SortDefault? = null,
+    val values: List<String> = emptyList(),
+    val filters: List<SourceFilter> = emptyList(),
+)
+
+data class FilterChange(
+    val position: Int,
+    val checkBoxState: Boolean? = null,
+    val selectState: Int? = null,
+    val textState: String? = null,
+    val triState: String? = null,
+    val sortIndex: Int? = null,
+    val sortAscending: Boolean? = null,
+    val groupChange: FilterChange? = null,
+)

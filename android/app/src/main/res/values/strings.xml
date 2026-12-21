@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lector Manga</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_browse">Explorar</string>
+    <string name="nav_downloads">Descargas</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <string name="action_retry">Reintentar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_search">Buscar</string>
+    <string name="action_refresh">Actualizar</string>
+    <string name="action_stop">Detener</string>
+    <string name="action_ok">Aceptar</string>
+
+    <string name="login_title">Conectar al servidor</string>
+    <string name="login_subtitle">Inicia sesión en tu instancia de Suwayomi</string>
+    <string name="login_server_url">URL del servidor</string>
+    <string name="login_username">Usuario</string>
+    <string name="login_password">Contraseña</string>
+    <string name="login_submit">Iniciar sesión</string>
+    <string name="login_offline">Modo sin conexión (ver descargados)</string>
+    <string name="login_error_empty">Introduce usuario y contraseña.</string>
+
+    <string name="offline_banner">Sin conexión · Mostrando contenido descargado</string>
+    <string name="local_badge">Local</string>
+    <string name="online_badge">En línea</string>
+
+    <string name="home_search_hint">Buscar en extensiones…</string>
+    <string name="home_continue_reading">Seguir leyendo</string>
+    <string name="home_downloaded">Descargados en este dispositivo</string>
+    <string name="home_discover">Descubrir</string>
+    <string name="home_trending">En tendencia</string>
+    <string name="home_new_releases">Nuevos estrenos</string>
+    <string name="home_for_you">Para ti</string>
+    <string name="home_popular_releasing">Populares en emisión</string>
+    <string name="home_top_rated">Mejor valorados</string>
+    <string name="home_see_all">Ver todo</string>
+    <string name="home_similar">Similares</string>
+    <string name="home_search_in_extensions">Buscar en extensiones</string>
+    <string name="home_filter_all">Todos</string>
+    <string name="home_filter_manga">Manga</string>
+    <string name="home_filter_manhwa">Manhwa</string>
+    <string name="home_filter_manhua">Manhua</string>
+    <string name="home_filters">Filtros</string>
+
+    <string name="library_search_hint">Buscar en tu biblioteca…</string>
+    <string name="library_unread">Sin leer</string>
+    <string name="library_downloaded_only">Solo descargados</string>
+    <string name="library_empty">Tu biblioteca está vacía</string>
+    <string name="library_updating">Actualizando biblioteca…</string>
+
+    <string name="browse_search_sources">Filtrar fuentes…</string>
+    <string name="browse_global_search">Búsqueda global</string>
+    <string name="browse_pinned">Fijadas</string>
+    <string name="browse_languages">Idiomas</string>
+    <string name="browse_empty">No hay fuentes instaladas</string>
+    <string name="catalog_popular">Populares</string>
+    <string name="catalog_latest">Recientes</string>
+    <string name="catalog_search">Buscar</string>
+    <string name="catalog_filters">Filtros</string>
+
+    <string name="manga_add_library">Añadir</string>
+    <string name="manga_in_library">En biblioteca</string>
+    <string name="manga_categories">Categorías</string>
+    <string name="manga_start_reading">Empezar a leer</string>
+    <string name="manga_continue_reading">Continuar · %1$s</string>
+    <string name="manga_reread">Releer desde el principio</string>
+    <string name="manga_chapters">Capítulos</string>
+    <string name="manga_hide_read">Ocultar leídos</string>
+    <string name="manga_only_local">Solo locales</string>
+    <string name="manga_download_menu">Descargar</string>
+    <string name="manga_search_other_sources">Buscar en otras fuentes</string>
+    <string name="manga_fetching_chapters">Obteniendo capítulos…</string>
+    <string name="manga_no_chapters">No hay capítulos disponibles</string>
+
+    <string name="downloads_folder_title">Carpeta de descargas locales</string>
+    <string name="downloads_folder_unset">No seleccionada · Elige una carpeta (interna o microSD) para guardar tus capítulos en .cbz</string>
+    <string name="downloads_folder_pick">Seleccionar carpeta</string>
+    <string name="downloads_folder_change">Cambiar carpeta</string>
+    <string name="downloads_queue">Cola de descargas</string>
+    <string name="downloads_queue_empty">No hay descargas en curso</string>
+    <string name="downloads_local_title">Mangas descargados</string>
+    <string name="downloads_local_empty">Aún no tienes capítulos descargados en este dispositivo</string>
+    <string name="downloads_prompt_title">Elige dónde guardar los capítulos</string>
+    <string name="downloads_prompt_message">Para descargar capítulos en formato .cbz y leerlos sin conexión, selecciona una carpeta en el almacenamiento interno o en la tarjeta microSD.</string>
+    <string name="downloads_notification_channel">Descargas de manga</string>
+    <string name="downloads_notification_title">Descargando capítulos</string>
+
+    <string name="settings_storage">Descargas locales</string>
+    <string name="settings_verify_files">Verificar archivos locales</string>
+    <string name="settings_server">Servidor y cuenta</string>
+    <string name="settings_change_password">Cambiar contraseña</string>
+    <string name="settings_logout">Cerrar sesión</string>
+    <string name="settings_reader">Lector (por defecto)</string>
+    <string name="settings_cache">Caché e información</string>
+    <string name="settings_clear_cache">Limpiar caché temporal</string>
+    <string name="settings_version">Versión de la app</string>
+    <string name="settings_server_version">Suwayomi-Server</string>
+
+    <string name="reader_next_chapter">Siguiente capítulo</string>
+    <string name="reader_prev_chapter">Capítulo anterior</string>
+    <string name="reader_back_to_manga">Volver a la ficha</string>
+    <string name="reader_end_of_chapter">Fin del capítulo</string>
+    <string name="reader_no_more_chapters">Has llegado al último capítulo disponible</string>
+    <string name="reader_settings">Ajustes del lector</string>
+    <string name="reader_scope_manga">Este manga</string>
+    <string name="reader_scope_default">Por defecto</string>
+    <string name="reader_reset_manga">Restablecer este manga</string>
+    <string name="reader_mode_cascade">Cascada vertical</string>
+    <string name="reader_mode_single">Página simple</string>
+    <string name="reader_mode_double">Doble página</string>
+    <string name="reader_dir_rtl">Derecha a izquierda (Manga)</string>
+    <string name="reader_dir_ltr">Izquierda a derecha</string>
+    <string name="reader_fit_screen">Ajustar a pantalla</string>
+    <string name="reader_fit_width">Ajustar al ancho</string>
+    <string name="reader_fit_height">Ajustar al alto</string>
+    <string name="reader_single_cover">Portada sola</string>
+    <string name="reader_preload">Páginas precargadas</string>
+    <string name="reader_tap_zones">Zonas táctiles</string>
+    <string name="reader_keep_screen_on">Mantener pantalla encendida</string>
+    <string name="reader_volume_keys">Pasar página con volumen</string>
+</resources>
