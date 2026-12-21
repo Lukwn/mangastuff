@@ -1,12 +1,10 @@
-# Plain HTTP on :80 inside the container, published on the VM's loopback only.
-# HTTPS is terminated by `tailscale serve` on the host (*.ts.net certificate), so Caddy
-# must not try to obtain certificates itself.
+# Public HTTPS (when PUBLIC_DOMAIN is set, e.g. mimanga.duckdns.org) + local HTTP on
+# :8080 for `tailscale serve` and container healthchecks.
 {
-	auto_https off
 	admin off
 }
 
-:80 {
+(app) {
 	encode zstd gzip
 
 	# Suwayomi: GraphQL (+ websocket subscriptions) and the image URLs it returns.
@@ -45,4 +43,15 @@
 		format console
 		level WARN
 	}
+}
+
+# Local HTTP listener for `tailscale serve` and healthchecks (loopback only in compose).
+http://:8080 {
+	import app
+}
+
+# When PUBLIC_DOMAIN is set, Caddy obtains/renews a Let's Encrypt cert on :443 and
+# redirects :80 -> :443 automatically. When unset, falls back to plain HTTP on :80.
+{$PUBLIC_DOMAIN:http://:80} {
+	import app
 }

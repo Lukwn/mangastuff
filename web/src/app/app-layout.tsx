@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AboutServerDocument } from '../graphql/generated/graphql';
+import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
 import { queryKeys } from '../lib/query-keys';
 
@@ -64,6 +65,10 @@ const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 export function AppLayout() {
+  const queryClient = useQueryClient();
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const clearAuth = useAuthStore((state) => state.clearAuth);
+  const setAuthRequired = useAuthStore((state) => state.setAuthRequired);
   const about = useQuery({
     queryKey: queryKeys.aboutServer,
     queryFn: ({ signal }) => execute(AboutServerDocument, undefined, { signal }),
@@ -102,6 +107,24 @@ export function AppLayout() {
       <footer className="px-4 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] text-center text-xs text-neutral-600 sm:pb-3">
         {about.isSuccess && `${about.data.aboutServer.name} ${about.data.aboutServer.version}`}
         {about.isError && 'Sin conexión con Suwayomi'}
+        {accessToken !== null && (
+          <>
+            <span className="mx-2 text-neutral-800" aria-hidden="true">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                clearAuth();
+                queryClient.clear();
+                setAuthRequired(true);
+              }}
+              className="underline hover:text-neutral-300"
+            >
+              Cerrar sesión
+            </button>
+          </>
+        )}
       </footer>
 
       <nav

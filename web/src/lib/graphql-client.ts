@@ -1,4 +1,5 @@
 import type { TypedDocumentString } from '../graphql/generated/graphql';
+import { refreshAccessToken, useAuthStore } from './auth';
 
 // Same origin everywhere: Vite proxies /api in dev, Caddy in production.
 const GRAPHQL_ENDPOINT = '/api/graphql';
@@ -62,21 +63,47 @@ type ExecuteArgs<TVariables> =
     ? [variables?: undefined, options?: ExecuteOptions]
     : [variables: TVariables, options?: ExecuteOptions];
 
+function sendGraphQLRequest<TResult, TVariables>(
+  document: TypedDocumentString<TResult, TVariables>,
+  variables: TVariables | undefined,
+  options: ExecuteOptions | undefined,
+  token: string | null,
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/graphql-response+json, application/json',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return fetch(GRAPHQL_ENDPOINT, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ query: document.toString(), variables }),
+    signal: options?.signal,
+    keepalive: options?.keepalive,
+  });
+}
+
 /** Runs a codegen-typed operation against Suwayomi and returns its `data`. */
 export async function execute<TResult, TVariables>(
   document: TypedDocumentString<TResult, TVariables>,
   ...[variables, options]: ExecuteArgs<TVariables>
 ): Promise<TResult> {
-  const response = await fetch(GRAPHQL_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/graphql-response+json, application/json',
-    },
-    body: JSON.stringify({ query: document.toString(), variables }),
-    signal: options?.signal,
-    keepalive: options?.keepalive,
-  });
+  const { accessToken, refreshToken, setAuthRequired } = useAuthStore.getState();
+  let response = await sendGraphQLRequest(document, variables, options, accessToken);
+
+  if (response.status === 401 && refreshToken) {
+    const freshToken = await refreshAccessToken();
+    if (freshToken) {
+      response = await sendGraphQLRequest(document, variables, options, freshToken);
+    }
+  }
+
+  if (response.status === 401) {
+    setAuthRequired(true);
+    throw new HttpError(401, response.statusText || 'Unauthorized');
+  }
 
   let body: GraphQLResponse<TResult>;
   try {

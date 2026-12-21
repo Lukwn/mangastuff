@@ -118,6 +118,22 @@ tailscale serve status
 
 La app queda en `https://<nombre-de-la-vm>.<tu-tailnet>.ts.net`. La primera visita tarda unos segundos mientras se emite el certificado. Con `--bg`, la configuración persiste entre reinicios. Para quitarla: `sudo tailscale serve reset`.
 
+### Alternativa opcional: acceso sin VPN (DuckDNS + HTTPS + login)
+
+Si prefieres entrar desde tablet/móvil sin activar Tailscale:
+
+1. Crea un subdominio gratuito en <https://www.duckdns.org> apuntando a la IP fija de la VM.
+2. Abre los puertos TCP `80` y `443` en la *Security List* de Oracle (`0.0.0.0/0`) y en el `iptables` de la VM.
+3. Añade en `infra/.env`:
+   ```env
+   PUBLIC_DOMAIN=mimanga.duckdns.org
+   PUBLIC_BIND_IP=0.0.0.0
+   AUTH_MODE=ui_login
+   AUTH_USERNAME=tu_usuario
+   AUTH_PASSWORD=una_contrasena_larga_y_unica
+   ```
+4. Ejecuta `docker compose -f infra/docker-compose.prod.yml up -d`. Caddy emite y renueva el certificado Let's Encrypt automáticamente en `:443`, y la app pide usuario/contraseña (JWT de Suwayomi con cookie para las imágenes y refresco automático). `tailscale serve` en `:8080` sigue funcionando en paralelo si lo dejas activo para mantenimiento.
+
 ## 6. Primer uso
 
 1. Abre la URL desde un dispositivo del tailnet.

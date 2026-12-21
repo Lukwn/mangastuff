@@ -32,7 +32,7 @@ web/     Frontend (Vite + React + TS, PWA)
 - **Estado del lector:** Zustand + `persist` (localStorage) para preferencias globales y por manga.
 - **Paquetes:** pnpm (`npm i -g pnpm`; Node 26 no trae corepack).
 - **Solver Cloudflare:** Byparr (drop-in de FlareSolverr; Suwayomi lo usa vía `FLARESOLVERR_URL`).
-- **Acceso:** sin auth HTTP. Dev → puertos en `127.0.0.1`. Prod → `tailscale serve` (HTTPS `*.ts.net`) → Caddy (HTTP local) → SPA + proxy `/api` a Suwayomi. Si algún día hace falta auth, valorar el login de sesión de Suwayomi (no Basic Auth: rompe manifest/Service Worker de la PWA).
+- **Acceso:** por defecto sin auth HTTP (dev → `127.0.0.1`; prod → `tailscale serve` → Caddy `:8080`). Modo opcional público sin VPN (DuckDNS + HTTPS Let's Encrypt automático en Caddy): definir `PUBLIC_DOMAIN`, `PUBLIC_BIND_IP=0.0.0.0`, `AUTH_MODE=ui_login`, `AUTH_USERNAME` y `AUTH_PASSWORD` en `infra/.env`. La web (`src/lib/auth.ts` + `features/auth/auth-gate.tsx`) gestiona el JWT de Suwayomi (`Authorization: Bearer` + cookie `suwayomi-server-token` en `/api` para las `<img>`) con refresco automático y pantalla de login solo ante 401.
 
 ## Reglas de la API (Suwayomi) — IMPORTANTE
 
@@ -150,7 +150,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 - Solo imágenes con manifiesto **`linux/arm64`** (comprobar con `docker manifest inspect <img>:<tag>` antes de añadir/subir una). No fijar `platform:` en el compose.
 - Tags de imagen **fijados**, nunca `latest`: `SUWAYOMI_TAG` y `BYPARR_TAG` como valor por defecto en los compose (y en `.env.example`); `NODE_TAG`, `CADDY_TAG` y la versión de pnpm en `infra/web.Dockerfile`. Al subir uno, actualizarlo en todos los sitios.
-- **Producción** (`infra/docker-compose.prod.yml`, proyecto `lector-manga-prod`): `web` (Caddy con la SPA compilada en la imagen) en `127.0.0.1:8080` → `tailscale serve`. Suwayomi con la WebUI desactivada y en `127.0.0.1:4567` solo para mantenimiento por túnel SSH. En la VM, `infra/.env` contiene solo overrides: las versiones viajan con el código para que app y esquema no se desincronicen.
+- **Producción** (`infra/docker-compose.prod.yml`, proyecto `lector-manga-prod`): `web` (Caddy con la SPA compilada en la imagen) sirve HTTP local en `127.0.0.1:8080` → `tailscale serve`, y opcionalmente HTTPS automático en `:80`/`:443` cuando se define `PUBLIC_DOMAIN` + `PUBLIC_BIND_IP=0.0.0.0` (con volúmenes `caddy-data`/`caddy-config`). Suwayomi con la WebUI desactivada y en `127.0.0.1:4567` solo para mantenimiento por túnel SSH. En la VM, `infra/.env` contiene solo overrides: las versiones viajan con el código para que app y esquema no se desincronicen.
 - **Caddy:** `/assets/*` con caché inmutable y 404 si no existe (nunca caer a `index.html`: un cliente antiguo pidiendo un chunk viejo se quedaría con HTML cacheado un año); todo lo demás con `no-cache`. Los matchers de `header` ven la ruta original, no la reescrita por `try_files`.
 - **Copias:** Suwayomi escribe un `.tachibk` diario en `backups/` de su volumen (14 días); `infra/scripts/backup.sh` lo saca del volumen y con `--full` archiva el volumen parando Suwayomi (un `trap` lo vuelve a arrancar aunque falle).
 - Variables de entorno de Suwayomi **sobrescriben** su `server.conf` en cada arranque: definir solo las que el proyecto quiere controlar.

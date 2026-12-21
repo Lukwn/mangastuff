@@ -2,12 +2,14 @@
 #
 #   touch infra/.env                        # overrides only; image tags come from git
 #   docker compose -f infra/docker-compose.prod.yml up -d --build
-#   sudo tailscale serve --bg http://127.0.0.1:8080   # HTTPS on https://<vm>.<tailnet>.ts.net
+#   sudo tailscale serve --bg http://127.0.0.1:8080   # optional: tailnet-only HTTPS
 #
 # Full guide: docs/despliegue.md
 #
-# Security: no HTTP auth on purpose. Nothing is published to the internet: every port
-# binds to the VM's loopback, and the only way in is `tailscale serve` (tailnet only).
+# Security: by default every port binds to the VM's loopback (tailnet-only via
+# `tailscale serve`). To expose directly over HTTPS (e.g. DuckDNS without VPN), set
+# PUBLIC_DOMAIN, PUBLIC_BIND_IP=0.0.0.0, AUTH_MODE=ui_login, AUTH_USERNAME and
+# AUTH_PASSWORD in infra/.env (see infra/.env.example).
 # All images are multi-arch (amd64 + arm64): no `platform:` pin.
 
 name: lector-manga-prod
@@ -30,11 +32,20 @@ services:
     restart: unless-stopped
     depends_on:
       - suwayomi
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-}
     ports:
-      # Target of `tailscale serve`. Loopback only.
-      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+      # Target of `tailscale serve` (loopback only).
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+      # Public HTTPS listener (defaults to loopback; set PUBLIC_BIND_IP=0.0.0.0 for DuckDNS).
+      - "${PUBLIC_BIND_IP:-127.0.0.1}:80:80"
+      - "${PUBLIC_BIND_IP:-127.0.0.1}:443:443"
+      - "${PUBLIC_BIND_IP:-127.0.0.1}:443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -53,7 +64,9 @@ services:
       # NOTE: every variable set here OVERRIDES the matching server.conf setting on each
       # start. Only set what we want to own.
       TZ: ${TZ:-Europe/Madrid}
-      AUTH_MODE: none
+      AUTH_MODE: ${AUTH_MODE:-none}
+      AUTH_USERNAME: ${AUTH_USERNAME:-}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-}
       FLARESOLVERR_ENABLED: "true"
       FLARESOLVERR_URL: http://byparr:8191
       FLARESOLVERR_TIMEOUT: ${FLARESOLVERR_TIMEOUT:-60}
@@ -86,3 +99,5 @@ services:
 
 volumes:
   suwayomi-data:
+  caddy-data:
+  caddy-config:
