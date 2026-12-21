@@ -12,6 +12,7 @@ import {
 } from 'react';
 import type { ImageSize } from '../image-preloader';
 import { useReaderSettings } from '../reader-settings';
+import type { ReaderViewHandle } from '../reader-view';
 import { scrollByScreen } from '../scroll';
 import { usePreloadedImages } from '../use-preloaded-images';
 import { CascadePage } from './cascade-page';
@@ -23,16 +24,8 @@ const PRELOAD_CONCURRENCY = 3;
 const CURRENT_PAGE_LINE = 0.45;
 const ANCHOR_TOLERANCE_PX = 1;
 
-export interface CascadeReaderHandle {
-  /**
-   * Jumps straight to a page. Use instead of native Home/End or scrollbar jumps, whose
-   * target is computed from estimated heights and drifts as real sizes arrive.
-   */
-  goToPage: (index: number) => void;
-}
-
 interface CascadeReaderProps {
-  ref?: Ref<CascadeReaderHandle>;
+  ref?: Ref<ReaderViewHandle>;
   pages: readonly string[];
   initialPage: number;
   /** Lower-priority URLs to warm up (e.g. first pages of the next chapter). */
@@ -183,6 +176,7 @@ export function CascadeReader({
   useImperativeHandle(
     ref,
     () => ({
+      step: (delta) => scrollByScreen(delta),
       goToPage: (index) => {
         const target = pageRefs.current[Math.min(Math.max(index, 0), pages.length - 1)];
         target?.scrollIntoView({ block: 'start' });

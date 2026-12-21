@@ -11,6 +11,8 @@ interface ReaderChromeProps {
   pageCount: number;
   previous: ChapterListItemFragment | undefined;
   next: ChapterListItemFragment | undefined;
+  /** Right-to-left paged reading: the bottom bar mirrors (next chapter on the left). */
+  rtl: boolean;
   settingsOpen: boolean;
   onToggleSettings: () => void;
 }
@@ -26,6 +28,7 @@ export function ReaderChrome({
   pageCount,
   previous,
   next,
+  rtl,
   settingsOpen,
   onToggleSettings,
 }: ReaderChromeProps) {
@@ -53,7 +56,12 @@ export function ReaderChrome({
           <button
             type="button"
             aria-expanded={settingsOpen}
-            onClick={onToggleSettings}
+            onClick={(event) => {
+              onToggleSettings();
+              // Pointer clicks drop focus, or Space would press this button instead of
+              // turning the page. Keyboard activation (detail 0) keeps it.
+              if (event.detail > 0) event.currentTarget.blur();
+            }}
             className={`rounded-md px-3 py-1.5 text-sm ${
               settingsOpen ? 'bg-neutral-700 text-white' : 'text-neutral-300 hover:bg-neutral-800 hover:text-white'
             }`}
@@ -64,7 +72,7 @@ export function ReaderChrome({
         {settingsOpen && (
           <div className="mx-auto max-w-4xl border-t border-neutral-900 px-4 py-4">
             <div className="ml-auto max-w-sm">
-              <ReaderSettingsPanel />
+              <ReaderSettingsPanel mangaId={mangaId} />
             </div>
           </div>
         )}
@@ -74,15 +82,19 @@ export function ReaderChrome({
         className={`${BAR} bottom-0 border-t border-neutral-900 ${hidden} ${visible ? '' : 'translate-y-full'}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="h-0.5 bg-neutral-900">
+        <div className={`flex h-0.5 bg-neutral-900 ${rtl ? 'justify-end' : ''}`}>
           <div className="h-full bg-neutral-300 transition-[width]" style={{ width: `${progress}%` }} />
         </div>
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-3 py-2 text-sm">
-          <ChapterLink mangaId={mangaId} chapter={previous} label="‹ Anterior" />
+        <div
+          className={`mx-auto flex max-w-4xl items-center justify-between gap-3 px-3 py-2 text-sm ${
+            rtl ? 'flex-row-reverse' : ''
+          }`}
+        >
+          <ChapterLink mangaId={mangaId} chapter={previous} label={rtl ? 'Anterior ›' : '‹ Anterior'} />
           <span className="tabular-nums text-neutral-300">
             {pageCount > 0 ? `${currentPage + 1} / ${pageCount}` : '—'}
           </span>
-          <ChapterLink mangaId={mangaId} chapter={next} label="Siguiente ›" />
+          <ChapterLink mangaId={mangaId} chapter={next} label={rtl ? '‹ Siguiente' : 'Siguiente ›'} />
         </div>
       </footer>
     </>

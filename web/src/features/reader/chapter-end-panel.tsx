@@ -8,8 +8,8 @@ interface ChapterEndPanelProps {
 }
 
 /**
- * Shown after the last page. Tall on purpose: the last page must be able to reach the
- * "current page" line of the viewport so it gets tracked (and the chapter marked read).
+ * Shown after the last page: below it in cascade (tall on purpose, so the last page can
+ * reach the "current page" line), as an extra page in paged modes.
  */
 export function ChapterEndPanel({ mangaId, chapterName, next }: ChapterEndPanelProps) {
   return (
