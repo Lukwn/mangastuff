@@ -7,6 +7,15 @@ export type CascadeWidthMode = 'fit-width' | 'max-width' | 'original';
 export type MaxWidthUnit = 'px' | '%';
 export type PagedFitMode = 'screen' | 'width' | 'height' | 'original';
 export type TapZonesMode = 'normal' | 'inverted' | 'off';
+export type ReaderBackground = 'black' | 'gray' | 'white';
+export type CascadeGap = 0 | 8 | 16;
+
+export const READER_BACKGROUND_CLASS: Record<ReaderBackground, string> = {
+  black: 'bg-black',
+  gray: 'bg-[#1c1c20]',
+  white: 'bg-[#f4f4f6]',
+};
+export const DIM_OVERLAY_RANGE = { min: 0, max: 70, step: 5 } as const;
 
 /** Order used by the M key to cycle reading modes. */
 export const READING_MODES: readonly ReadingMode[] = ['cascade', 'single', 'double'];
@@ -46,6 +55,11 @@ interface GlobalSettings {
   /** Pages decoded ahead of the current one. Higher = smoother, more RAM. */
   preloadAhead: number;
   tapZones: TapZonesMode;
+  pageTransitions: boolean;
+  background: ReaderBackground;
+  showPageNumber: boolean;
+  dimOverlay: number;
+  cascadeGap: CascadeGap;
 }
 
 interface ReaderSettingsValues extends GlobalSettings {
@@ -67,6 +81,11 @@ interface ReaderSettingsState extends ReaderSettingsValues {
   setCascadeMaxWidthUnit: (unit: MaxWidthUnit) => void;
   setPreloadAhead: (pages: number) => void;
   setTapZones: (mode: TapZonesMode) => void;
+  setPageTransitions: (enabled: boolean) => void;
+  setBackground: (background: ReaderBackground) => void;
+  setShowPageNumber: (visible: boolean) => void;
+  setDimOverlay: (percent: number) => void;
+  setCascadeGap: (gap: CascadeGap) => void;
 }
 
 const DEFAULTS: ReaderSettingsValues = {
@@ -83,6 +102,11 @@ const DEFAULTS: ReaderSettingsValues = {
   cascadeMaxWidthUnit: 'px',
   preloadAhead: 3,
   tapZones: 'normal',
+  pageTransitions: true,
+  background: 'black',
+  showPageNumber: false,
+  dimOverlay: 0,
+  cascadeGap: 0,
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -120,20 +144,36 @@ export const useReaderSettings = create<ReaderSettingsState>()(
       setPreloadAhead: (pages) =>
         set({ preloadAhead: clamp(Math.round(pages), PRELOAD_AHEAD_RANGE.min, PRELOAD_AHEAD_RANGE.max) }),
       setTapZones: (tapZones) => set({ tapZones }),
+      setPageTransitions: (pageTransitions) => set({ pageTransitions }),
+      setBackground: (background) => set({ background }),
+      setShowPageNumber: (showPageNumber) => set({ showPageNumber }),
+      setDimOverlay: (percent) =>
+        set({ dimOverlay: clamp(Math.round(percent), DIM_OVERLAY_RANGE.min, DIM_OVERLAY_RANGE.max) }),
+      setCascadeGap: (cascadeGap) => set({ cascadeGap }),
     }),
     {
       name: 'lector.reader-settings',
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => migrateSettings(persisted, version),
     },
   ),
 );
 
-/** v1 kept mode/direction defaults flat and the per-mode settings global. */
+/** v1 kept mode/direction defaults flat; v3 adds visual and transition preferences. */
 function migrateSettings(persisted: unknown, version: number): ReaderSettingsValues {
   if (typeof persisted !== 'object' || persisted === null) return DEFAULTS;
   const old = persisted as Record<string, unknown>;
-  if (version >= 2) return { ...DEFAULTS, ...(old as Partial<ReaderSettingsValues>) };
+  if (version >= 2) {
+    const oldDefaults =
+      typeof old['defaults'] === 'object' && old['defaults'] !== null
+        ? (old['defaults'] as Partial<MangaScopedSettings>)
+        : {};
+    return {
+      ...DEFAULTS,
+      ...(old as Partial<ReaderSettingsValues>),
+      defaults: { ...DEFAULTS.defaults, ...oldDefaults },
+    };
+  }
   const pick = <T>(key: string, fallback: T): T => (old[key] === undefined ? fallback : (old[key] as T));
   return {
     ...DEFAULTS,

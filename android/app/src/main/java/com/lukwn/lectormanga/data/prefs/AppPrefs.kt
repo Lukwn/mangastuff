@@ -167,6 +167,13 @@ class AppPrefs(context: Context) {
             tapZones = state.tapZones,
             keepScreenOn = state.keepScreenOn,
             volumeKeysNav = state.volumeKeysNav,
+            invertVolumeKeys = state.invertVolumeKeys,
+            pageTransitions = state.pageTransitions,
+            background = state.background,
+            showPageNumber = state.showPageNumber,
+            dimOverlayPercent = state.dimOverlayPercent.coerceIn(0, 70),
+            cascadeGapDp = state.cascadeGapDp.coerceIn(0, 24),
+            orientationLock = state.orientationLock,
         )
     }
 

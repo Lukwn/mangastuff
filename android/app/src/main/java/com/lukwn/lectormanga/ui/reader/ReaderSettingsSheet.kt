@@ -10,8 +10,10 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.MangaReaderOverride
 import com.lukwn.lectormanga.data.prefs.PageFit
+import com.lukwn.lectormanga.data.prefs.ReaderBackground
 import com.lukwn.lectormanga.data.prefs.ReaderMode
 import com.lukwn.lectormanga.data.prefs.ReadingDirection
+import com.lukwn.lectormanga.data.prefs.ScreenOrientationLock
 import com.lukwn.lectormanga.data.prefs.TapZones
 import com.lukwn.lectormanga.databinding.SheetReaderSettingsBinding
 
@@ -22,6 +24,7 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
 
     private var mangaId: Int = 0
     private var scopeManga: Boolean = true
+    private var isRefreshing: Boolean = false
     var onSettingsChanged: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,12 +46,13 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
         refreshUi()
 
         binding.scopeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
+            if (!isChecked || isRefreshing) return@addOnButtonCheckedListener
             scopeManga = checkedId == R.id.btn_scope_manga
             refreshUi()
         }
 
         binding.modeGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRefreshing) return@setOnCheckedStateChangeListener
             val mode = when (checkedIds.firstOrNull()) {
                 R.id.chip_mode_single -> ReaderMode.SINGLE_PAGE
                 R.id.chip_mode_double -> ReaderMode.DOUBLE_PAGE
@@ -58,11 +62,13 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
         }
 
         binding.dirGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRefreshing) return@setOnCheckedStateChangeListener
             val dir = if (checkedIds.firstOrNull() == R.id.chip_dir_ltr) ReadingDirection.LTR else ReadingDirection.RTL
             updateScoped(prefs) { cur -> cur.copy(direction = dir) }
         }
 
         binding.fitGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRefreshing) return@setOnCheckedStateChangeListener
             val fit = when (checkedIds.firstOrNull()) {
                 R.id.chip_fit_width -> PageFit.FIT_WIDTH
                 R.id.chip_fit_height -> PageFit.FIT_HEIGHT
@@ -72,14 +78,61 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
         }
 
         binding.switchSingleCover.setOnCheckedChangeListener { _, isChecked ->
+            if (isRefreshing) return@setOnCheckedChangeListener
             updateScoped(prefs) { cur -> cur.copy(singleCover = isChecked) }
         }
+
+        binding.bgGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRefreshing) return@setOnCheckedStateChangeListener
+            val bg = when (checkedIds.firstOrNull()) {
+                R.id.chip_bg_gray -> ReaderBackground.DARK_GRAY
+                R.id.chip_bg_white -> ReaderBackground.WHITE
+                else -> ReaderBackground.BLACK
+            }
+            prefs.readerSettings = prefs.readerSettings.copy(background = bg)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.gapGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRefreshing) return@setOnCheckedStateChangeListener
+            val gapDp = when (checkedIds.firstOrNull()) {
+                R.id.chip_gap_small -> 8
+                R.id.chip_gap_large -> 16
+                else -> 0
+            }
+            prefs.readerSettings = prefs.readerSettings.copy(cascadeGapDp = gapDp)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.orientationGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRefreshing) return@setOnCheckedStateChangeListener
+            val lock = when (checkedIds.firstOrNull()) {
+                R.id.chip_orient_portrait -> ScreenOrientationLock.PORTRAIT
+                R.id.chip_orient_landscape -> ScreenOrientationLock.LANDSCAPE
+                else -> ScreenOrientationLock.AUTO
+            }
+            prefs.readerSettings = prefs.readerSettings.copy(orientationLock = lock)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.dimSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val pct = (progress * 5).coerceIn(0, 70)
+                binding.dimLabel.text = "Atenuación nocturna: $pct%"
+                if (fromUser && !isRefreshing) {
+                    prefs.readerSettings = prefs.readerSettings.copy(dimOverlayPercent = pct)
+                    onSettingsChanged?.invoke()
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
 
         binding.preloadSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val count = progress + 1
                 binding.preloadLabel.text = "Páginas precargadas: $count"
-                if (fromUser) {
+                if (fromUser && !isRefreshing) {
                     prefs.readerSettings = prefs.readerSettings.copy(preloadAhead = count)
                     onSettingsChanged?.invoke()
                 }
@@ -89,6 +142,7 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
         })
 
         binding.tapGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRefreshing) return@setOnCheckedStateChangeListener
             val zones = when (checkedIds.firstOrNull()) {
                 R.id.chip_tap_inverted -> TapZones.INVERTED
                 R.id.chip_tap_disabled -> TapZones.DISABLED
@@ -98,13 +152,34 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
             onSettingsChanged?.invoke()
         }
 
+        binding.switchPageTransitions.setOnCheckedChangeListener { _, isChecked ->
+            if (isRefreshing) return@setOnCheckedChangeListener
+            prefs.readerSettings = prefs.readerSettings.copy(pageTransitions = isChecked)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.switchShowPageNumber.setOnCheckedChangeListener { _, isChecked ->
+            if (isRefreshing) return@setOnCheckedChangeListener
+            prefs.readerSettings = prefs.readerSettings.copy(showPageNumber = isChecked)
+            onSettingsChanged?.invoke()
+        }
+
         binding.switchKeepScreen.setOnCheckedChangeListener { _, isChecked ->
+            if (isRefreshing) return@setOnCheckedChangeListener
             prefs.readerSettings = prefs.readerSettings.copy(keepScreenOn = isChecked)
             onSettingsChanged?.invoke()
         }
 
         binding.switchVolumeKeys.setOnCheckedChangeListener { _, isChecked ->
+            if (isRefreshing) return@setOnCheckedChangeListener
             prefs.readerSettings = prefs.readerSettings.copy(volumeKeysNav = isChecked)
+            binding.switchInvertVolumeKeys.isEnabled = isChecked
+            onSettingsChanged?.invoke()
+        }
+
+        binding.switchInvertVolumeKeys.setOnCheckedChangeListener { _, isChecked ->
+            if (isRefreshing) return@setOnCheckedChangeListener
+            prefs.readerSettings = prefs.readerSettings.copy(invertVolumeKeys = isChecked)
             onSettingsChanged?.invoke()
         }
 
@@ -117,39 +192,74 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
     }
 
     private fun refreshUi() {
-        val prefs = (requireActivity().application as LectorMangaApp).container.prefs
-        val state = prefs.readerSettings
-        val eff = if (scopeManga) prefs.effectiveReaderSettings(mangaId) else prefs.effectiveReaderSettings(-1)
+        isRefreshing = true
+        try {
+            val prefs = (requireActivity().application as LectorMangaApp).container.prefs
+            val state = prefs.readerSettings
+            val eff = if (scopeManga) prefs.effectiveReaderSettings(mangaId) else prefs.effectiveReaderSettings(-1)
 
-        binding.btnResetManga.visibility = if (scopeManga && state.mangaOverrides.containsKey(mangaId)) View.VISIBLE else View.GONE
+            binding.btnResetManga.visibility = if (scopeManga && state.mangaOverrides.containsKey(mangaId)) View.VISIBLE else View.GONE
 
-        binding.modeGroup.check(
-            when (eff.mode) {
-                ReaderMode.CASCADE -> R.id.chip_mode_cascade
-                ReaderMode.SINGLE_PAGE -> R.id.chip_mode_single
-                ReaderMode.DOUBLE_PAGE -> R.id.chip_mode_double
-            },
-        )
-        binding.dirGroup.check(if (eff.direction == ReadingDirection.LTR) R.id.chip_dir_ltr else R.id.chip_dir_rtl)
-        binding.fitGroup.check(
-            when (eff.fit) {
-                PageFit.FIT_SCREEN -> R.id.chip_fit_screen
-                PageFit.FIT_WIDTH -> R.id.chip_fit_width
-                PageFit.FIT_HEIGHT -> R.id.chip_fit_height
-            },
-        )
-        binding.switchSingleCover.isChecked = eff.singleCover
-        binding.preloadSeek.progress = (state.preloadAhead - 1).coerceIn(0, 4)
-        binding.preloadLabel.text = "Páginas precargadas: ${state.preloadAhead}"
-        binding.tapGroup.check(
-            when (state.tapZones) {
-                TapZones.NORMAL -> R.id.chip_tap_normal
-                TapZones.INVERTED -> R.id.chip_tap_inverted
-                TapZones.DISABLED -> R.id.chip_tap_disabled
-            },
-        )
-        binding.switchKeepScreen.isChecked = state.keepScreenOn
-        binding.switchVolumeKeys.isChecked = state.volumeKeysNav
+            binding.modeGroup.check(
+                when (eff.mode) {
+                    ReaderMode.CASCADE -> R.id.chip_mode_cascade
+                    ReaderMode.SINGLE_PAGE -> R.id.chip_mode_single
+                    ReaderMode.DOUBLE_PAGE -> R.id.chip_mode_double
+                },
+            )
+            binding.dirGroup.check(if (eff.direction == ReadingDirection.LTR) R.id.chip_dir_ltr else R.id.chip_dir_rtl)
+            binding.fitGroup.check(
+                when (eff.fit) {
+                    PageFit.FIT_SCREEN -> R.id.chip_fit_screen
+                    PageFit.FIT_WIDTH -> R.id.chip_fit_width
+                    PageFit.FIT_HEIGHT -> R.id.chip_fit_height
+                },
+            )
+            binding.switchSingleCover.isChecked = eff.singleCover
+
+            binding.bgGroup.check(
+                when (state.background) {
+                    ReaderBackground.BLACK -> R.id.chip_bg_black
+                    ReaderBackground.DARK_GRAY -> R.id.chip_bg_gray
+                    ReaderBackground.WHITE -> R.id.chip_bg_white
+                },
+            )
+            binding.gapGroup.check(
+                when {
+                    state.cascadeGapDp >= 12 -> R.id.chip_gap_large
+                    state.cascadeGapDp > 0 -> R.id.chip_gap_small
+                    else -> R.id.chip_gap_none
+                },
+            )
+            binding.orientationGroup.check(
+                when (state.orientationLock) {
+                    ScreenOrientationLock.AUTO -> R.id.chip_orient_auto
+                    ScreenOrientationLock.PORTRAIT -> R.id.chip_orient_portrait
+                    ScreenOrientationLock.LANDSCAPE -> R.id.chip_orient_landscape
+                },
+            )
+            val dimPct = state.dimOverlayPercent.coerceIn(0, 70)
+            binding.dimSeek.progress = dimPct / 5
+            binding.dimLabel.text = "Atenuación nocturna: $dimPct%"
+
+            binding.preloadSeek.progress = (state.preloadAhead - 1).coerceIn(0, 4)
+            binding.preloadLabel.text = "Páginas precargadas: ${state.preloadAhead}"
+            binding.tapGroup.check(
+                when (state.tapZones) {
+                    TapZones.NORMAL -> R.id.chip_tap_normal
+                    TapZones.INVERTED -> R.id.chip_tap_inverted
+                    TapZones.DISABLED -> R.id.chip_tap_disabled
+                },
+            )
+            binding.switchPageTransitions.isChecked = state.pageTransitions
+            binding.switchShowPageNumber.isChecked = state.showPageNumber
+            binding.switchKeepScreen.isChecked = state.keepScreenOn
+            binding.switchVolumeKeys.isChecked = state.volumeKeysNav
+            binding.switchInvertVolumeKeys.isChecked = state.invertVolumeKeys
+            binding.switchInvertVolumeKeys.isEnabled = state.volumeKeysNav
+        } finally {
+            isRefreshing = false
+        }
     }
 
     private fun updateScoped(

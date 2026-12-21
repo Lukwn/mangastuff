@@ -124,4 +124,17 @@
     <string name="reader_tap_zones">Zonas táctiles</string>
     <string name="reader_keep_screen_on">Mantener pantalla encendida</string>
     <string name="reader_volume_keys">Pasar página con volumen</string>
+    <string name="reader_invert_volume_keys">Invertir teclas de volumen</string>
+    <string name="reader_page_transitions">Animación al pasar página</string>
+    <string name="reader_show_page_number">Mostrar número de página siempre</string>
+    <string name="reader_background">Color de fondo</string>
+    <string name="reader_bg_black">Negro</string>
+    <string name="reader_bg_gray">Gris oscuro</string>
+    <string name="reader_bg_white">Blanco</string>
+    <string name="reader_cascade_gap">Separación en cascada</string>
+    <string name="reader_orientation">Orientación de pantalla</string>
+    <string name="reader_orientation_auto">Auto</string>
+    <string name="reader_orientation_portrait">Vertical</string>
+    <string name="reader_orientation_landscape">Horizontal</string>
+    <string name="reader_dim_overlay">Atenuación nocturna</string>
 </resources>

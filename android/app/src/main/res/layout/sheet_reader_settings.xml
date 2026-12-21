@@ -158,6 +158,142 @@
             android:layout_marginTop="10dp"
             android:text="@string/reader_single_cover" />
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="14dp"
+            android:background="@color/border_subtle" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="@string/reader_background"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/bg_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_bg_black"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reader_bg_black" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_bg_gray"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reader_bg_gray" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_bg_white"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reader_bg_white" />
+        </com.google.android.material.chip.ChipGroup>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="@string/reader_cascade_gap"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/gap_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_gap_none"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Sin espacio" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_gap_small"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Pequeño" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_gap_large"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Amplio" />
+        </com.google.android.material.chip.ChipGroup>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="@string/reader_orientation"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/orientation_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_orient_auto"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reader_orientation_auto" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_orient_portrait"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reader_orientation_portrait" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_orient_landscape"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reader_orientation_landscape" />
+        </com.google.android.material.chip.ChipGroup>
+
+        <TextView
+            android:id="@+id/dim_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Atenuación nocturna: 0%"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/dim_seek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="14"
+            android:progress="0" />
+
         <TextView
             android:id="@+id/preload_label"
             android:layout_width="wrap_content"
@@ -213,10 +349,22 @@
         </com.google.android.material.chip.ChipGroup>
 
         <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_keep_screen"
+            android:id="@+id/switch_page_transitions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
+            android:text="@string/reader_page_transitions" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_show_page_number"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/reader_show_page_number" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_keep_screen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:text="@string/reader_keep_screen_on" />
 
         <com.google.android.material.materialswitch.MaterialSwitch
@@ -224,6 +372,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/reader_volume_keys" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_invert_volume_keys"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/reader_invert_volume_keys" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_reset_manga"

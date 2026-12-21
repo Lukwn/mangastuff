@@ -30,6 +30,20 @@ enum class TapZones {
 }
 
 @Serializable
+enum class ReaderBackground(val colorInt: Int) {
+    BLACK(0xFF000000.toInt()),
+    DARK_GRAY(0xFF1C1C20.toInt()),
+    WHITE(0xFFF4F4F6.toInt()),
+}
+
+@Serializable
+enum class ScreenOrientationLock {
+    AUTO,
+    PORTRAIT,
+    LANDSCAPE,
+}
+
+@Serializable
 data class MangaReaderSettings(
     val mode: ReaderMode = ReaderMode.CASCADE,
     val direction: ReadingDirection = ReadingDirection.RTL,
@@ -53,6 +67,13 @@ data class ReaderSettingsState(
     val tapZones: TapZones = TapZones.NORMAL,
     val keepScreenOn: Boolean = true,
     val volumeKeysNav: Boolean = true,
+    val invertVolumeKeys: Boolean = false,
+    val pageTransitions: Boolean = true,
+    val background: ReaderBackground = ReaderBackground.BLACK,
+    val showPageNumber: Boolean = false,
+    val dimOverlayPercent: Int = 0,
+    val cascadeGapDp: Int = 0,
+    val orientationLock: ScreenOrientationLock = ScreenOrientationLock.AUTO,
 )
 
 data class EffectiveReaderSettings(
@@ -64,4 +85,11 @@ data class EffectiveReaderSettings(
     val tapZones: TapZones,
     val keepScreenOn: Boolean,
     val volumeKeysNav: Boolean,
+    val invertVolumeKeys: Boolean,
+    val pageTransitions: Boolean,
+    val background: ReaderBackground,
+    val showPageNumber: Boolean,
+    val dimOverlayPercent: Int,
+    val cascadeGapDp: Int,
+    val orientationLock: ScreenOrientationLock,
 )

@@ -3,6 +3,7 @@ package com.lukwn.lectormanga.ui.reader
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PointF
+import android.graphics.Rect
 import android.net.Uri
 import android.util.AttributeSet
 import android.view.GestureDetector
@@ -44,6 +45,8 @@ class CascadeReaderView @JvmOverloads constructor(
     private var scope: CoroutineScope? = null
     private var preloadAhead: Int = 3
     private var tapZones: TapZones = TapZones.NORMAL
+    private var pageTransitions: Boolean = true
+    private var gapPx: Int = 0
     private var currentReportedPage = -1
 
     var onPageChanged: ((Int) -> Unit)? = null
@@ -57,12 +60,24 @@ class CascadeReaderView @JvmOverloads constructor(
         recycler.setItemViewCacheSize(2)
         recycler.itemAnimator = null
         recycler.overScrollMode = View.OVER_SCROLL_NEVER
+        recycler.addItemDecoration(object : RecyclerView.ItemDecoration() {
+            override fun getItemOffsets(
+                outRect: Rect,
+                view: View,
+                parent: RecyclerView,
+                state: RecyclerView.State,
+            ) {
+                val pos = parent.getChildAdapterPosition(view)
+                val count = pageSource?.pageCount ?: 0
+                outRect.bottom = if (gapPx > 0 && pos in 0 until (count - 1)) gapPx else 0
+            }
+        })
         addView(recycler, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         val gestureDetector = GestureDetector(
             context,
             object : GestureDetector.SimpleOnGestureListener() {
-                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
                     handleTap(e.x)
                     return true
                 }
@@ -88,6 +103,9 @@ class CascadeReaderView @JvmOverloads constructor(
         initialPage: Int,
         preloadAhead: Int,
         tapZones: TapZones,
+        pageTransitions: Boolean,
+        cascadeGapDp: Int,
+        backgroundColor: Int,
         hasNextChapter: Boolean,
         nextChapterName: String?,
     ) {
@@ -95,6 +113,9 @@ class CascadeReaderView @JvmOverloads constructor(
         this.scope = coroutineScope
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
+        this.pageTransitions = pageTransitions
+        this.gapPx = (cascadeGapDp * resources.displayMetrics.density).toInt().coerceAtLeast(0)
+        setBackgroundColor(backgroundColor)
         this.currentReportedPage = -1
 
         val cascadeAdapter = CascadeAdapter(
@@ -128,12 +149,29 @@ class CascadeReaderView @JvmOverloads constructor(
 
     fun step(direction: Int) {
         val distance = (height * 0.85f).toInt() * if (direction >= 0) 1 else -1
-        recycler.smoothScrollBy(0, distance)
+        if (pageTransitions) {
+            recycler.smoothScrollBy(0, distance)
+        } else {
+            recycler.scrollBy(0, distance)
+        }
     }
 
-    fun updateSettings(preloadAhead: Int, tapZones: TapZones) {
+    fun updateSettings(
+        preloadAhead: Int,
+        tapZones: TapZones,
+        pageTransitions: Boolean,
+        cascadeGapDp: Int,
+        backgroundColor: Int,
+    ) {
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
+        this.pageTransitions = pageTransitions
+        setBackgroundColor(backgroundColor)
+        val newGapPx = (cascadeGapDp * resources.displayMetrics.density).toInt().coerceAtLeast(0)
+        if (newGapPx != gapPx) {
+            gapPx = newGapPx
+            recycler.invalidateItemDecorations()
+        }
     }
 
     private fun handleTap(x: Float) {

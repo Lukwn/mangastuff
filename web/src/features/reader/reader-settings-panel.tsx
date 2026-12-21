@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  type CascadeGap,
   type CascadeWidthMode,
+  DIM_OVERLAY_RANGE,
   MAX_WIDTH_RANGE,
   type MangaScopedSettings,
   type MaxWidthUnit,
@@ -8,6 +10,7 @@ import {
   type PagedFitMode,
   READING_MODES,
   READING_MODE_LABELS,
+  type ReaderBackground,
   type ReadingDirection,
   type SettingsScope,
   type TapZonesMode,
@@ -49,6 +52,20 @@ const TAP_OPTIONS: Option<TapZonesMode>[] = [
   { value: 'normal', label: 'Normal' },
   { value: 'inverted', label: 'Invertidas' },
   { value: 'off', label: 'Desactivadas' },
+];
+const BG_OPTIONS: Option<ReaderBackground>[] = [
+  { value: 'black', label: 'Negro' },
+  { value: 'gray', label: 'Gris' },
+  { value: 'white', label: 'Blanco' },
+];
+const GAP_OPTIONS: Option<'0' | '8' | '16'>[] = [
+  { value: '0', label: 'Sin espacio' },
+  { value: '8', label: 'Pequeño' },
+  { value: '16', label: 'Amplio' },
+];
+const TOGGLE_OPTIONS: Option<'on' | 'off'>[] = [
+  { value: 'on', label: 'Activado' },
+  { value: 'off', label: 'Desactivado' },
 ];
 
 export function ReaderSettingsPanel({ mangaId }: { mangaId: number }) {
@@ -121,6 +138,12 @@ export function ReaderSettingsPanel({ mangaId }: { mangaId: number }) {
               className="w-full accent-neutral-200"
             />
           </div>
+          <Segmented
+            legend="Separación entre páginas"
+            options={GAP_OPTIONS}
+            value={String(store.cascadeGap) as '0' | '8' | '16'}
+            onChange={(value) => store.setCascadeGap(Number(value) as CascadeGap)}
+          />
         </>
       ) : (
         <>
@@ -149,6 +172,38 @@ export function ReaderSettingsPanel({ mangaId }: { mangaId: number }) {
 
       <hr className="border-neutral-900" />
       <p className="text-xs text-neutral-500">Para todos los mangas en este dispositivo:</p>
+
+      <Segmented legend="Color de fondo" options={BG_OPTIONS} value={store.background} onChange={store.setBackground} />
+
+      <Segmented
+        legend="Animación al pasar página / desplazar"
+        options={TOGGLE_OPTIONS}
+        value={store.pageTransitions ? 'on' : 'off'}
+        onChange={(value) => store.setPageTransitions(value === 'on')}
+      />
+
+      <Segmented
+        legend="Mostrar número de página siempre"
+        options={TOGGLE_OPTIONS}
+        value={store.showPageNumber ? 'on' : 'off'}
+        onChange={(value) => store.setShowPageNumber(value === 'on')}
+      />
+
+      <label className="block space-y-2">
+        <span className="flex justify-between text-neutral-400">
+          <span>Atenuación nocturna</span>
+          <span className="tabular-nums text-neutral-200">{store.dimOverlay}%</span>
+        </span>
+        <input
+          type="range"
+          min={DIM_OVERLAY_RANGE.min}
+          max={DIM_OVERLAY_RANGE.max}
+          step={DIM_OVERLAY_RANGE.step}
+          value={store.dimOverlay}
+          onChange={(event) => store.setDimOverlay(Number(event.target.value))}
+          className="w-full accent-neutral-200"
+        />
+      </label>
 
       <Segmented legend="Zonas táctiles laterales" options={TAP_OPTIONS} value={store.tapZones} onChange={store.setTapZones} />
 

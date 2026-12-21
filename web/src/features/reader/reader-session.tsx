@@ -10,6 +10,7 @@ import { ReaderChrome } from './reader-chrome';
 import type { ReaderLocationState } from './reader-location';
 import { type AdjacentChapters, chapterPagesQueryOptions } from './reader-queries';
 import {
+  READER_BACKGROUND_CLASS,
   READING_MODE_LABELS,
   type ReadingMode,
   nextReadingMode,
@@ -54,6 +55,9 @@ export function ReaderSession({
   const navigate = useNavigate();
   const settings = useMangaSettings(mangaId);
   const setScoped = useReaderSettings((state) => state.setScoped);
+  const background = useReaderSettings((state) => state.background);
+  const showPageNumber = useReaderSettings((state) => state.showPageNumber);
+  const dimOverlay = useReaderSettings((state) => state.dimOverlay);
 
   const [initialPage] = useState(() =>
     startAtEnd ? Math.max(pages.length - 1, 0) : chapter.isRead ? 0 : chapter.lastPageRead,
@@ -155,9 +159,11 @@ export function ReaderSession({
     else chrome.toggle();
   };
   const endPanel = <ChapterEndPanel mangaId={mangaId} chapterName={chapter.name} next={adjacent.next} />;
+  const floatingPageLabel =
+    visible.first !== currentPage ? `${visible.first + 1}-${currentPage + 1} / ${pages.length}` : `${currentPage + 1} / ${pages.length}`;
 
   return (
-    <div className={`bg-black ${chrome.visible ? '' : 'cursor-none'}`}>
+    <div className={`min-h-dvh ${READER_BACKGROUND_CLASS[background]} ${chrome.visible ? '' : 'cursor-none'}`}>
       <ReaderChrome
         visible={chrome.visible}
         mangaId={mangaId}
@@ -216,6 +222,21 @@ export function ReaderSession({
           onToggleChrome={toggleChrome}
           footer={endPanel}
         />
+      )}
+      {dimOverlay > 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 bg-black"
+          style={{ opacity: dimOverlay / 100 }}
+        />
+      )}
+      {!chrome.visible && showPageNumber && pages.length > 0 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none fixed right-3 bottom-3 z-10 rounded-md bg-black/75 px-2.5 py-1 text-xs tabular-nums text-neutral-200"
+        >
+          {floatingPageLabel}
+        </span>
       )}
       {modeToast && (
         <p

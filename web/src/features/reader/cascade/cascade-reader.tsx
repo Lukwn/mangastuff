@@ -55,6 +55,8 @@ export function CascadeReader({
   const maxWidth = useCascadeMaxWidthCss(widthMode);
   const tapZones = useReaderSettings((state) => state.tapZones);
   const preloadAhead = useReaderSettings((state) => state.preloadAhead);
+  const pageTransitions = useReaderSettings((state) => state.pageTransitions);
+  const cascadeGap = useReaderSettings((state) => state.cascadeGap);
 
   const [initialIndex] = useState(() => Math.min(Math.max(initialPage, 0), Math.max(pages.length - 1, 0)));
   const [currentPage, setCurrentPage] = useState(initialIndex);
@@ -179,13 +181,13 @@ export function CascadeReader({
   useImperativeHandle(
     ref,
     () => ({
-      step: (delta) => scrollByScreen(delta),
+      step: (delta) => scrollByScreen(delta, pageTransitions),
       goToPage: (index) => {
         const target = pageRefs.current[Math.min(Math.max(index, 0), pages.length - 1)];
         target?.scrollIntoView({ block: 'start' });
       },
     }),
-    [pages.length],
+    [pages.length, pageTransitions],
   );
 
   // Tap zones (thirds): sides scroll a screen back / forward, middle = controls.
@@ -193,12 +195,12 @@ export function CascadeReader({
     if (isControlTarget(event.target)) return;
     const action = resolveTapZone(event.clientX, window.innerWidth, tapZones, false);
     if (action === 'menu') onToggleChrome();
-    else scrollByScreen(action === 'next' ? 1 : -1);
+    else scrollByScreen(action === 'next' ? 1 : -1, pageTransitions);
   };
 
   return (
     <div onClick={handleClick}>
-      <div className="mx-auto" style={{ maxWidth }}>
+      <div className="mx-auto flex flex-col" style={{ maxWidth, gap: cascadeGap > 0 ? `${cascadeGap}px` : undefined }}>
         {pages.map((url, index) => (
           <CascadePage
             key={url}

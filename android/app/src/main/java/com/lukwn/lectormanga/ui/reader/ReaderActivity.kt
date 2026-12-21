@@ -2,12 +2,14 @@ package com.lukwn.lectormanga.ui.reader
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.SeekBar
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -18,6 +20,7 @@ import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.EffectiveReaderSettings
 import com.lukwn.lectormanga.data.prefs.ReaderMode
 import com.lukwn.lectormanga.data.prefs.ReadingDirection
+import com.lukwn.lectormanga.data.prefs.ScreenOrientationLock
 import com.lukwn.lectormanga.databinding.ActivityReaderBinding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -63,6 +66,24 @@ class ReaderActivity : AppCompatActivity() {
         chapterId = intent.getIntExtra(EXTRA_CHAPTER_ID, 0)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        val baseTopPad = binding.hudTop.paddingTop
+        val baseBottomPad = binding.hudBottom.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.readerRoot) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            binding.hudTop.setPadding(
+                binding.hudTop.paddingLeft,
+                baseTopPad + bars.top,
+                binding.hudTop.paddingRight,
+                binding.hudTop.paddingBottom,
+            )
+            binding.hudBottom.setPadding(
+                binding.hudBottom.paddingLeft,
+                binding.hudBottom.paddingTop,
+                binding.hudBottom.paddingRight,
+                baseBottomPad + bars.bottom,
+            )
+            insets
+        }
         setHudVisible(false)
 
         binding.btnBack.setOnClickListener { finish() }
@@ -77,12 +98,7 @@ class ReaderActivity : AppCompatActivity() {
         binding.pageScrubber.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser || totalPages <= 0) return
-                val eff = container.prefs.effectiveReaderSettings(mangaId)
-                val page = if (eff.mode != ReaderMode.CASCADE && eff.direction == ReadingDirection.RTL) {
-                    (totalPages - 1) - progress
-                } else {
-                    progress
-                }
+                val page = progress.coerceIn(0, totalPages - 1)
                 binding.hudPageLabel.text = "${page + 1} / $totalPages"
             }
 
@@ -93,19 +109,15 @@ class ReaderActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
                 isScrubbing = false
                 if (totalPages <= 0) return
-                val progress = seekBar?.progress ?: 0
-                val eff = container.prefs.effectiveReaderSettings(mangaId)
-                val page = if (eff.mode != ReaderMode.CASCADE && eff.direction == ReadingDirection.RTL) {
-                    (totalPages - 1) - progress
-                } else {
-                    progress
-                }
+                val page = (seekBar?.progress ?: 0).coerceIn(0, totalPages - 1)
                 cascadeView?.goToPage(page)
                 pagedView?.goToPage(page)
             }
         })
 
-        applyWindowFlags(container.prefs.effectiveReaderSettings(mangaId))
+        val initialSettings = container.prefs.effectiveReaderSettings(mangaId)
+        applyWindowFlags(initialSettings)
+        applyScrubberDirection(initialSettings)
         loadChapterListAndStart()
     }
 
@@ -221,6 +233,7 @@ class ReaderActivity : AppCompatActivity() {
         val source = activeSource ?: return
         activeMode = settings.mode
         applyWindowFlags(settings)
+        applyScrubberDirection(settings)
 
         binding.readerContainer.removeAllViews()
         cascadeView = null
@@ -230,16 +243,12 @@ class ReaderActivity : AppCompatActivity() {
         val hasNext = idx in 0 until chapters.lastIndex
         val nextName = if (hasNext) chapters[idx + 1].name else null
 
-        binding.btnQuickMode.text = when (settings.mode) {
-            ReaderMode.CASCADE -> "Cascada"
-            ReaderMode.SINGLE_PAGE -> "Simple · ${settings.direction.name}"
-            ReaderMode.DOUBLE_PAGE -> "Doble · ${settings.direction.name}"
-        }
+        updateQuickModeLabel(settings)
 
         if (settings.mode == ReaderMode.CASCADE) {
             val view = CascadeReaderView(this)
             view.onPageChanged = { page ->
-                onPageUpdated(page, "${page + 1} / $totalPages", settings)
+                onPageUpdated(page, "${page + 1} / $totalPages")
             }
             view.onToggleHud = { setHudVisible(!hudVisible) }
             view.onNextChapter = { navigateAdjacentChapter(1) }
@@ -251,6 +260,9 @@ class ReaderActivity : AppCompatActivity() {
                 initialPage = initialPage,
                 preloadAhead = settings.preloadAhead,
                 tapZones = settings.tapZones,
+                pageTransitions = settings.pageTransitions,
+                cascadeGapDp = settings.cascadeGapDp,
+                backgroundColor = settings.background.colorInt,
                 hasNextChapter = hasNext,
                 nextChapterName = nextName,
             )
@@ -258,7 +270,7 @@ class ReaderActivity : AppCompatActivity() {
         } else {
             val view = PagedReaderView(this)
             view.onSpreadChanged = { page, label ->
-                onPageUpdated(page, label, settings)
+                onPageUpdated(page, label)
             }
             view.onToggleHud = { setHudVisible(!hudVisible) }
             view.onNextChapter = { navigateAdjacentChapter(1) }
@@ -275,23 +287,42 @@ class ReaderActivity : AppCompatActivity() {
                 singleCover = settings.singleCover,
                 preloadAhead = settings.preloadAhead,
                 tapZones = settings.tapZones,
+                pageTransitions = settings.pageTransitions,
+                backgroundColor = settings.background.colorInt,
                 hasNextChapter = hasNext,
                 nextChapterName = nextName,
             )
             pagedView = view
         }
+        updateFloatingPill(settings)
     }
 
-    private fun onPageUpdated(page: Int, label: String, settings: EffectiveReaderSettings) {
+    private fun updateQuickModeLabel(settings: EffectiveReaderSettings) {
+        binding.btnQuickMode.text = when (settings.mode) {
+            ReaderMode.CASCADE -> "Cascada"
+            ReaderMode.SINGLE_PAGE -> "Simple · ${settings.direction.name}"
+            ReaderMode.DOUBLE_PAGE -> "Doble · ${settings.direction.name}"
+        }
+    }
+
+    private fun applyScrubberDirection(settings: EffectiveReaderSettings) {
+        val isRtl = settings.mode != ReaderMode.CASCADE && settings.direction == ReadingDirection.RTL
+        val dir = if (isRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        binding.scrubberRow.layoutDirection = dir
+        binding.pageScrubber.layoutDirection = dir
+    }
+
+    private fun updateFloatingPill(settings: EffectiveReaderSettings) {
+        binding.floatingPagePill.visibility =
+            if (!hudVisible && settings.showPageNumber && totalPages > 0) View.VISIBLE else View.GONE
+    }
+
+    private fun onPageUpdated(page: Int, label: String) {
         currentPage = page
+        binding.floatingPagePill.text = label
         if (!isScrubbing) {
             binding.hudPageLabel.text = label
-            val scrubPos = if (settings.mode != ReaderMode.CASCADE && settings.direction == ReadingDirection.RTL) {
-                (totalPages - 1 - page).coerceIn(0, binding.pageScrubber.max)
-            } else {
-                page.coerceIn(0, binding.pageScrubber.max)
-            }
-            binding.pageScrubber.progress = scrubPos
+            binding.pageScrubber.progress = page.coerceIn(0, binding.pageScrubber.max)
         }
 
         if (page >= totalPages - 1) {
@@ -378,16 +409,27 @@ class ReaderActivity : AppCompatActivity() {
         sheet.onSettingsChanged = {
             val settings = container.prefs.effectiveReaderSettings(mangaId)
             applyWindowFlags(settings)
+            applyScrubberDirection(settings)
+            updateQuickModeLabel(settings)
+            updateFloatingPill(settings)
             if (settings.mode != activeMode) {
                 mountReaderView(settings, currentPage)
             } else {
-                cascadeView?.updateSettings(settings.preloadAhead, settings.tapZones)
+                cascadeView?.updateSettings(
+                    preloadAhead = settings.preloadAhead,
+                    tapZones = settings.tapZones,
+                    pageTransitions = settings.pageTransitions,
+                    cascadeGapDp = settings.cascadeGapDp,
+                    backgroundColor = settings.background.colorInt,
+                )
                 pagedView?.updateSettings(
                     direction = settings.direction,
                     fit = settings.fit,
                     singleCover = settings.singleCover,
                     preloadAhead = settings.preloadAhead,
                     tapZones = settings.tapZones,
+                    pageTransitions = settings.pageTransitions,
+                    backgroundColor = settings.background.colorInt,
                 )
             }
         }
@@ -415,12 +457,31 @@ class ReaderActivity : AppCompatActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+
+        val desiredOrientation = when (settings.orientationLock) {
+            ScreenOrientationLock.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            ScreenOrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            ScreenOrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        if (requestedOrientation != desiredOrientation) {
+            requestedOrientation = desiredOrientation
+        }
+
+        binding.readerRoot.setBackgroundColor(settings.background.colorInt)
+
+        if (settings.dimOverlayPercent > 0) {
+            binding.dimOverlay.visibility = View.VISIBLE
+            binding.dimOverlay.alpha = (settings.dimOverlayPercent / 100f).coerceIn(0f, 0.7f)
+        } else {
+            binding.dimOverlay.visibility = View.GONE
+        }
     }
 
     private fun setHudVisible(visible: Boolean) {
         hudVisible = visible
         binding.hudTop.visibility = if (visible) View.VISIBLE else View.GONE
         binding.hudBottom.visibility = if (visible) View.VISIBLE else View.GONE
+        updateFloatingPill(container.prefs.effectiveReaderSettings(mangaId))
 
         val controller = WindowInsetsControllerCompat(window, binding.root)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -434,13 +495,14 @@ class ReaderActivity : AppCompatActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         val settings = container.prefs.effectiveReaderSettings(mangaId)
         if (settings.volumeKeysNav) {
+            val mult = if (settings.invertVolumeKeys) -1 else 1
             when (keyCode) {
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                    cascadeView?.step(1) ?: pagedView?.step(1)
+                    cascadeView?.step(1 * mult) ?: pagedView?.step(1 * mult)
                     return true
                 }
                 KeyEvent.KEYCODE_VOLUME_UP -> {
-                    cascadeView?.step(-1) ?: pagedView?.step(-1)
+                    cascadeView?.step(-1 * mult) ?: pagedView?.step(-1 * mult)
                     return true
                 }
             }

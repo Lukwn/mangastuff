@@ -11,6 +11,32 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Non-interactive night reading dim overlay -->
+    <View
+        android:id="@+id/dim_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
+
+    <!-- Optional always-visible page number pill when HUD is hidden -->
+    <TextView
+        android:id="@+id/floating_page_pill"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="14dp"
+        android:background="@drawable/bg_badge_dark"
+        android:clickable="false"
+        android:focusable="false"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="4dp"
+        android:textColor="#E4E4E7"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/loading_overlay"
         android:layout_width="match_parent"
@@ -158,6 +184,7 @@
         android:visibility="gone">
 
         <LinearLayout
+            android:id="@+id/scrubber_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"

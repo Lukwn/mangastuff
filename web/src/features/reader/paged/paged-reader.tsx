@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 import type { ImageSize } from '../image-preloader';
-import { type PagedFitMode, useReaderSettings } from '../reader-settings';
+import { type PagedFitMode, READER_BACKGROUND_CLASS, useReaderSettings } from '../reader-settings';
 import type { ReaderViewHandle, StepDelta, StepOptions } from '../reader-view';
 import { usePreloadedImages } from '../use-preloaded-images';
 import { type Spread, buildSpreads, spreadIndexOf } from './spreads';
@@ -70,6 +70,8 @@ export function PagedReader({
 }: PagedReaderProps) {
   const preloadAhead = useReaderSettings((state) => state.preloadAhead);
   const tapZones = useReaderSettings((state) => state.tapZones);
+  const pageTransitions = useReaderSettings((state) => state.pageTransitions);
+  const background = useReaderSettings((state) => state.background);
 
   const lastIndex = pages.length - 1;
   const endIndex = pages.length;
@@ -181,13 +183,16 @@ export function PagedReader({
       const targetKey = current >= end ? 'end' : (currentSpreads[spreadIndexOf(currentSpreads, current)]?.join(',') ?? '');
       if (options?.scrollFirst && container && onScreen === targetKey) {
         if (remainingScroll(container, delta) > SCROLL_END_TOLERANCE_PX) {
-          container.scrollBy({ top: delta * container.clientHeight * SCROLL_STEP, behavior: 'smooth' });
+          container.scrollBy({
+            top: delta * container.clientHeight * SCROLL_STEP,
+            behavior: pageTransitions ? 'smooth' : 'auto',
+          });
           return;
         }
       }
       turn(delta);
     },
-    [turn],
+    [turn, pageTransitions],
   );
 
   useImperativeHandle(
@@ -212,7 +217,7 @@ export function PagedReader({
       ref={containerRef}
       data-reader-view={double ? 'double' : 'single'}
       {...gestures}
-      className="fixed inset-0 flex overflow-auto overscroll-contain bg-black select-none"
+      className={`fixed inset-0 flex overflow-auto overscroll-contain select-none ${READER_BACKGROUND_CLASS[background]}`}
       style={{ touchAction: swipeEnabled ? 'pan-y pinch-zoom' : 'auto' }}
     >
       {shown === 'end' ? (

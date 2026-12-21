@@ -47,6 +47,7 @@ class PagedReaderView @JvmOverloads constructor(
     private var singleCover = true
     private var preloadAhead = 3
     private var tapZones = TapZones.NORMAL
+    private var pageTransitions = true
     private var hasNextChapter = false
     private var nextChapterName: String? = null
 
@@ -84,6 +85,8 @@ class PagedReaderView @JvmOverloads constructor(
         singleCover: Boolean,
         preloadAhead: Int,
         tapZones: TapZones,
+        pageTransitions: Boolean,
+        backgroundColor: Int,
         hasNextChapter: Boolean,
         nextChapterName: String?,
     ) {
@@ -95,8 +98,10 @@ class PagedReaderView @JvmOverloads constructor(
         this.singleCover = singleCover
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
+        this.pageTransitions = pageTransitions
         this.hasNextChapter = hasNextChapter
         this.nextChapterName = nextChapterName
+        setBackgroundColor(backgroundColor)
 
         pager.layoutDirection = if (direction == ReadingDirection.RTL) {
             View.LAYOUT_DIRECTION_RTL
@@ -118,7 +123,7 @@ class PagedReaderView @JvmOverloads constructor(
     fun step(readingDelta: Int) {
         val next = currentSpreadIndex + readingDelta
         when {
-            next in spreads.indices -> pager.setCurrentItem(next, true)
+            next in spreads.indices -> pager.setCurrentItem(next, pageTransitions)
             next >= spreads.size && hasNextChapter -> onNextChapter?.invoke()
             next < 0 -> onPrevChapter?.invoke()
         }
@@ -130,19 +135,26 @@ class PagedReaderView @JvmOverloads constructor(
         singleCover: Boolean,
         preloadAhead: Int,
         tapZones: TapZones,
+        pageTransitions: Boolean,
+        backgroundColor: Int,
     ) {
+        val needsRebuild = this.direction != direction || this.pageFit != fit || this.singleCover != singleCover
         val currentPage = spreads.getOrNull(currentSpreadIndex)?.pageIndices?.firstOrNull() ?: 0
         this.direction = direction
         this.pageFit = fit
         this.singleCover = singleCover
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
-        pager.layoutDirection = if (direction == ReadingDirection.RTL) {
-            View.LAYOUT_DIRECTION_RTL
-        } else {
-            View.LAYOUT_DIRECTION_LTR
+        this.pageTransitions = pageTransitions
+        setBackgroundColor(backgroundColor)
+        if (needsRebuild) {
+            pager.layoutDirection = if (direction == ReadingDirection.RTL) {
+                View.LAYOUT_DIRECTION_RTL
+            } else {
+                View.LAYOUT_DIRECTION_LTR
+            }
+            rebuildSpreads(targetPage = currentPage)
         }
-        rebuildSpreads(targetPage = currentPage)
     }
 
     private fun rebuildSpreads(targetPage: Int) {
