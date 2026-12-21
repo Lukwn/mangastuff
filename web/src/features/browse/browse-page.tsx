@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import type { SourceItemFragment } from '../../graphql/generated/graphql';
 import { sourcesQueryOptions } from './browse-queries';
 import { useBrowseSettings } from './browse-settings';
+import { LanguageFilter } from './language-filter';
 import { SearchForm } from './search-form';
 import { SourceIcon } from './source-icon';
 import { availableLanguages, groupSourcesByLanguage, languageLabel } from './source-utils';
@@ -33,22 +34,7 @@ export function BrowsePage() {
         }}
       />
 
-      {languages.length > 1 && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Idiomas">
-          <Chip active={settings.languages === null} onClick={settings.showAllLanguages}>
-            Todos
-          </Chip>
-          {languages.map((lang) => (
-            <Chip
-              key={lang}
-              active={settings.languages?.includes(lang) ?? false}
-              onClick={() => settings.toggleLanguage(lang, languages)}
-            >
-              {languageLabel(lang)}
-            </Chip>
-          ))}
-        </div>
-      )}
+      <LanguageFilter languages={languages} />
 
       {sources.isPending ? (
         <p className="text-sm text-neutral-500">Cargando fuentes…</p>
@@ -125,20 +111,5 @@ function SourceRow({ source }: { source: SourceItemFragment }) {
         )}
       </div>
     </li>
-  );
-}
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-        active ? 'border-neutral-200 bg-neutral-100 text-black' : 'border-neutral-800 text-neutral-300 hover:text-white'
-      }`}
-    >
-      {children}
-    </button>
   );
 }

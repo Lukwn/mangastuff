@@ -1,18 +1,24 @@
 # Extension stores (repos) and extensions.
 
+fragment ExtensionStoreItem on ExtensionStoreType {
+  indexUrl
+  name
+  badgeLabel
+  isLegacy
+  contactWebsite
+}
+
 query ExtensionStores {
   extensionStores(order: [{ by: NAME, byType: ASC }]) {
     nodes {
-      indexUrl
-      name
-      badgeLabel
-      isLegacy
+      ...ExtensionStoreItem
     }
   }
 }
 
-query Extensions($filter: ExtensionFilterInput) {
-  extensions(filter: $filter, order: [{ by: NAME, byType: ASC }]) {
+# Every extension (installed + store indexes); filtered and grouped in the client.
+query Extensions {
+  extensions(order: [{ by: NAME, byType: ASC }]) {
     nodes {
       ...ExtensionItem
     }
@@ -26,8 +32,7 @@ mutation FetchExtensions {
       ...ExtensionItem
     }
     extensionStores {
-      indexUrl
-      name
+      ...ExtensionStoreItem
     }
   }
 }
@@ -35,10 +40,7 @@ mutation FetchExtensions {
 mutation AddExtensionStore($indexUrl: String!) {
   addExtensionStore(input: { indexUrl: $indexUrl }) {
     extensionStore {
-      indexUrl
-      name
-      badgeLabel
-      isLegacy
+      ...ExtensionStoreItem
     }
   }
 }
@@ -55,6 +57,15 @@ mutation RemoveExtensionStore($indexUrl: String!) {
 mutation UpdateExtension($pkgName: String!, $patch: UpdateExtensionPatchInput!) {
   updateExtension(input: { id: $pkgName, patch: $patch }) {
     extension {
+      ...ExtensionItem
+    }
+  }
+}
+
+# Bulk version of UpdateExtension (e.g. "update all").
+mutation UpdateExtensions($pkgNames: [String!]!, $patch: UpdateExtensionPatchInput!) {
+  updateExtensions(input: { ids: $pkgNames, patch: $patch }) {
+    extensions {
       ...ExtensionItem
     }
   }

@@ -14,12 +14,26 @@ interface GraphQLResponse<TResult> {
   errors?: GraphQLErrorEntry[];
 }
 
+/**
+ * Suwayomi puts the whole Java stack trace in `message`, prefixed with
+ * "Exception while fetching data (/path) : ". Keep only the readable first line.
+ */
+export function conciseErrorMessage(message: string): string {
+  const firstLine = message.split(/\r?\n/, 1)[0] ?? '';
+  const text = firstLine.replace(/^Exception while fetching data \([^)]*\)\s*:\s*/, '').trim();
+  if (text && text !== 'null') return text;
+  // No message (e.g. "null" from a NullPointerException): name the exception instead.
+  const exception = /^\s*(?:[\w$]+\.)*([\w$]+(?:Exception|Error))\b/m.exec(message);
+  return exception?.[1] ?? (message.trim() || 'Error del servidor');
+}
+
 /** The server answered, but with GraphQL errors (partial data is treated as failure). */
 export class GraphQLRequestError extends Error {
+  /** Full error entries as returned (stack traces included), for debugging. */
   readonly errors: readonly GraphQLErrorEntry[];
 
   constructor(errors: readonly GraphQLErrorEntry[]) {
-    super(errors.map((error) => error.message).join('; ') || 'GraphQL error');
+    super(errors.map((error) => conciseErrorMessage(error.message)).join('; ') || 'GraphQL error');
     this.name = 'GraphQLRequestError';
     this.errors = errors;
   }

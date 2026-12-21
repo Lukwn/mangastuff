@@ -18,7 +18,7 @@ docker compose -f infra/docker-compose.yml ps
 ```
 
 - API GraphQL: http://localhost:4567/api/graphql
-- WebUI integrada de Suwayomi: http://localhost:4567 (para añadir repos de extensiones e instalarlas mientras no exista nuestra UI)
+- WebUI integrada de Suwayomi: http://localhost:4567 (útil para depurar; los repos y extensiones se gestionan desde la pantalla Extensiones de la app)
 
 Frontend:
 
@@ -53,5 +53,5 @@ Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se pu
 - [x] Ficha de manga · Detalles, capítulos con acciones de leído/marcador, biblioteca y categorías, actualización desde la fuente
 - [ ] Biblioteca · Gestión de categorías (crear, renombrar, borrar)
 - [x] Explorar · Fuentes por idioma, catálogo (populares / recientes / búsqueda) con scroll infinito y búsqueda global
-- [ ] Extensiones · Repositorios, instalar / actualizar / desinstalar
+- [x] Extensiones · Repositorios, instalar / actualizar / desinstalar, filtros de idioma y +18
 - [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64

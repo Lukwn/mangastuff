@@ -110,6 +110,15 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Al añadir/quitar un manga de la biblioteca se parchea su marca «En biblioteca» en los catálogos cacheados (`setInLibraryInCatalogs`) sin volver a consultar la fuente.
 - En dev, `StrictMode` monta dos veces: React Query aborta y repite la primera petición, así que cada scraping se hace dos veces. En producción no pasa (verificado con `pnpm preview`).
 
+## Extensiones (`web/src/features/extensions/`)
+
+- `Extensions` trae **todas** las extensiones (instaladas + índices de los repos, ~1700 con Keiyoushi) y se agrupan en cliente (`extension-utils.ts`): actualizaciones pendientes, instaladas y disponibles por idioma («Varios idiomas» primero). Búsqueda por nombre sin tildes; el filtro de idiomas (compartido con Explorar) y «Mostrar +18» (`lector.extension-settings`) solo afectan a las disponibles. Filas con `content-visibility: auto`.
+- Los índices de los repos se refrescan con `FetchExtensions` al abrir la página como mucho una vez por hora y sesión, y con «Buscar actualizaciones».
+- **Suwayomi no reconstruye la lista de extensiones al añadir o quitar un repo**: solo cambia la lista de repos. Por eso, tras `AddExtensionStore` / `RemoveExtensionStore` se lanza `FetchExtensions`, que descarta las extensiones del repo quitado y marca como `isObsolete` las instaladas que ya no están en ningún repo.
+- Instalar / actualizar / desinstalar: `UpdateExtension` con `patch: { install | update | uninstall: true }`; «Actualizar todas» usa `UpdateExtensions` en una sola petición. El estado «Instalando…» sale de `useIsMutating` por `pkgName`, así sobrevive a remontajes. Tras un cambio se actualiza la extensión en caché y se invalida `sources` (Explorar).
+- Una extensión puede añadir muchas fuentes (MangaDex: 62, una por idioma): por eso el filtro de idiomas se pliega cuando hay más de 6.
+- Los errores de Suwayomi traen la traza Java completa en `message`; `GraphQLRequestError` muestra solo la primera línea (`conciseErrorMessage`) y conserva las entradas completas en `errors`.
+
 ### Probar el lector, la biblioteca y la ficha
 
 - `node scripts/seed-test-manga.mjs` genera en `infra/data/local` (montado como fuente local de Suwayomi) el webtoon de prueba (3 capítulos, páginas de alturas distintas con la etiqueta "C1 P03"; la página 5 del capítulo 3 es apaisada para probar la detección de pliegos) y cuatro mangas pequeños con portada para la biblioteca. Para registrarlos: `fetchSourceManga(source: "0", type: POPULAR, page: 1)`, luego `fetchMangaAndChapters` y `updateMangas(patch: { inLibrary: true })`. Si una portada da 500 tras regenerar, `fetchManga` la refresca.

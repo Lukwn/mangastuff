@@ -9,17 +9,19 @@ const SPECIAL_LANGUAGES: Record<string, string> = {
   other: 'Otros',
 };
 
-const languageNames = new Intl.DisplayNames(['es'], { type: 'language' });
+// `fallback: 'none'` returns undefined for codes without a name (instead of echoing them).
+const languageNames = new Intl.DisplayNames(['es'], { type: 'language', fallback: 'none' });
+const englishLanguageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
 
 /** "es" → "español", "pt-BR" → "portugués (Brasil)", "all" → "Varios idiomas". */
 export function languageLabel(lang: string): string {
   const special = SPECIAL_LANGUAGES[lang];
   if (special) return special;
   try {
-    const name = languageNames.of(lang);
-    return name ? name.charAt(0).toUpperCase() + name.slice(1) : lang;
+    const name = languageNames.of(lang) ?? englishLanguageNames.of(lang);
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : lang.toUpperCase();
   } catch {
-    return lang; // Not a valid BCP 47 tag.
+    return lang.toUpperCase(); // Not a valid BCP 47 tag.
   }
 }
 
