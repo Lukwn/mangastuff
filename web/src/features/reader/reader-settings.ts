@@ -1,60 +1,88 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type ReadingMode = 'cascade' | 'single';
+export type ReadingMode = 'cascade' | 'single' | 'double';
 export type ReadingDirection = 'ltr' | 'rtl';
 export type CascadeWidthMode = 'fit-width' | 'max-width' | 'original';
+export type MaxWidthUnit = 'px' | '%';
 export type PagedFitMode = 'screen' | 'width' | 'height' | 'original';
+export type TapZonesMode = 'normal' | 'inverted' | 'off';
 
 /** Order used by the M key to cycle reading modes. */
-export const READING_MODES: readonly ReadingMode[] = ['cascade', 'single'];
+export const READING_MODES: readonly ReadingMode[] = ['cascade', 'single', 'double'];
 
 export const READING_MODE_LABELS: Record<ReadingMode, string> = {
   cascade: 'Cascada',
   single: 'Página simple',
+  double: 'Doble página',
 };
 
-export const MAX_WIDTH_RANGE = { min: 320, max: 1600, step: 20 } as const;
+export const MAX_WIDTH_RANGE: Record<MaxWidthUnit, { min: number; max: number; step: number }> = {
+  px: { min: 320, max: 1600, step: 20 },
+  '%': { min: 30, max: 100, step: 5 },
+};
 export const PRELOAD_AHEAD_RANGE = { min: 1, max: 8 } as const;
 
-/** Per-manga choices: a webtoon and a manga are not read the same way. */
-interface MangaReaderOverrides {
-  mode?: ReadingMode;
-  direction?: ReadingDirection;
+/**
+ * Settings a manga can override: a webtoon and a manga are not read the same way.
+ * Everything else (sizes, preload, tap zones) depends on the device and stays global.
+ */
+export interface MangaScopedSettings {
+  mode: ReadingMode;
+  direction: ReadingDirection;
+  cascadeWidthMode: CascadeWidthMode;
+  pagedFitMode: PagedFitMode;
+  /** Double page: show the first page (cover) alone so the spreads line up. */
+  coverOffset: boolean;
 }
 
-interface ReaderSettingsValues {
-  /** Used for mangas without their own choice. */
-  defaultMode: ReadingMode;
-  defaultDirection: ReadingDirection;
-  /** Keyed by manga id. */
-  mangaOverrides: Record<string, MangaReaderOverrides>;
-  cascadeWidthMode: CascadeWidthMode;
-  /** px, used when cascadeWidthMode is 'max-width'. */
+export type MangaOverrides = Partial<MangaScopedSettings>;
+export type SettingsScope = 'manga' | 'default';
+
+interface GlobalSettings {
   cascadeMaxWidth: number;
-  pagedFitMode: PagedFitMode;
+  cascadeMaxWidthPercent: number;
+  cascadeMaxWidthUnit: MaxWidthUnit;
   /** Pages decoded ahead of the current one. Higher = smoother, more RAM. */
   preloadAhead: number;
+  tapZones: TapZonesMode;
+}
+
+interface ReaderSettingsValues extends GlobalSettings {
+  defaults: MangaScopedSettings;
+  /** Keyed by manga id. */
+  mangaOverrides: Record<string, MangaOverrides>;
 }
 
 interface ReaderSettingsState extends ReaderSettingsValues {
-  setMangaMode: (mangaId: number, mode: ReadingMode) => void;
-  setMangaDirection: (mangaId: number, direction: ReadingDirection) => void;
-  setCascadeWidthMode: (mode: CascadeWidthMode) => void;
-  setCascadeMaxWidth: (px: number) => void;
-  setPagedFitMode: (mode: PagedFitMode) => void;
+  /** Writes a manga-scoped setting as this manga's override or as the global default. */
+  setScoped: <K extends keyof MangaScopedSettings>(
+    scope: SettingsScope,
+    mangaId: number,
+    key: K,
+    value: MangaScopedSettings[K],
+  ) => void;
+  resetManga: (mangaId: number) => void;
+  setCascadeMaxWidth: (value: number) => void;
+  setCascadeMaxWidthUnit: (unit: MaxWidthUnit) => void;
   setPreloadAhead: (pages: number) => void;
+  setTapZones: (mode: TapZonesMode) => void;
 }
 
-// New fields get these defaults on existing installs: persist shallow-merges stored state.
 const DEFAULTS: ReaderSettingsValues = {
-  defaultMode: 'cascade',
-  defaultDirection: 'rtl',
+  defaults: {
+    mode: 'cascade',
+    direction: 'rtl',
+    cascadeWidthMode: 'max-width',
+    pagedFitMode: 'screen',
+    coverOffset: true,
+  },
   mangaOverrides: {},
-  cascadeWidthMode: 'max-width',
   cascadeMaxWidth: 800,
-  pagedFitMode: 'screen',
+  cascadeMaxWidthPercent: 70,
+  cascadeMaxWidthUnit: 'px',
   preloadAhead: 3,
+  tapZones: 'normal',
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -63,37 +91,82 @@ export const useReaderSettings = create<ReaderSettingsState>()(
   persist(
     (set) => ({
       ...DEFAULTS,
-      setMangaMode: (mangaId, mode) =>
-        set((state) => ({
-          mangaOverrides: { ...state.mangaOverrides, [mangaId]: { ...state.mangaOverrides[mangaId], mode } },
-        })),
-      setMangaDirection: (mangaId, direction) =>
-        set((state) => ({
-          mangaOverrides: { ...state.mangaOverrides, [mangaId]: { ...state.mangaOverrides[mangaId], direction } },
-        })),
-      setCascadeWidthMode: (cascadeWidthMode) => set({ cascadeWidthMode }),
-      setCascadeMaxWidth: (px) =>
-        set({ cascadeMaxWidth: clamp(Math.round(px), MAX_WIDTH_RANGE.min, MAX_WIDTH_RANGE.max) }),
-      setPagedFitMode: (pagedFitMode) => set({ pagedFitMode }),
+      setScoped: (scope, mangaId, key, value) =>
+        set((state) =>
+          scope === 'default'
+            ? { defaults: { ...state.defaults, [key]: value } }
+            : {
+                mangaOverrides: {
+                  ...state.mangaOverrides,
+                  [mangaId]: { ...state.mangaOverrides[mangaId], [key]: value },
+                },
+              },
+        ),
+      resetManga: (mangaId) =>
+        set((state) => {
+          const rest = { ...state.mangaOverrides };
+          delete rest[mangaId];
+          return { mangaOverrides: rest };
+        }),
+      setCascadeMaxWidth: (value) =>
+        set((state) => {
+          const range = MAX_WIDTH_RANGE[state.cascadeMaxWidthUnit];
+          const clamped = clamp(Math.round(value), range.min, range.max);
+          return state.cascadeMaxWidthUnit === 'px'
+            ? { cascadeMaxWidth: clamped }
+            : { cascadeMaxWidthPercent: clamped };
+        }),
+      setCascadeMaxWidthUnit: (cascadeMaxWidthUnit) => set({ cascadeMaxWidthUnit }),
       setPreloadAhead: (pages) =>
         set({ preloadAhead: clamp(Math.round(pages), PRELOAD_AHEAD_RANGE.min, PRELOAD_AHEAD_RANGE.max) }),
+      setTapZones: (tapZones) => set({ tapZones }),
     }),
-    { name: 'lector.reader-settings', version: 1 },
+    {
+      name: 'lector.reader-settings',
+      version: 2,
+      migrate: (persisted, version) => migrateSettings(persisted, version),
+    },
   ),
 );
 
-/** Effective reading mode and direction for a manga (its override or the defaults). */
-export function useMangaReaderConfig(mangaId: number): { mode: ReadingMode; direction: ReadingDirection } {
-  const override = useReaderSettings((state) => state.mangaOverrides[mangaId]);
-  const defaultMode = useReaderSettings((state) => state.defaultMode);
-  const defaultDirection = useReaderSettings((state) => state.defaultDirection);
+/** v1 kept mode/direction defaults flat and the per-mode settings global. */
+function migrateSettings(persisted: unknown, version: number): ReaderSettingsValues {
+  if (typeof persisted !== 'object' || persisted === null) return DEFAULTS;
+  const old = persisted as Record<string, unknown>;
+  if (version >= 2) return { ...DEFAULTS, ...(old as Partial<ReaderSettingsValues>) };
+  const pick = <T>(key: string, fallback: T): T => (old[key] === undefined ? fallback : (old[key] as T));
   return {
-    mode: override?.mode ?? defaultMode,
-    direction: override?.direction ?? defaultDirection,
+    ...DEFAULTS,
+    defaults: {
+      mode: pick('defaultMode', DEFAULTS.defaults.mode),
+      direction: pick('defaultDirection', DEFAULTS.defaults.direction),
+      cascadeWidthMode: pick('cascadeWidthMode', DEFAULTS.defaults.cascadeWidthMode),
+      pagedFitMode: pick('pagedFitMode', DEFAULTS.defaults.pagedFitMode),
+      coverOffset: DEFAULTS.defaults.coverOffset,
+    },
+    mangaOverrides: pick('mangaOverrides', DEFAULTS.mangaOverrides),
+    cascadeMaxWidth: pick('cascadeMaxWidth', DEFAULTS.cascadeMaxWidth),
+    preloadAhead: pick('preloadAhead', DEFAULTS.preloadAhead),
   };
+}
+
+/** Effective manga-scoped settings: the manga's overrides on top of the defaults. */
+export function useMangaSettings(mangaId: number): MangaScopedSettings {
+  const defaults = useReaderSettings((state) => state.defaults);
+  const overrides = useReaderSettings((state) => state.mangaOverrides[mangaId]);
+  return { ...defaults, ...overrides };
 }
 
 export function nextReadingMode(mode: ReadingMode): ReadingMode {
   const index = READING_MODES.indexOf(mode);
   return READING_MODES[(index + 1) % READING_MODES.length] ?? 'cascade';
+}
+
+/** CSS max-width of the cascade column, or undefined when not limited. */
+export function useCascadeMaxWidthCss(widthMode: CascadeWidthMode): string | undefined {
+  const unit = useReaderSettings((state) => state.cascadeMaxWidthUnit);
+  const px = useReaderSettings((state) => state.cascadeMaxWidth);
+  const percent = useReaderSettings((state) => state.cascadeMaxWidthPercent);
+  if (widthMode !== 'max-width') return undefined;
+  return unit === 'px' ? `${px}px` : `${percent}%`;
 }

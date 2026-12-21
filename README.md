@@ -47,6 +47,7 @@ Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se pu
 - [x] Frontend · Scaffold (Vite + React + Tailwind + PWA, router, cliente GraphQL)
 - [x] Lector · Modo cascada vertical (precarga acotada, progreso sincronizado, capítulo siguiente instantáneo)
 - [x] Lector · Página simple LTR/RTL (tecla M para cambiar de modo, modo y dirección por manga)
-- [ ] Lector · Doble página (LTR/RTL, offset de portada), zonas táctiles configurables
+- [x] Lector · Doble página (LTR/RTL, portada sola, páginas apaisadas solas), zonas táctiles configurables
+- [x] Lector · Ajustes por defecto + por manga, *scrubber*, selector de capítulo, Esc, transición al capítulo anterior
 - [ ] Frontend: biblioteca, búsqueda, ficha
 - [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64

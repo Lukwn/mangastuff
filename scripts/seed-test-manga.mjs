@@ -20,6 +20,9 @@ const MANGA_TITLE = 'Webtoon de prueba';
 const CHAPTER_PAGE_COUNTS = [12, 8, 10];
 const PAGE_WIDTH = 720;
 const PAGE_HEIGHTS = [1600, 2200, 1100, 2800, 1800, 1400, 2500, 1200];
+/** Landscape pages (a two-page spread in the scan), as "chapter-page": tests spread detection. */
+const WIDE_PAGES = new Set(['3-5']);
+const WIDE_PAGE_SIZE = { width: 1440, height: 1000 };
 
 // 5x7 bitmap glyphs, one string per row ('#' = pixel on).
 const GLYPHS = {
@@ -107,8 +110,9 @@ function drawText(rgb, width, text, originX, originY, scale) {
 }
 
 function renderPage(chapter, page, globalIndex) {
-  const width = PAGE_WIDTH;
-  const height = PAGE_HEIGHTS[globalIndex % PAGE_HEIGHTS.length];
+  const wide = WIDE_PAGES.has(`${chapter}-${page}`);
+  const width = wide ? WIDE_PAGE_SIZE.width : PAGE_WIDTH;
+  const height = wide ? WIDE_PAGE_SIZE.height : PAGE_HEIGHTS[globalIndex % PAGE_HEIGHTS.length];
   const hue = (globalIndex * 47) % 360;
   const rgb = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y++) {

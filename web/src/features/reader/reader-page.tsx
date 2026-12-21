@@ -1,16 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
+import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import {
   chapterPagesQueryOptions,
   chapterQueryOptions,
   findAdjacentChapters,
   mangaChaptersQueryOptions,
 } from './reader-queries';
+import { isStartAtEndState } from './reader-location';
 import { ReaderSession } from './reader-session';
 
 export function ReaderPage() {
   const params = useParams();
+  const location = useLocation();
   const mangaId = Number(params.mangaId);
   const chapterId = Number(params.chapterId);
   const validIds = Number.isInteger(mangaId) && Number.isInteger(chapterId);
@@ -65,9 +68,13 @@ export function ReaderPage() {
       chapter={chapter}
       pages={pagesQuery.data}
       adjacent={adjacent}
+      chapters={chaptersQuery.data ?? NO_CHAPTERS}
+      startAtEnd={isStartAtEndState(location.state)}
     />
   );
 }
+
+const NO_CHAPTERS: readonly ChapterListItemFragment[] = [];
 
 function ReaderStatus({ mangaId, children }: { mangaId: number | null; children: ReactNode }) {
   return (

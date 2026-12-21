@@ -11,12 +11,14 @@ interface ReaderKeyboardHandlers {
   last: () => void;
   toggleFullscreen: () => void;
   cycleMode: () => void;
+  escape: () => void;
 }
 
 /**
  * Reader shortcuts: ← / A and → / D = left / right, Space / PageDown = next,
  * Shift+Space / PageUp = previous, Home / End = first / last page, F = fullscreen,
- * M = next reading mode. ↑/↓ keep the browser's fine-grained scroll.
+ * M = next reading mode, Esc = close panel / leave. ↑/↓ keep the browser's fine-grained
+ * scroll.
  */
 export function useReaderKeyboard(handlers: ReaderKeyboardHandlers) {
   const handlersRef = useRef(handlers);
@@ -27,6 +29,12 @@ export function useReaderKeyboard(handlers: ReaderKeyboardHandlers) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      // Esc works even from a focused slider or select (e.g. inside the settings panel).
+      if (event.key === 'Escape') {
+        handlersRef.current.escape();
+        event.preventDefault();
+        return;
+      }
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       // Space on a focused button should still press it.

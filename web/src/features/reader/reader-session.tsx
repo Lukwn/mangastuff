@@ -1,18 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import { CascadeReader } from './cascade/cascade-reader';
 import { ChapterEndPanel } from './chapter-end-panel';
 import { toggleFullscreen } from './fullscreen';
-import { SinglePageReader } from './paged/single-page-reader';
+import { PagedReader } from './paged/paged-reader';
 import { ReaderChrome } from './reader-chrome';
+import type { ReaderLocationState } from './reader-location';
 import { type AdjacentChapters, chapterPagesQueryOptions } from './reader-queries';
 import {
   READING_MODE_LABELS,
   type ReadingMode,
   nextReadingMode,
-  useMangaReaderConfig,
+  useMangaSettings,
   useReaderSettings,
 } from './reader-settings';
 import { type ReaderViewHandle, sideToDelta } from './reader-view';
@@ -21,9 +22,11 @@ import { useReaderKeyboard } from './use-reader-keyboard';
 import { useReaderProgress } from './use-reader-progress';
 
 /** Pages before the end at which the next chapter starts warming up. */
-const NEXT_CHAPTER_PREFETCH_THRESHOLD = 3;
+const NEXT_CHAPTER_PREFETCH_THRESHOLD = 4;
 /** First pages of the next chapter decoded in advance. */
 const NEXT_CHAPTER_WARM_PAGES = 2;
+/** Paged modes: on the first pages, the previous chapter's last page is warmed up. */
+const PREVIOUS_CHAPTER_PREFETCH_THRESHOLD = 1;
 const MODE_TOAST_MS = 1200;
 const NO_URLS: readonly string[] = [];
 
@@ -33,24 +36,44 @@ interface ReaderSessionProps {
   chapter: ChapterListItemFragment;
   pages: readonly string[];
   adjacent: AdjacentChapters;
+  chapters: readonly ChapterListItemFragment[];
+  /** Open at the last page (coming back from the start of the next chapter). */
+  startAtEnd: boolean;
 }
 
 /** One chapter being read. Mounted with key=chapterId, so all state resets per chapter. */
-export function ReaderSession({ mangaId, mangaTitle, chapter, pages, adjacent }: ReaderSessionProps) {
+export function ReaderSession({
+  mangaId,
+  mangaTitle,
+  chapter,
+  pages,
+  adjacent,
+  chapters,
+  startAtEnd,
+}: ReaderSessionProps) {
   const navigate = useNavigate();
-  const { mode, direction } = useMangaReaderConfig(mangaId);
-  const setMangaMode = useReaderSettings((state) => state.setMangaMode);
+  const settings = useMangaSettings(mangaId);
+  const setScoped = useReaderSettings((state) => state.setScoped);
 
-  const [initialPage] = useState(() => (chapter.isRead ? 0 : chapter.lastPageRead));
-  const [currentPage, setCurrentPage] = useState(initialPage);
+  const [initialPage] = useState(() =>
+    startAtEnd ? Math.max(pages.length - 1, 0) : chapter.isRead ? 0 : chapter.lastPageRead,
+  );
+  // Last visible page drives progress; the first one only the indicator (double page).
+  const [visible, setVisible] = useState({ first: initialPage, last: initialPage });
+  const currentPage = visible.last;
+  const handlePageChange = useCallback((last: number, first: number = last) => {
+    setVisible((current) => (current.first === first && current.last === last ? current : { first, last }));
+  }, []);
+
   const [settingsOpen, setSettingsOpen] = useState(false);
   const chrome = useAutoHide(settingsOpen);
 
   // A mode change remounts the view at the page being read (state adjusted during render).
+  const mode = settings.mode;
   const [view, setView] = useState<{ mode: ReadingMode; startPage: number }>({ mode, startPage: initialPage });
   const [modeToast, setModeToast] = useState<{ mode: ReadingMode; id: number } | null>(null);
   if (view.mode !== mode) {
-    setView({ mode, startPage: currentPage });
+    setView({ mode, startPage: visible.first });
     setModeToast({ mode, id: (modeToast?.id ?? 0) + 1 });
   }
   useEffect(() => {
@@ -68,20 +91,37 @@ export function ReaderSession({ mangaId, mangaTitle, chapter, pages, adjacent }:
     initiallyRead: chapter.isRead,
   });
 
-  // Near the end: resolve the next chapter's page list and decode its first pages,
-  // so "next chapter" is instant.
+  const paged = view.mode !== 'cascade';
+
+  // Near the end: resolve the next chapter's page list and decode its first pages, so
+  // "next chapter" is instant. Paged modes do the same backwards on the first page.
   const nearEnd = pages.length > 0 && currentPage >= pages.length - NEXT_CHAPTER_PREFETCH_THRESHOLD;
+  const nearStart = paged && visible.first < PREVIOUS_CHAPTER_PREFETCH_THRESHOLD;
   const nextPages = useQuery({
     ...chapterPagesQueryOptions(adjacent.next?.id ?? -1),
     enabled: nearEnd && adjacent.next !== undefined,
   });
-  const extraPreloadUrls = useMemo(
-    () => (nearEnd && nextPages.data ? nextPages.data.slice(0, NEXT_CHAPTER_WARM_PAGES) : NO_URLS),
-    [nearEnd, nextPages.data],
+  const previousPages = useQuery({
+    ...chapterPagesQueryOptions(adjacent.previous?.id ?? -1),
+    enabled: nearStart && adjacent.previous !== undefined,
+  });
+  const extraPreloadUrls = useMemo(() => {
+    const urls: string[] = [];
+    if (nearEnd && nextPages.data) urls.push(...nextPages.data.slice(0, NEXT_CHAPTER_WARM_PAGES));
+    if (nearStart && previousPages.data) urls.push(...previousPages.data.slice(-1));
+    return urls.length > 0 ? urls : NO_URLS;
+  }, [nearEnd, nextPages.data, nearStart, previousPages.data]);
+
+  const goToChapter = useCallback(
+    (target: Pick<ChapterListItemFragment, 'id'>, atEnd = false) => {
+      const state: ReaderLocationState | undefined = atEnd ? { startAt: 'end' } : undefined;
+      void navigate(`/manga/${mangaId}/chapter/${target.id}`, { replace: true, state });
+    },
+    [navigate, mangaId],
   );
 
   // Cascade reads top to bottom: only paged modes follow the reading direction.
-  const rtl = view.mode !== 'cascade' && direction === 'rtl';
+  const rtl = paged && settings.direction === 'rtl';
   const viewRef = useRef<ReaderViewHandle>(null);
   useReaderKeyboard({
     left: () => viewRef.current?.step(sideToDelta('left', rtl)),
@@ -91,7 +131,11 @@ export function ReaderSession({ mangaId, mangaTitle, chapter, pages, adjacent }:
     first: () => viewRef.current?.goToPage(0),
     last: () => viewRef.current?.goToPage(pages.length - 1),
     toggleFullscreen,
-    cycleMode: () => setMangaMode(mangaId, nextReadingMode(mode)),
+    cycleMode: () => setScoped('manga', mangaId, 'mode', nextReadingMode(mode)),
+    escape: () => {
+      if (settingsOpen) setSettingsOpen(false);
+      else void navigate(`/manga/${mangaId}`);
+    },
   });
 
   // We position the page ourselves; disable browser scroll restoration and anchoring.
@@ -113,12 +157,14 @@ export function ReaderSession({ mangaId, mangaTitle, chapter, pages, adjacent }:
   const endPanel = <ChapterEndPanel mangaId={mangaId} chapterName={chapter.name} next={adjacent.next} />;
 
   return (
-    <div className={chrome.visible ? '' : 'cursor-none'}>
+    <div className={`bg-black ${chrome.visible ? '' : 'cursor-none'}`}>
       <ReaderChrome
         visible={chrome.visible}
         mangaId={mangaId}
         mangaTitle={mangaTitle}
-        chapterName={chapter.name}
+        chapter={chapter}
+        chapters={chapters}
+        firstVisiblePage={visible.first}
         currentPage={currentPage}
         pageCount={pages.length}
         previous={adjacent.previous}
@@ -126,23 +172,35 @@ export function ReaderSession({ mangaId, mangaTitle, chapter, pages, adjacent }:
         rtl={rtl}
         settingsOpen={settingsOpen}
         onToggleSettings={() => setSettingsOpen((open) => !open)}
+        onSeek={(index) => {
+          chrome.show();
+          viewRef.current?.goToPage(index);
+        }}
+        onSelectChapter={(target) => goToChapter(target)}
+        onInteract={chrome.show}
       />
       {pages.length === 0 ? (
         <p className="flex min-h-dvh items-center justify-center text-sm text-neutral-500">
           Este capítulo no tiene páginas.
         </p>
-      ) : view.mode === 'single' ? (
-        <SinglePageReader
-          key="single"
+      ) : paged ? (
+        <PagedReader
+          key={view.mode}
           ref={viewRef}
           pages={pages}
           initialPage={view.startPage}
+          double={view.mode === 'double'}
+          coverOffset={settings.coverOffset}
           rtl={rtl}
+          fitMode={settings.pagedFitMode}
           extraPreloadUrls={extraPreloadUrls}
-          onPageChange={setCurrentPage}
+          onPageChange={handlePageChange}
           onToggleChrome={toggleChrome}
           onPastEnd={() => {
-            if (adjacent.next) void navigate(`/manga/${mangaId}/chapter/${adjacent.next.id}`, { replace: true });
+            if (adjacent.next) goToChapter(adjacent.next);
+          }}
+          onBeforeStart={() => {
+            if (adjacent.previous) goToChapter(adjacent.previous, true);
           }}
           endPanel={endPanel}
         />
@@ -151,9 +209,10 @@ export function ReaderSession({ mangaId, mangaTitle, chapter, pages, adjacent }:
           key="cascade"
           ref={viewRef}
           pages={pages}
+          widthMode={settings.cascadeWidthMode}
           initialPage={view.startPage}
           extraPreloadUrls={extraPreloadUrls}
-          onPageChange={setCurrentPage}
+          onPageChange={handlePageChange}
           onToggleChrome={toggleChrome}
           footer={endPanel}
         />

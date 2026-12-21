@@ -11,9 +11,10 @@ import {
   useState,
 } from 'react';
 import type { ImageSize } from '../image-preloader';
-import { useReaderSettings } from '../reader-settings';
+import { type CascadeWidthMode, useCascadeMaxWidthCss, useReaderSettings } from '../reader-settings';
 import type { ReaderViewHandle } from '../reader-view';
 import { scrollByScreen } from '../scroll';
+import { isControlTarget, resolveTapZone } from '../tap-zones';
 import { usePreloadedImages } from '../use-preloaded-images';
 import { CascadePage } from './cascade-page';
 
@@ -27,6 +28,7 @@ const ANCHOR_TOLERANCE_PX = 1;
 interface CascadeReaderProps {
   ref?: Ref<ReaderViewHandle>;
   pages: readonly string[];
+  widthMode: CascadeWidthMode;
   initialPage: number;
   /** Lower-priority URLs to warm up (e.g. first pages of the next chapter). */
   extraPreloadUrls: readonly string[];
@@ -43,14 +45,15 @@ interface CascadeReaderProps {
 export function CascadeReader({
   ref,
   pages,
+  widthMode,
   initialPage,
   extraPreloadUrls,
   onPageChange,
   onToggleChrome,
   footer,
 }: CascadeReaderProps) {
-  const widthMode = useReaderSettings((state) => state.cascadeWidthMode);
-  const maxWidth = useReaderSettings((state) => state.cascadeMaxWidth);
+  const maxWidth = useCascadeMaxWidthCss(widthMode);
+  const tapZones = useReaderSettings((state) => state.tapZones);
   const preloadAhead = useReaderSettings((state) => state.preloadAhead);
 
   const [initialIndex] = useState(() => Math.min(Math.max(initialPage, 0), Math.max(pages.length - 1, 0)));
@@ -185,18 +188,17 @@ export function CascadeReader({
     [pages.length],
   );
 
-  // Tap zones: top 30% = previous screen, bottom 30% = next screen, middle = controls.
+  // Tap zones (thirds): sides scroll a screen back / forward, middle = controls.
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest('button, a')) return;
-    const position = event.clientY / window.innerHeight;
-    if (position < 0.3) scrollByScreen(-1);
-    else if (position > 0.7) scrollByScreen(1);
-    else onToggleChrome();
+    if (isControlTarget(event.target)) return;
+    const action = resolveTapZone(event.clientX, window.innerWidth, tapZones, false);
+    if (action === 'menu') onToggleChrome();
+    else scrollByScreen(action === 'next' ? 1 : -1);
   };
 
   return (
     <div onClick={handleClick}>
-      <div className="mx-auto" style={{ maxWidth: widthMode === 'max-width' ? `${maxWidth}px` : undefined }}>
+      <div className="mx-auto" style={{ maxWidth }}>
         {pages.map((url, index) => (
           <CascadePage
             key={url}

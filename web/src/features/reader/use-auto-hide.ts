@@ -6,6 +6,8 @@ const SCROLL_HIDE_THRESHOLD_PX = 40;
 /** Mouse within this distance of the top/bottom edge reveals the controls (desktop). */
 const EDGE_REVEAL_PX = 96;
 const MOUSE_THROTTLE_MS = 250;
+/** After `show()`, scrolling does not hide the controls (e.g. scroll caused by the scrubber). */
+const SHOW_SCROLL_GRACE_MS = 600;
 
 /**
  * Reader controls visibility: visible at start, auto-hide after inactivity, hidden on
@@ -16,8 +18,10 @@ export function useAutoHide(pinned: boolean) {
   const [visible, setVisible] = useState(true);
   const [interaction, setInteraction] = useState(0);
   const lastMouseReveal = useRef(0);
+  const scrollHideBlockedUntil = useRef(0);
 
   const show = useCallback(() => {
+    scrollHideBlockedUntil.current = performance.now() + SHOW_SCROLL_GRACE_MS;
     setVisible(true);
     setInteraction((count) => count + 1);
   }, []);
@@ -37,6 +41,10 @@ export function useAutoHide(pinned: boolean) {
     if (pinned) return;
     let lastY = window.scrollY;
     const onScroll = () => {
+      if (performance.now() < scrollHideBlockedUntil.current) {
+        lastY = window.scrollY;
+        return;
+      }
       if (Math.abs(window.scrollY - lastY) > SCROLL_HIDE_THRESHOLD_PX) {
         lastY = window.scrollY;
         setVisible(false);
