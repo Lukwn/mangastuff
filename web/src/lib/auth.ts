@@ -126,6 +126,7 @@ export function refreshAccessToken(): Promise<string | null> {
     try {
       response = await fetch(GRAPHQL_ENDPOINT, {
         method: 'POST',
+        credentials: 'omit',
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/graphql-response+json, application/json',
@@ -177,6 +178,7 @@ async function requestLoginTokens(
   try {
     response = await fetch(GRAPHQL_ENDPOINT, {
       method: 'POST',
+      credentials: 'omit',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/graphql-response+json, application/json',
