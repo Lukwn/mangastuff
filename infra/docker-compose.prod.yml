@@ -1,0 +1,88 @@
+# Production stack for the Oracle VM (ARM64): Suwayomi + Byparr + Caddy (SPA + /api).
+#
+#   cp infra/.env.example infra/.env        # then adjust
+#   docker compose -f infra/docker-compose.prod.yml up -d --build
+#   sudo tailscale serve --bg http://127.0.0.1:8080   # HTTPS on https://<vm>.<tailnet>.ts.net
+#
+# Full guide: docs/despliegue.md
+#
+# Security: no HTTP auth on purpose. Nothing is published to the internet: every port
+# binds to the VM's loopback, and the only way in is `tailscale serve` (tailnet only).
+# All images are multi-arch (amd64 + arm64): no `platform:` pin.
+
+name: lector-manga-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+      args:
+        NODE_TAG: ${NODE_TAG:-26.15.1-trixie-slim}
+        CADDY_TAG: ${CADDY_TAG:-2.11.4-alpine}
+    image: lector-manga-web:local
+    restart: unless-stopped
+    depends_on:
+      - suwayomi
+    ports:
+      # Target of `tailscale serve`. Loopback only.
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *default-logging
+
+  suwayomi:
+    image: ghcr.io/suwayomi/suwayomi-server:${SUWAYOMI_TAG:-v2.4.2373}
+    restart: unless-stopped
+    depends_on:
+      - byparr
+    ports:
+      # Not needed by the app (Caddy reaches it over the compose network). Kept on the
+      # VM's loopback for maintenance through an SSH tunnel (see the guide).
+      - "127.0.0.1:${SUWAYOMI_PORT:-4567}:4567"
+    environment:
+      # NOTE: every variable set here OVERRIDES the matching server.conf setting on each
+      # start. Only set what we want to own.
+      TZ: ${TZ:-Europe/Madrid}
+      AUTH_MODE: none
+      FLARESOLVERR_ENABLED: "true"
+      FLARESOLVERR_URL: http://byparr:8191
+      FLARESOLVERR_TIMEOUT: ${FLARESOLVERR_TIMEOUT:-60}
+      # Our app replaces the bundled WebUI; enable it temporarily for maintenance only.
+      WEB_UI_ENABLED: ${WEB_UI_ENABLED:-false}
+      KCEF_ENABLED: ${KCEF_ENABLED:-true}
+      EXTENSION_STORES: ${EXTENSION_STORES:-}
+      JAVA_TOOL_OPTIONS: ${SUWAYOMI_JAVA_TOOL_OPTIONS:-}
+    volumes:
+      # Database, extensions, downloads and Suwayomi's own daily backups (backups/).
+      - suwayomi-data:/home/suwayomi/.local/share/Tachidesk
+      # Local source: folders / CBZ copied here show up as "Local source". Git-ignored.
+      - ./data/local:/home/suwayomi/.local/share/Tachidesk/local
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4567"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+    logging: *default-logging
+
+  byparr:
+    image: ghcr.io/thephaseless/byparr:${BYPARR_TAG:-2.0.1}
+    restart: unless-stopped
+    # Not published: only Suwayomi talks to it.
+    shm_size: "1gb"
+    tmpfs:
+      - /tmp:exec,mode=1777,size=1G
+    logging: *default-logging
+
+volumes:
+  suwayomi-data:

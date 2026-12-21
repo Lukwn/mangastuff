@@ -40,6 +40,10 @@ node scripts/seed-test-manga.mjs
 
 Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se publica: solo Suwayomi lo usa por la red interna de Compose.
 
+## Producción
+
+Despliegue en la VM ARM64 con Tailscale: [docs/despliegue.md](docs/despliegue.md).
+
 ## Estado
 
 - [x] Fase 1 · Arquitectura, `CLAUDE.md`, compose de desarrollo
@@ -54,4 +58,4 @@ Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se pu
 - [ ] Biblioteca · Gestión de categorías (crear, renombrar, borrar)
 - [x] Explorar · Fuentes por idioma, catálogo (populares / recientes / búsqueda) con scroll infinito y búsqueda global
 - [x] Extensiones · Repositorios, instalar / actualizar / desinstalar, filtros de idioma y +18
-- [ ] Producción: compose prod + Caddy + `tailscale serve` en la VM ARM64
+- [x] Producción · Compose prod (SPA compilada en una imagen Caddy + proxy `/api`), `tailscale serve`, copias de seguridad: guía en [docs/despliegue.md](docs/despliegue.md)

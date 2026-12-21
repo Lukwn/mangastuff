@@ -5,7 +5,10 @@ Lector web de manga **privado y autohospedado**. Backend: **Suwayomi-Server** (r
 ## Estructura
 
 ```
-infra/   Docker Compose (Suwayomi + Byparr), .env.example; más adelante prod + Caddy
+infra/   Docker Compose dev (Suwayomi + Byparr) y prod (+ Caddy), .env.example
+  web.Dockerfile / caddy/Caddyfile  imagen prod: compila la SPA y la sirve con Caddy (+ proxy /api)
+  scripts/backup.sh                 copias de Suwayomi fuera del volumen (ver docs/despliegue.md)
+docs/    despliegue.md: guía de la VM (Docker, Tailscale, actualizaciones, copias)
 web/     Frontend (Vite + React + TS, PWA)
   codegen.schema.ts / codegen.ts    introspección / generación de tipos
   pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build
@@ -137,7 +140,10 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 ## Infra
 
 - Solo imágenes con manifiesto **`linux/arm64`** (comprobar con `docker manifest inspect <img>:<tag>` antes de añadir/subir una). No fijar `platform:` en el compose.
-- Tags de imagen **fijados** en `infra/.env` (`SUWAYOMI_TAG`, `BYPARR_TAG`), nunca `latest`.
+- Tags de imagen **fijados**, nunca `latest`: `SUWAYOMI_TAG` y `BYPARR_TAG` como valor por defecto en los compose (y en `.env.example`); `NODE_TAG`, `CADDY_TAG` y la versión de pnpm en `infra/web.Dockerfile`. Al subir uno, actualizarlo en todos los sitios.
+- **Producción** (`infra/docker-compose.prod.yml`, proyecto `lector-manga-prod`): `web` (Caddy con la SPA compilada en la imagen) en `127.0.0.1:8080` → `tailscale serve`. Suwayomi con la WebUI desactivada y en `127.0.0.1:4567` solo para mantenimiento por túnel SSH. En la VM, `infra/.env` contiene solo overrides: las versiones viajan con el código para que app y esquema no se desincronicen.
+- **Caddy:** `/assets/*` con caché inmutable y 404 si no existe (nunca caer a `index.html`: un cliente antiguo pidiendo un chunk viejo se quedaría con HTML cacheado un año); todo lo demás con `no-cache`. Los matchers de `header` ven la ruta original, no la reescrita por `try_files`.
+- **Copias:** Suwayomi escribe un `.tachibk` diario en `backups/` de su volumen (14 días); `infra/scripts/backup.sh` lo saca del volumen y con `--full` archiva el volumen parando Suwayomi (un `trap` lo vuelve a arrancar aunque falle).
 - Variables de entorno de Suwayomi **sobrescriben** su `server.conf` en cada arranque: definir solo las que el proyecto quiere controlar.
 - Secretos y configuración local en `infra/.env` (ignorado por git). Nunca commitear `.env`.
 - Ficheros de infra con finales de línea LF (ver `.gitattributes`).
@@ -149,6 +155,10 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 docker compose -f infra/docker-compose.yml up -d
 docker compose -f infra/docker-compose.yml logs -f suwayomi
 docker compose -f infra/docker-compose.yml down
+
+# Producción (en la VM; ver docs/despliegue.md)
+docker compose -f infra/docker-compose.prod.yml up -d --build
+infra/scripts/backup.sh [--full] [DEST]
 
 # Frontend (desde web/)
 pnpm install

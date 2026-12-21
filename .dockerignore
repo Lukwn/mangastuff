@@ -1,0 +1,12 @@
+# Build context for infra/web.Dockerfile is the repo root: send only what it needs.
+**/node_modules
+**/dist
+**/dev-dist
+**/*.tsbuildinfo
+web/src/graphql/generated
+.git
+infra/data
+infra/.env
+**/.env
+scripts
+*.md

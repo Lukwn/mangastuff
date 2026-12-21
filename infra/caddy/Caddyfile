@@ -1,0 +1,48 @@
+# Plain HTTP on :80 inside the container, published on the VM's loopback only.
+# HTTPS is terminated by `tailscale serve` on the host (*.ts.net certificate), so Caddy
+# must not try to obtain certificates itself.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	encode zstd gzip
+
+	# Suwayomi: GraphQL (+ websocket subscriptions) and the image URLs it returns.
+	# No timeouts on purpose: scraping a slow source or solving Cloudflare can take long.
+	handle /api/* {
+		reverse_proxy suwayomi:4567
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+
+	# Hashed build assets never change. A missing one (an old client asking for a chunk
+	# of a previous build) must 404, never fall back to index.html with a year of cache.
+	handle /assets/* {
+		root * /srv
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# The SPA. Everything here (index.html for every client route, sw.js, manifest,
+	# icons) is revalidated on each load, cheap with ETag, so clients never keep an old
+	# app shell or service worker.
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		# Client-side routes (/manga/12, /browse/search?q=…) fall back to the app shell.
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+		level WARN
+	}
+}

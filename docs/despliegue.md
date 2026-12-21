@@ -1,0 +1,206 @@
+# Despliegue en la VM (Oracle Cloud ARM64 + Tailscale)
+
+Guía para poner el lector en la VM de Oracle (Ampere A1, 2 OCPU / 12 GB, Ubuntu) y usarlo desde la tablet o el móvil por Tailscale, con HTTPS y como PWA instalable.
+
+```
+tablet / móvil ── tailnet ──► tailscale serve (HTTPS *.ts.net, en la VM)
+                                   │
+                                   ▼ http://127.0.0.1:8080
+                              Caddy (contenedor web)
+                              ├─ /api/*  ─► Suwayomi :4567 ─► Byparr (Cloudflare)
+                              └─ resto   ─► SPA (dist/ compilado en la imagen)
+```
+
+- **Nada queda expuesto a internet.** Los puertos se publican solo en `127.0.0.1` de la VM. La única entrada es `tailscale serve`, accesible solo desde tu tailnet.
+- **Sin autenticación HTTP**: la barrera es el tailnet.
+- La SPA se compila **dentro de Docker** (`infra/web.Dockerfile`), así que en la VM no hace falta Node.
+- Todas las imágenes publican `linux/arm64`. Si cambias alguna, compruébalo antes con `docker manifest inspect`.
+
+## 1. Preparar la VM
+
+Con Ubuntu 22.04 o 24.04 (imagen ARM de Oracle):
+
+```bash
+sudo apt-get update && sudo apt-get -y upgrade
+sudo timedatectl set-timezone Europe/Madrid
+```
+
+### Docker Engine + Compose
+
+Sigue la guía oficial (<https://docs.docker.com/engine/install/ubuntu/>). En resumen:
+
+```bash
+sudo apt-get install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker "$USER"   # cierra la sesión SSH y vuelve a entrar
+docker version && docker compose version
+```
+
+### Tailscale
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --ssh        # --ssh es opcional: SSH por el tailnet, sin abrir el 22
+```
+
+En la consola de administración de Tailscale (<https://login.tailscale.com/admin/dns>) activa **MagicDNS** y **HTTPS Certificates**. Sin esto, `tailscale serve` no puede servir HTTPS.
+
+**Firewall de Oracle:** no hace falta abrir ningún puerto de entrada. Tailscale solo usa conexiones salientes. Si usas Tailscale SSH, puedes incluso cerrar el 22 en la *security list* (después de comprobar que entras por el tailnet).
+
+## 2. Código
+
+El repositorio es privado, así que la VM necesita una **deploy key** de solo lectura:
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/mangastuff_deploy
+cat ~/.ssh/mangastuff_deploy.pub
+```
+
+Añade esa clave pública en GitHub: repositorio → *Settings* → *Deploy keys* → *Add deploy key*, sin permiso de escritura. Después:
+
+```bash
+cat >> ~/.ssh/config <<'EOF'
+Host github-mangastuff
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/mangastuff_deploy
+  IdentitiesOnly yes
+EOF
+git clone github-mangastuff:Lukwn/mangastuff.git ~/mangastuff
+cd ~/mangastuff
+```
+
+Cuando el repositorio sea público basta con `git clone https://github.com/Lukwn/mangastuff.git`.
+
+## 3. Configuración
+
+El compose de producción ya trae valores por defecto para todo, y las **versiones de imagen viajan con el código**. Por eso en la VM **no copies `.env.example`**: si fijas `SUWAYOMI_TAG` en `.env`, un `git pull` que suba de versión (con su esquema GraphQL regenerado) dejaría la app y el servidor desincronizados.
+
+Crea `infra/.env` solo con lo que quieras cambiar. Puede estar vacío:
+
+```bash
+touch infra/.env
+# Ejemplos opcionales:
+# echo 'TZ=Europe/Madrid' >> infra/.env
+# echo 'HTTP_PORT=8080' >> infra/.env
+```
+
+## 4. Arrancar
+
+```bash
+docker compose -f infra/docker-compose.prod.yml up -d --build
+docker compose -f infra/docker-compose.prod.yml ps
+```
+
+- El primer build tarda unos minutos: descarga imágenes, instala dependencias y compila la SPA.
+- El primer arranque de Suwayomi tarda hasta ~3 min, porque descarga KCEF. Mientras tanto, la app muestra errores de conexión. Espera a que `ps` muestre `healthy`.
+
+Comprobación local en la VM:
+
+```bash
+curl -sI http://127.0.0.1:8080/ | head -3
+curl -s http://127.0.0.1:8080/api/graphql -H 'Content-Type: application/json' -d '{"query":"{ aboutServer { version } }"}'
+```
+
+## 5. HTTPS con `tailscale serve`
+
+```bash
+sudo tailscale serve --bg http://127.0.0.1:8080
+tailscale serve status
+```
+
+La app queda en `https://<nombre-de-la-vm>.<tu-tailnet>.ts.net`. La primera visita tarda unos segundos mientras se emite el certificado. Con `--bg`, la configuración persiste entre reinicios. Para quitarla: `sudo tailscale serve reset`.
+
+## 6. Primer uso
+
+1. Abre la URL desde un dispositivo del tailnet.
+2. En **Extensiones**, añade el repositorio (p. ej. `https://github.com/keiyoushi/extensions/raw/repo/index.pb`) e instala las extensiones que quieras.
+3. **Instala la PWA**:
+   - iPad / iPhone (Safari): *Compartir* → *Añadir a pantalla de inicio*.
+   - Android (Chrome): menú → *Instalar aplicación*.
+
+Para traer una biblioteca existente (una copia `.tachibk` de Mihon o de otro Suwayomi), restáurala desde la WebUI de Suwayomi (ver «Mantenimiento»: *Settings* → *Backup* → *Restore*).
+
+## 7. Actualizar
+
+```bash
+cd ~/mangastuff
+git pull
+docker compose -f infra/docker-compose.prod.yml up -d --build
+docker image prune -f
+```
+
+`up -d --build` solo recrea lo que ha cambiado. Una versión nueva de Suwayomi llega con el código (con el esquema ya regenerado), así que no hay que tocar nada en la VM.
+
+## 8. Copias de seguridad
+
+Suwayomi hace él solo una copia diaria (a las 00:00, conservando 14 días) de la biblioteca, categorías, progreso y ajustes en su volumen (`backups/*.tachibk`). El script `infra/scripts/backup.sh` las saca del volumen al disco de la VM y, con `--full`, archiva además el volumen completo (base de datos, extensiones, descargas), parando Suwayomi unos segundos para que la base de datos quede consistente.
+
+```bash
+sudo mkdir -p /var/backups/lector-manga && sudo chown "$USER" /var/backups/lector-manga
+infra/scripts/backup.sh            # prueba manual
+infra/scripts/backup.sh --full
+```
+
+Programa las copias con `crontab -e`:
+
+```cron
+# Copias diarias de Suwayomi (.tachibk), después de su copia de las 00:00
+15 4 * * * $HOME/mangastuff/infra/scripts/backup.sh >> $HOME/lector-backup.log 2>&1
+# Volumen completo los domingos
+45 4 * * 0 $HOME/mangastuff/infra/scripts/backup.sh --full >> $HOME/lector-backup.log 2>&1
+```
+
+En el destino, se borran los archivos con más de 30 días (`KEEP_DAYS`). **Una copia que solo está en la VM no protege de perder la VM.** Llévala a otro sitio, por ejemplo a tu PC por el tailnet:
+
+```bash
+# Desde tu PC (con Tailscale): copia la carpeta de copias de la VM
+scp -r <usuario>@<nombre-de-la-vm>:/var/backups/lector-manga ./lector-backups
+```
+
+**Restaurar:**
+- Un `.tachibk` se restaura desde la WebUI de Suwayomi.
+- Un `full-*.tar.gz` se restaura parando Suwayomi y extrayendo el archivo en el volumen:
+
+```bash
+docker compose -f infra/docker-compose.prod.yml stop suwayomi
+docker run --rm --entrypoint tar -v lector-manga-prod_suwayomi-data:/data -v /var/backups/lector-manga:/b \
+  lector-manga-web:local -xzf /b/full-AAAA-MM-DD_HH-MM.tar.gz -C /data
+docker compose -f infra/docker-compose.prod.yml start suwayomi
+```
+
+## 9. Mantenimiento
+
+```bash
+# Estado y logs
+docker compose -f infra/docker-compose.prod.yml ps
+docker compose -f infra/docker-compose.prod.yml logs -f suwayomi   # o web, byparr
+# Reiniciar un servicio
+docker compose -f infra/docker-compose.prod.yml restart suwayomi
+```
+
+**WebUI de Suwayomi** (ajustes que la app no tiene, restaurar copias):
+1. Pon `WEB_UI_ENABLED=true` en `infra/.env` y ejecuta `docker compose -f infra/docker-compose.prod.yml up -d`.
+2. Desde tu PC, abre un túnel: `ssh -L 4567:127.0.0.1:4567 <usuario>@<nombre-de-la-vm>`.
+3. Entra en <http://localhost:4567>.
+4. Al terminar, quita la variable y vuelve a ejecutar `up -d`.
+
+Las variables de entorno sobrescriben `server.conf` en cada arranque: lo que cambies en la WebUI para una variable que el compose define se pierde al reiniciar.
+
+**Leer manga local**: las carpetas o CBZ que copies en `~/mangastuff/infra/data/local/` aparecen en la fuente «Local source».
+
+## Problemas frecuentes
+
+| Síntoma | Causa probable |
+|---|---|
+| La app carga pero todo da error de red justo después de arrancar | Suwayomi aún está arrancando (hasta ~3 min la primera vez): `docker compose … ps` |
+| `tailscale serve` no da HTTPS o el navegador avisa del certificado | Falta activar MagicDNS + HTTPS Certificates en la consola de Tailscale |
+| No aparece la opción de instalar la PWA | Hay que entrar por la URL `https://…ts.net`, no por IP ni HTTP |
+| Una fuente falla con Cloudflare | Mira `logs byparr`; algunas fuentes necesitan subir `FLARESOLVERR_TIMEOUT` |
+| La app no se actualiza tras un `git pull` | El service worker se actualiza en segundo plano: cierra y vuelve a abrir la app |
