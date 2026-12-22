@@ -62,7 +62,7 @@ class DiscoverAndNewsTest {
 
     @After
     fun tearDown() {
-        container.db.close()
+        container.db.closeOnceOpen()
         suwayomi.stop()
         aniList.shutdown()
     }

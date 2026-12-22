@@ -43,7 +43,7 @@ class ScreensTest {
 
     @After
     fun tearDown() {
-        app.container.db.close()
+        app.container.db.closeOnceOpen()
         suwayomi.stop()
     }
 

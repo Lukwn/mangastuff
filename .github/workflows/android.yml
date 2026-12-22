@@ -18,6 +18,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # It takes about four: without a limit, a hung test would keep it for six hours.
+    timeout-minutes: 20
     outputs:
       tag: ${{ steps.ver.outputs.tag }}
       name: ${{ steps.ver.outputs.name }}

@@ -32,7 +32,7 @@ class LoginTest {
 
     @After
     fun tearDown() {
-        container.db.close()
+        container.db.closeOnceOpen()
         typed.shutdown()
         elsewhere.shutdown()
     }

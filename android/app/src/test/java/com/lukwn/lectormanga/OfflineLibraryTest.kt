@@ -68,7 +68,7 @@ class OfflineLibraryTest {
 
     @After
     fun tearDown() {
-        container.db.close()
+        container.db.closeOnceOpen()
         suwayomi.stop()
     }
 
