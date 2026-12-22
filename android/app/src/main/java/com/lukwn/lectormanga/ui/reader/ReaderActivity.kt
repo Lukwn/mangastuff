@@ -69,7 +69,9 @@ class ReaderActivity : AppCompatActivity() {
         val baseTopPad = binding.hudTop.paddingTop
         val baseBottomPad = binding.hudBottom.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(binding.readerRoot) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
             binding.hudTop.setPadding(
                 binding.hudTop.paddingLeft,
                 baseTopPad + bars.top,

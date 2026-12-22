@@ -10,6 +10,7 @@ import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.AppPrefs
 import com.lukwn.lectormanga.databinding.ActivityLoginBinding
 import com.lukwn.lectormanga.ui.MainActivity
+import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import kotlinx.coroutines.launch
 
 class LoginActivity : AppCompatActivity() {
@@ -21,6 +22,11 @@ class LoginActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        WindowInsetsHelper.applyEdgeToEdge(
+            activity = this,
+            root = binding.root,
+            includeIme = true,
+        )
 
         binding.inputServerUrl.setText(container.prefs.serverUrl)
         binding.inputUsername.setText(container.prefs.username.orEmpty())

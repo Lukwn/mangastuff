@@ -25,6 +25,7 @@ import com.lukwn.lectormanga.data.network.SourceFilter
 import com.lukwn.lectormanga.databinding.ActivitySourceCatalogBinding
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import kotlinx.coroutines.launch
 
@@ -48,6 +49,11 @@ class SourceCatalogActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySourceCatalogBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        WindowInsetsHelper.applyEdgeToEdge(
+            activity = this,
+            root = binding.root,
+            topView = binding.topBar,
+        )
 
         sourceId = intent.getStringExtra(EXTRA_SOURCE_ID).orEmpty()
         binding.title.text = intent.getStringExtra(EXTRA_SOURCE_NAME).orEmpty()

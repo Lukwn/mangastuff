@@ -13,6 +13,7 @@ import com.lukwn.lectormanga.databinding.ActivityMainBinding
 import com.lukwn.lectormanga.ui.auth.LoginActivity
 import com.lukwn.lectormanga.ui.browse.BrowseFragment
 import com.lukwn.lectormanga.ui.common.UpdateDialogHelper
+import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.downloads.DownloadsFragment
 import com.lukwn.lectormanga.ui.home.HomeFragment
 import com.lukwn.lectormanga.ui.library.LibraryFragment
@@ -37,6 +38,12 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        WindowInsetsHelper.applyEdgeToEdge(
+            activity = this,
+            root = binding.root,
+            topView = binding.root,
+            bottomView = binding.bottomNav ?: binding.root,
+        )
 
         val onSelect: (Int) -> Boolean = { id ->
             if (id != currentTabId) {

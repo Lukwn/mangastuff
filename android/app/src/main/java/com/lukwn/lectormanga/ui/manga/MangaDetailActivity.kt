@@ -32,6 +32,7 @@ import com.lukwn.lectormanga.databinding.ItemChapterRowBinding
 import com.lukwn.lectormanga.databinding.ItemMangaDetailHeaderBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.common.FormatUtils
+import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +91,11 @@ class MangaDetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMangaDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        WindowInsetsHelper.applyEdgeToEdge(
+            activity = this,
+            root = binding.root,
+            topView = binding.topBar,
+        )
 
         mangaId = intent.getIntExtra(EXTRA_MANGA_ID, 0)
         mangaTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()

@@ -14,6 +14,7 @@ import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.databinding.ActivityGlobalSearchBinding
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -36,6 +37,11 @@ class GlobalSearchActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityGlobalSearchBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        WindowInsetsHelper.applyEdgeToEdge(
+            activity = this,
+            root = binding.root,
+            topView = binding.topBar,
+        )
 
         binding.btnBack.setOnClickListener { finish() }
 
