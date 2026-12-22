@@ -29,6 +29,7 @@ import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.databinding.FragmentHomeBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
+import com.lukwn.lectormanga.ui.common.ChapterLabel
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.UiMangaCard
@@ -242,7 +243,7 @@ class HomeFragment : Fragment() {
             // Replaced by another request, which is now the one that says how it goes.
             ensureActive()
             discoverLoading = false
-            discoverError = failure?.let { "No se pudo cargar AniList: ${it.message}. Toca para reintentar." }
+            discoverError = failure?.let { "No se pudo cargar AniList: ${it.message?.trimEnd('.')}. Toca para reintentar." }
             render()
         }
     }
@@ -265,35 +266,55 @@ class HomeFragment : Fragment() {
     private fun render() {
         if (_binding == null) return
         shownMedia.clear()
+        val atTop = !binding.recycler.canScrollVertically(-1)
         adapter.submitList(
             buildList {
-                add(HomeRow.Search)
+                // The illustration has its own button to search.
+                val hero = if (isBrowsing()) null else hero()
+                add(hero ?: HomeRow.Search)
                 if (offline) add(HomeRow.Message(getString(R.string.offline_banner)))
                 if (isBrowsing()) {
                     addBrowse()
                 } else {
-                    addLibrary()
-                    add(HomeRow.Title(getString(R.string.home_discover), HomeRow.Action.Filters))
+                    addLibrary(hero)
+                    add(HomeRow.Title(getString(R.string.home_discover), HomeRow.Action.Filters, big = true))
                     add(HomeRow.Origins(selectedOrigin))
                     addShelves()
                 }
                 discoverError?.let { add(HomeRow.Message(it, HomeRow.Action.Retry)) }
                 if (discoverLoading) add(HomeRow.Loading)
             },
+        ) {
+            // The list keeps in place what was on screen, so what arrives above would not be seen. With
+            // an offset because scrollToPosition may leave a row this tall aligned to the bottom.
+            if (atTop && _binding != null) {
+                (binding.recycler.layoutManager as GridLayoutManager).scrollToPositionWithOffset(0, 0)
+            }
+        }
+    }
+
+    private fun started() = library.filter { it.lastReadAt() > 0L }
+
+    private fun halfRead() = started().filter { it.unreadCount > 0 }.sortedByDescending { it.lastReadAt() }.take(17)
+
+    private fun hero(): HomeRow.Hero? {
+        val manga = halfRead().firstOrNull() ?: return null
+        val next = manga.firstUnreadChapter ?: return null
+        val read = manga.latestReadChapter?.chapterNumber?.coerceAtLeast(0.0) ?: 0.0
+        return HomeRow.Hero(
+            card = toUiCard(manga),
+            left = manga.unreadCount,
+            percentRead = (read * 100 / (read + manga.unreadCount)).toInt(),
+            chapterId = next.id,
+            chapter = ChapterLabel.reference(next.name, next.chapterNumber),
         )
     }
 
-    private fun MutableList<HomeRow>.addLibrary() {
-        val started = library.filter { it.lastReadAt() > 0L }
-        val pending = started.filter { it.unreadCount > 0 }.sortedByDescending { it.lastReadAt() }.take(17)
-        pending.firstOrNull()?.let { manga ->
-            val next = manga.firstUnreadChapter ?: return@let
-            add(HomeRow.Hero(toUiCard(manga), getString(R.string.home_unread, manga.unreadCount), next.id, next.name))
-        }
+    private fun MutableList<HomeRow>.addLibrary(hero: HomeRow.Hero?) {
         // With everything read there is nothing to continue, but there is history.
-        if (started.isNotEmpty()) {
+        if (started().isNotEmpty()) {
             add(HomeRow.Title(getString(R.string.home_continue_reading), HomeRow.Action.History))
-            val rest = if (any { it is HomeRow.Hero }) pending.drop(1) else pending
+            val rest = halfRead().filter { it.id.toString() != hero?.card?.key }
             if (rest.isNotEmpty()) add(HomeRow.Shelf("continue", rest.map(::toUiCard), inLibrary = true))
         }
         if (downloaded.isNotEmpty()) {
@@ -364,7 +385,7 @@ class HomeFragment : Fragment() {
             "SCORE" -> R.string.home_top_rated
             else -> R.string.home_results
         }
-        add(HomeRow.Title(getString(title), HomeRow.Action.CloseBrowse))
+        add(HomeRow.Title(getString(title), HomeRow.Action.CloseBrowse, big = true))
         add(HomeRow.Origins(selectedOrigin))
         val hidden = container.recommendations.hidden.value
         browseItems.values.filter { it.id !in hidden }.forEach {
@@ -405,7 +426,7 @@ class HomeFragment : Fragment() {
                 isChecked = key == selectedStatus
             } to key
         }
-        content.addView(FlowGroup(requireContext()).also { group -> statusChips.forEach { (chip, _) -> group.addChip(chip) } })
+        content.addView(flowGroup().also { group -> statusChips.forEach { (chip, _) -> group.addChip(chip) } })
 
         val genres = content.addChoices(getString(R.string.home_genres), DiscoverGenres.genres, selectedGenres)
         val tags = content.addChoices(getString(R.string.home_tags), DiscoverGenres.tags, selectedTags)
@@ -429,12 +450,18 @@ class HomeFragment : Fragment() {
         addView(TextView(context, null, 0, R.style.Text_Label).apply { text = label; setPadding(0, gap * 2, 0, gap) })
     }
 
+    /** The text of its chips lines up with the labels. */
+    private fun flowGroup() = FlowGroup(requireContext()).apply {
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { marginStart = resources.getDimensionPixelSize(R.dimen.gutter_chips) - resources.getDimensionPixelSize(R.dimen.gutter) }
+    }
+
     private fun FlowGroup.addChip(chip: View) =
         addView(chip, ViewGroup.LayoutParams.WRAP_CONTENT, resources.getDimensionPixelSize(R.dimen.chip_height))
 
     private fun LinearLayout.addChoices(label: String, options: Map<String, String>, selected: Set<String>): Map<String, CheckBox> {
         addLabel(label)
-        val group = FlowGroup(context)
+        val group = flowGroup()
         addView(group)
         return options.mapValues { (key, text) ->
             CheckBox(context, null, 0, R.style.Chip).also {

@@ -1,39 +1,115 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The last spread: the chapter just read, in white, and the one that follows. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_black"
-    android:gravity="center"
-    android:minHeight="320dp"
-    android:orientation="vertical"
-    android:padding="32dp">
+    android:baselineAligned="false"
+    android:layoutDirection="locale"
+    android:minHeight="360dp"
+    android:orientation="vertical">
 
-    <TextView
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/reader_end_of_chapter"
-        android:textColor="@color/text_primary"
-        android:textSize="20sp"
-        android:textStyle="bold" />
+        android:background="@color/text_primary"
+        android:orientation="vertical"
+        android:paddingHorizontal="22dp"
+        android:paddingTop="40dp"
+        android:paddingBottom="14dp">
 
-    <TextView
-        android:id="@+id/end_subtitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp" />
+        <TextView
+            android:id="@+id/read_mark"
+            style="@style/Title"
+            android:ellipsize="end"
+            android:maxLines="3"
+            android:textColor="@color/bg_app"
+            android:textSize="72dp" />
 
-    <Button
-        android:id="@+id/btn_next_chapter"
-        style="@style/Button.Primary"
-        android:layout_marginTop="24dp"
-        android:text="@string/reader_next_chapter" />
+        <TextView
+            android:id="@+id/read_title"
+            style="@style/Text"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/bg_app"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
-    <Button
-        android:id="@+id/btn_back_to_manga"
-        style="@style/Button"
-        android:layout_marginTop="8dp"
-        android:text="@string/reader_back_to_manga" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/Text"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/reader_read"
+                android:textColor="@color/bg_app"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_back_to_manga"
+                style="@style/Button.Text"
+                android:background="@drawable/bg_button_text_dark"
+                android:text="@string/reader_back_to_manga"
+                android:textColor="@color/bg_app"
+                android:textSize="15sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/next_block"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_next"
+        android:gravity="bottom"
+        android:orientation="vertical"
+        android:paddingHorizontal="22dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:id="@+id/next_mark"
+            style="@style/Title"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="300dp"
+            android:autoSizeMinTextSize="28dp"
+            android:autoSizeTextType="uniform"
+            android:gravity="top"
+            android:maxLines="1"
+            android:textColor="@color/bg_app" />
+
+        <TextView
+            android:id="@+id/next_title"
+            style="@style/Text"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="3"
+            android:textColor="@color/bg_app"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/next_left"
+            style="@style/Text"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/bg_app"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <!-- The whole block opens it; this only says so. -->
+        <Button
+            android:id="@+id/btn_next_chapter"
+            style="@style/Button.Primary.Large"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_button_ink"
+            android:text="@string/reader_continue"
+            android:textColor="@color/text_primary" />
+    </LinearLayout>
 </LinearLayout>

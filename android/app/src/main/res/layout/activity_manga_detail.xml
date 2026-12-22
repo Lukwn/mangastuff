@@ -1,46 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
-
-    <LinearLayout
-        android:id="@+id/top_bar"
-        style="@style/TopBar">
-
-        <ImageButton
-            android:id="@+id/btn_back"
-            style="@style/IconButton"
-            android:contentDescription="@string/action_back"
-            android:src="@drawable/ic_back" />
-
-        <TextView
-            android:id="@+id/toolbar_title"
-            style="@style/Text.Section"
-            android:layout_width="0dp"
-            android:layout_marginStart="4dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1" />
-
-        <ImageButton
-            android:id="@+id/btn_download_menu"
-            style="@style/IconButton"
-            android:contentDescription="@string/manga_download_menu"
-            android:src="@drawable/ic_download" />
-
-        <ImageButton
-            android:id="@+id/btn_refresh"
-            style="@style/IconButton"
-            android:contentDescription="@string/action_refresh"
-            android:src="@drawable/ic_refresh" />
-    </LinearLayout>
+    android:layout_height="match_parent">
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipe_refresh"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="match_parent">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_chapters"
@@ -52,4 +18,36 @@
             android:scrollbarThumbVertical="@drawable/bg_scrollbar_thumb"
             android:scrollbars="vertical" />
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
-</LinearLayout>
+
+    <!-- Over the illustration, until that scrolls out. -->
+    <LinearLayout
+        android:id="@+id/top_bar"
+        style="@style/TopBar"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp">
+
+        <ImageButton
+            android:id="@+id/btn_back"
+            style="@style/IconButton.Ink"
+            android:contentDescription="@string/action_back"
+            android:src="@drawable/ic_back" />
+
+        <TextView
+            android:id="@+id/toolbar_title"
+            style="@style/Title.Bar"
+            android:layout_marginStart="4dp"
+            android:visibility="invisible" />
+
+        <ImageButton
+            android:id="@+id/btn_download_menu"
+            style="@style/IconButton.Ink"
+            android:contentDescription="@string/manga_download_menu"
+            android:src="@drawable/ic_download" />
+
+        <ImageButton
+            android:id="@+id/btn_refresh"
+            style="@style/IconButton.Ink"
+            android:contentDescription="@string/action_refresh"
+            android:src="@drawable/ic_refresh" />
+    </LinearLayout>
+</FrameLayout>

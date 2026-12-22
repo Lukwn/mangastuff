@@ -14,7 +14,6 @@ import com.lukwn.lectormanga.databinding.SheetDiscoverPreviewBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
-import com.lukwn.lectormanga.ui.common.loadCover
 import com.lukwn.lectormanga.ui.common.setUpCoverRow
 import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.widget.SheetFragment
@@ -40,7 +39,7 @@ class DiscoverPreviewSheet : SheetFragment() {
         val container = (requireActivity().application as LectorMangaApp).container
 
         binding.title.text = media.displayTitle()
-        binding.cover.loadCover(null, media.bestCover())
+        binding.art.show(media.bestCover())
         val metaParts = buildList {
             media.averageScore?.let { add("★ $it%") }
             media.countryOfOrigin?.let { add(it) }
@@ -86,7 +85,7 @@ class DiscoverPreviewSheet : SheetFragment() {
             binding.similarTitle.visibility = View.VISIBLE
             binding.rvSimilar.visibility = View.VISIBLE
             binding.rvSimilar.setUpCoverRow()
-            val adapter = MangaCardAdapter(fixedWidthDp = 115) { card ->
+            val adapter = MangaCardAdapter(fixedWidthDp = 122) { card ->
                 val target = recById[card.key] ?: return@MangaCardAdapter
                 dismiss()
                 onOpenSimilar(target)

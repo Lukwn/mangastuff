@@ -3,18 +3,15 @@
     android:id="@+id/downloads_local_title"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingHorizontal="14dp"
-    android:paddingTop="22dp"
-    android:paddingBottom="8dp">
+    android:orientation="vertical">
 
     <TextView
-        style="@style/Text.Section"
+        style="@style/Title.Section"
         android:text="@string/downloads_local_title" />
 
     <TextView
         android:id="@+id/local_empty_text"
         style="@style/Text"
-        android:layout_marginTop="8dp"
+        android:paddingHorizontal="@dimen/gutter"
         android:text="@string/downloads_local_empty" />
 </LinearLayout>

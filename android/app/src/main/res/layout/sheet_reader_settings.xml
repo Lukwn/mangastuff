@@ -7,19 +7,19 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="8dp"
+        android:paddingHorizontal="@dimen/gutter"
+        android:paddingTop="22dp"
         android:paddingBottom="20dp">
 
         <TextView
-            style="@style/Text.Section"
-            android:text="@string/reader_settings"
-            android:textSize="20sp" />
+            style="@style/Title"
+            android:text="@string/reader_settings" />
 
         <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/scope_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp"
             android:layout_marginTop="14dp">
 
             <RadioButton
@@ -40,7 +40,8 @@
         <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/mode_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp">
 
             <RadioButton
                 android:id="@+id/chip_mode_cascade"
@@ -65,7 +66,8 @@
         <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/dir_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp">
 
             <RadioButton
                 android:id="@+id/chip_dir_rtl"
@@ -85,7 +87,8 @@
         <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/fit_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp">
 
             <RadioButton
                 android:id="@+id/chip_fit_screen"
@@ -114,7 +117,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="10dp"
-            android:background="@color/border_subtle" />
+            android:background="@color/line" />
 
         <TextView
             style="@style/Text.Label"
@@ -123,7 +126,8 @@
         <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/bg_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp">
 
             <RadioButton
                 android:id="@+id/chip_bg_black"
@@ -148,7 +152,8 @@
         <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/gap_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp">
 
             <RadioButton
                 android:id="@+id/chip_gap_none"
@@ -173,7 +178,8 @@
         <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/orientation_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp">
 
             <RadioButton
                 android:id="@+id/chip_orient_auto"
@@ -198,7 +204,8 @@
         <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/tap_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-8dp">
 
             <RadioButton
                 android:id="@+id/chip_tap_normal"

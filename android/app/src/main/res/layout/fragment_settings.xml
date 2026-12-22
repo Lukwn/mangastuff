@@ -7,134 +7,104 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:paddingTop="14dp"
+        android:paddingBottom="28dp">
 
         <TextView
-            style="@style/Text.Section"
-            android:layout_marginHorizontal="4dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="8dp"
+            style="@style/Title.Page"
+            android:maxLines="1"
+            android:paddingHorizontal="@dimen/gutter"
+            android:text="@string/nav_settings" />
+
+        <TextView
+            style="@style/Title.Section"
             android:text="@string/settings_reader_title" />
 
-        <LinearLayout
-            style="@style/Card"
-            android:paddingVertical="6dp">
-
-            <TextView
-                android:id="@+id/btn_reader_defaults"
-                style="@style/SettingsRow"
-                android:text="@string/settings_reader_defaults" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/btn_reader_defaults"
+            style="@style/SettingsRow"
+            android:text="@string/settings_reader_defaults" />
 
         <TextView
-            style="@style/Text.Section"
-            android:layout_marginHorizontal="4dp"
-            android:layout_marginTop="22dp"
-            android:layout_marginBottom="8dp"
+            style="@style/Title.Section"
             android:text="@string/settings_notifications" />
 
-        <LinearLayout
-            style="@style/Card"
-            android:paddingVertical="6dp">
-
-            <Switch
-                android:id="@+id/switch_new_chapters"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:paddingHorizontal="16dp"
-                android:text="@string/settings_new_chapters" />
-
-            <TextView
-                style="@style/Text"
-                android:paddingHorizontal="16dp"
-                android:paddingBottom="10dp"
-                android:text="@string/settings_new_chapters_info" />
-        </LinearLayout>
+        <Switch
+            android:id="@+id/switch_new_chapters"
+            style="@style/Switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_row"
+            android:minHeight="52dp"
+            android:paddingHorizontal="@dimen/gutter"
+            android:text="@string/settings_new_chapters"
+            android:textSize="15sp" />
 
         <TextView
-            style="@style/Text.Section"
-            android:layout_marginHorizontal="4dp"
-            android:layout_marginTop="22dp"
-            android:layout_marginBottom="8dp"
+            style="@style/Text"
+            android:paddingHorizontal="@dimen/gutter"
+            android:paddingBottom="12dp"
+            android:text="@string/settings_new_chapters_info" />
+
+        <TextView
+            style="@style/Title.Section"
             android:text="@string/settings_storage" />
 
-        <LinearLayout
-            style="@style/Card"
-            android:paddingVertical="6dp">
-
-            <TextView
-                android:id="@+id/folder_text"
-                style="@style/Text"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="8dp" />
-
-            <TextView
-                android:id="@+id/btn_change_folder"
-                style="@style/SettingsRow"
-                android:text="@string/downloads_folder_change" />
-
-            <TextView
-                android:id="@+id/btn_verify_files"
-                style="@style/SettingsRow"
-                android:text="@string/settings_verify_files" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/folder_text"
+            style="@style/Text"
+            android:paddingHorizontal="@dimen/gutter"
+            android:paddingBottom="12dp" />
 
         <TextView
-            style="@style/Text.Section"
-            android:layout_marginHorizontal="4dp"
-            android:layout_marginTop="22dp"
-            android:layout_marginBottom="8dp"
+            android:id="@+id/btn_change_folder"
+            style="@style/SettingsRow"
+            android:text="@string/downloads_folder_change" />
+
+        <TextView
+            android:id="@+id/btn_verify_files"
+            style="@style/SettingsRow"
+            android:text="@string/settings_verify_files" />
+
+        <TextView
+            style="@style/Title.Section"
             android:text="@string/settings_server" />
 
-        <LinearLayout
-            style="@style/Card"
-            android:paddingVertical="6dp">
-
-            <TextView
-                android:id="@+id/server_info_text"
-                style="@style/Text"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="8dp" />
-
-            <TextView
-                android:id="@+id/btn_change_password"
-                style="@style/SettingsRow"
-                android:text="@string/settings_change_password" />
-
-            <TextView
-                android:id="@+id/btn_logout"
-                style="@style/SettingsRow"
-                android:text="@string/settings_logout"
-                android:textColor="@color/danger" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/server_info_text"
+            style="@style/Text"
+            android:paddingHorizontal="@dimen/gutter"
+            android:paddingBottom="12dp" />
 
         <TextView
-            style="@style/Text.Section"
-            android:layout_marginHorizontal="4dp"
-            android:layout_marginTop="22dp"
-            android:layout_marginBottom="8dp"
+            android:id="@+id/btn_change_password"
+            style="@style/SettingsRow"
+            android:text="@string/settings_change_password" />
+
+        <TextView
+            android:id="@+id/btn_logout"
+            style="@style/SettingsRow"
+            android:text="@string/settings_logout"
+            android:textColor="@color/danger" />
+
+        <TextView
+            style="@style/Title.Section"
             android:text="@string/settings_app" />
 
-        <LinearLayout
-            style="@style/Card"
-            android:paddingVertical="6dp">
+        <TextView
+            android:id="@+id/version_text"
+            style="@style/Text"
+            android:paddingHorizontal="@dimen/gutter"
+            android:paddingBottom="12dp" />
 
-            <TextView
-                android:id="@+id/version_text"
-                style="@style/Text"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="8dp" />
+        <TextView
+            android:id="@+id/btn_check_update"
+            style="@style/SettingsRow"
+            android:text="@string/settings_check_update" />
 
-            <TextView
-                android:id="@+id/btn_check_update"
-                style="@style/SettingsRow"
-                android:text="@string/settings_check_update" />
-
-            <TextView
-                android:id="@+id/btn_clear_cache"
-                style="@style/SettingsRow"
-                android:text="@string/settings_clear_cache" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/btn_clear_cache"
+            style="@style/SettingsRow"
+            android:text="@string/settings_clear_cache" />
     </LinearLayout>
 </ScrollView>

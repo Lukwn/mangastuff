@@ -12,6 +12,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updatePadding
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.lukwn.lectormanga.LectorMangaApp
@@ -37,6 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class ChapterNavEntry(
     val id: Int,
     val name: String,
+    val chapterNumber: Double,
     val sourceOrder: Int,
     val lastPageRead: Int,
     val isRead: Boolean,
@@ -75,24 +77,17 @@ class ReaderActivity : FragmentActivity() {
         chapterId = intent.getIntExtra(EXTRA_CHAPTER_ID, 0)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val baseTopPad = binding.hudTop.paddingTop
-        val baseBottomPad = binding.hudBottom.paddingBottom
+        val corner = binding.hudCorner.paddingTop
+        val chapterTop = binding.hudChapter.paddingTop
+        val bottom = binding.hudBottom.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(binding.readerRoot) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
-            binding.hudTop.setPadding(
-                binding.hudTop.paddingLeft,
-                baseTopPad + bars.top,
-                binding.hudTop.paddingRight,
-                binding.hudTop.paddingBottom,
-            )
-            binding.hudBottom.setPadding(
-                binding.hudBottom.paddingLeft,
-                binding.hudBottom.paddingTop,
-                binding.hudBottom.paddingRight,
-                baseBottomPad + bars.bottom,
-            )
+            // The ink reaches the edges of the screen; what is in it does not.
+            binding.hudChapter.updatePadding(left = bars.left, top = chapterTop + bars.top)
+            binding.hudCorner.updatePadding(top = corner + bars.top, right = corner + bars.right)
+            binding.hudBottom.updatePadding(left = bars.left, right = bars.right, bottom = bottom + bars.bottom)
             insets
         }
         setHudVisible(false)
@@ -139,11 +134,11 @@ class ReaderActivity : FragmentActivity() {
 
             val entries = if (!remoteList.isNullOrEmpty()) {
                 remoteList.sortedBy { it.sourceOrder }.map {
-                    ChapterNavEntry(it.id, it.name, it.sourceOrder, it.lastPageRead, it.isRead)
+                    ChapterNavEntry(it.id, it.name, it.chapterNumber, it.sourceOrder, it.lastPageRead, it.isRead)
                 }
             } else {
                 localList.sortedBy { it.sourceOrder }.map {
-                    ChapterNavEntry(it.id, it.name, it.sourceOrder, it.lastPageRead, it.isRead)
+                    ChapterNavEntry(it.id, it.name, it.chapterNumber, it.sourceOrder, it.lastPageRead, it.isRead)
                 }
             }
             chapters = entries
@@ -243,11 +238,8 @@ class ReaderActivity : FragmentActivity() {
                 }
                 progress.begin(targetChapterId, currentPage, state.isRead)
 
-                binding.hudSourceBadge.text = if (source.isLocal) {
-                    getString(R.string.local_badge)
-                } else {
-                    getString(R.string.online_badge)
-                }
+                val origin = getString(if (source.isLocal) R.string.local_badge else R.string.online_badge)
+                binding.hudChapterName.text = listOfNotNull(navEntry?.name, origin).joinToString(" · ")
 
                 val idx = chapters.indexOfFirst { it.id == targetChapterId }
                 binding.btnPrevChapter.alpha = if (idx > 0) 1f else 0.35f
@@ -280,8 +272,12 @@ class ReaderActivity : FragmentActivity() {
         pagedView = null
 
         val idx = chapters.indexOfFirst { it.id == chapterId }
-        val hasNext = idx in 0 until chapters.lastIndex
-        val nextName = if (hasNext) chapters[idx + 1].name else null
+        val end = ChapterEnd(
+            read = chapters.getOrNull(idx),
+            next = if (idx < 0) null else chapters.getOrNull(idx + 1),
+            // This one may not be saved as read yet.
+            left = chapters.count { !it.isRead && it.id != chapterId },
+        )
 
         updateQuickModeLabel(settings)
 
@@ -303,8 +299,7 @@ class ReaderActivity : FragmentActivity() {
                 pageTransitions = settings.pageTransitions,
                 cascadeGapDp = settings.cascadeGapDp,
                 backgroundColor = settings.background.colorInt,
-                hasNextChapter = hasNext,
-                nextChapterName = nextName,
+                end = end,
             )
             cascadeView = view
         } else {
@@ -329,8 +324,7 @@ class ReaderActivity : FragmentActivity() {
                 tapZones = settings.tapZones,
                 pageTransitions = settings.pageTransitions,
                 backgroundColor = settings.background.colorInt,
-                hasNextChapter = hasNext,
-                nextChapterName = nextName,
+                end = end,
             )
             pagedView = view
         }
@@ -350,6 +344,9 @@ class ReaderActivity : FragmentActivity() {
         val dir = if (isRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         binding.scrubberRow.layoutDirection = dir
         binding.pageScrubber.layoutDirection = dir
+        // Their arrows turn around, but by themselves they are not drawn again.
+        binding.btnPrevChapter.invalidate()
+        binding.btnNextChapter.invalidate()
     }
 
     private fun updateFloatingPill(settings: EffectiveReaderSettings) {

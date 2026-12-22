@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Page margin. The lists of covers have it split between the list and each card. -->
+    <dimen name="gutter">18dp</dimen>
+    <dimen name="gutter_list">12dp</dimen>
+    <!-- Chips have no background: their text is what has to line up with the margin. -->
+    <dimen name="gutter_chips">10dp</dimen>
     <dimen name="chip_height">36dp</dimen>
+    <!-- How much a headline cuts into the illustration above it. -->
+    <dimen name="ink_overlap">-64dp</dimen>
     <!-- match_parent; a fixed width on tablets. -->
     <dimen name="form_width">-1px</dimen>
 </resources>

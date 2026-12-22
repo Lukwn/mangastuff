@@ -3,9 +3,11 @@ package com.lukwn.lectormanga.ui.manga
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -20,7 +22,6 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
@@ -33,6 +34,7 @@ import com.lukwn.lectormanga.databinding.ActivityMangaDetailBinding
 import com.lukwn.lectormanga.databinding.ItemChapterRowBinding
 import com.lukwn.lectormanga.databinding.ItemMangaDetailHeaderBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
+import com.lukwn.lectormanga.ui.common.ChapterLabel
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
@@ -114,7 +116,7 @@ class MangaDetailActivity : FragmentActivity() {
         WindowInsetsHelper.applyEdgeToEdge(
             activity = this,
             root = binding.root,
-            topView = binding.topBar,
+            topView = binding.root,
         )
 
         mangaId = intent.getIntExtra(EXTRA_MANGA_ID, 0)
@@ -168,17 +170,24 @@ class MangaDetailActivity : FragmentActivity() {
             onDownloadAction = { ch -> handleChapterDownloadClick(ch) },
         )
 
-        val layout = LinearLayoutManager(this)
-        binding.rvChapters.layoutManager = layout
+        binding.rvChapters.layoutManager = LinearLayoutManager(this)
         binding.rvChapters.setHasFixedSize(true)
         binding.rvChapters.itemAnimator = null
         binding.rvChapters.adapter = ConcatAdapter(headerAdapter, chapterAdapter)
-        // The title is right below, in the header: above it is only useful once that scrolls out.
+        // The bar is only its buttons until the headline goes under it.
         binding.rvChapters.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            private val place = Rect()
+
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                val header = layout.findViewByPosition(0)
-                val gone = header == null || header.top < -TITLE_SCROLL_DP * resources.displayMetrics.density
+                val title = recyclerView.findViewById<View>(R.id.manga_title)
+                val gone = title == null || recyclerView.run {
+                    place.set(0, 0, 0, title.height)
+                    offsetDescendantRectToMyCoords(title, place)
+                    place.bottom < binding.topBar.height
+                }
+                if (gone == (binding.toolbarTitle.visibility == View.VISIBLE)) return
                 binding.toolbarTitle.visibility = if (gone) View.VISIBLE else View.INVISIBLE
+                binding.topBar.setBackgroundColor(if (gone) getColor(R.color.bg_app) else Color.TRANSPARENT)
             }
         })
 
@@ -433,8 +442,12 @@ class MangaDetailActivity : FragmentActivity() {
                     val task = tasksSnap[ch.id]
                     val isRead = local?.isRead == true || ch.isRead
                     val lastPg = maxOf(ch.lastPageRead, local?.lastPageRead ?: 0)
+                    val number = ChapterLabel.number(ch.chapterNumber)
+                    val date = FormatUtils.formatUploadDateMs(ch.uploadDate?.toLongOrNull() ?: 0L)
+                    // Most are called just «Chapter 12»: what tells them apart then is the date.
+                    val title = ChapterLabel.title(ch.name, ch.chapterNumber)
                     val metaParts = ArrayList<String>(4)
-                    ch.uploadDate?.toLongOrNull()?.let { if (it > 0L) metaParts.add(FormatUtils.formatUploadDateMs(it)) }
+                    if (title.isNotEmpty() && date.isNotEmpty()) metaParts.add(date)
                     ch.scanlator?.takeIf { it.isNotBlank() }?.let { metaParts.add(it) }
                     if (!isRead && lastPg > 0) metaParts.add("Pág. ${lastPg + 1}")
                     if (local != null) metaParts.add("CBZ · ${FormatUtils.formatBytes(local.cbzSizeBytes)}")
@@ -454,7 +467,8 @@ class MangaDetailActivity : FragmentActivity() {
 
                     ChapterRowUi(
                         chapter = ch,
-                        name = ch.name,
+                        number = number,
+                        title = title.ifEmpty { date }.ifEmpty { ch.name },
                         metaText = metaParts.joinToString(" · "),
                         isRead = isRead,
                         isNext = ch.id == nextId,
@@ -472,9 +486,11 @@ class MangaDetailActivity : FragmentActivity() {
             }
 
             val countLabel = if (computed.totalCount > 0) {
-                "${getString(R.string.manga_chapters)} (${computed.totalCount} · ${computed.readCount} leídos)"
+                resources.getQuantityString(
+                    R.plurals.manga_chapters_count, computed.totalCount, computed.totalCount, computed.readCount,
+                )
             } else {
-                getString(R.string.manga_chapters)
+                ""
             }
             val readLabel = when {
                 computed.totalCount == 0 -> getString(R.string.manga_start_reading)
@@ -482,7 +498,9 @@ class MangaDetailActivity : FragmentActivity() {
                     computed.readCount > 0 || computed.firstUnread.lastPageRead > 0 ||
                         (localsSnap[computed.firstUnread.id]?.lastPageRead ?: 0) > 0
                     ) ->
-                    getString(R.string.manga_continue_reading, computed.firstUnread.name)
+                    computed.firstUnread.let {
+                        getString(R.string.manga_continue_reading, ChapterLabel.reference(it.name, it.chapterNumber))
+                    }
                 computed.firstUnread != null -> getString(R.string.manga_start_reading)
                 else -> getString(R.string.manga_reread)
             }
@@ -679,7 +697,9 @@ class MangaDetailActivity : FragmentActivity() {
 
     private data class ChapterRowUi(
         val chapter: Chapter,
-        val name: String,
+        /** Printed large, apart from the title; null when the source does not number it. */
+        val number: String?,
+        val title: String,
         val metaText: String,
         val isRead: Boolean,
         val isNext: Boolean,
@@ -755,8 +775,9 @@ class MangaDetailActivity : FragmentActivity() {
 
         inner class HeaderVH(val b: ItemMangaDetailHeaderBinding) : RecyclerView.ViewHolder(b.root) {
             private var syncingChips = false
-            private val similarAdapter = MangaCardAdapter(fixedWidthDp = 115, onClick = onOpenSimilar)
+            private val similarAdapter = MangaCardAdapter(fixedWidthDp = 122, onClick = onOpenSimilar)
             private var shownSimilar: List<UiMangaCard> = emptyList()
+            private var shownCover: Any? = null
 
             init {
                 b.rvSimilar.setUpCoverRow()
@@ -788,28 +809,27 @@ class MangaDetailActivity : FragmentActivity() {
             fun bind(s: HeaderUiState) {
                 val ctx = b.root.context
                 b.offlineBanner.visibility = if (s.offlineVisible) View.VISIBLE else View.GONE
-                b.mangaTitle.text = s.title
-                b.mangaAuthor.text = s.author
-                b.mangaAuthor.visibility = if (s.author.isBlank()) View.GONE else View.VISIBLE
-                b.mangaMeta.text = s.meta
-                b.mangaMeta.visibility = if (s.meta.isBlank()) View.GONE else View.VISIBLE
+                b.headline.mangaTitle.text = s.title
+                b.headline.mangaAuthor.text = s.author
+                b.headline.mangaAuthor.visibility = if (s.author.isBlank()) View.GONE else View.VISIBLE
+                b.headline.mangaMeta.text = s.meta
+                b.headline.mangaMeta.visibility = if (s.meta.isBlank()) View.GONE else View.VISIBLE
                 b.description.text = s.description
                 b.description.visibility = if (s.description.isBlank()) View.GONE else View.VISIBLE
 
-                if (s.coverModel != null && b.cover.tag != s.coverModel) {
-                    b.cover.tag = s.coverModel
-                    b.cover.load(s.coverModel)
+                if (s.coverModel != null && s.coverModel != shownCover) {
+                    shownCover = s.coverModel
+                    b.headline.art.show(s.coverModel)
                 }
 
                 // Without the server it is not known, and it could not be changed.
                 b.btnLibrary.visibility = if (s.offlineVisible) View.GONE else View.VISIBLE
                 b.btnLibrary.text = ctx.getString(if (s.inLibrary) R.string.manga_in_library else R.string.manga_add_library)
-                b.btnLibrary.setTextColor(ctx.getColor(if (s.inLibrary) R.color.success else R.color.text_primary))
                 b.btnCategories.visibility = if (s.inLibrary && !s.offlineVisible) View.VISIBLE else View.GONE
 
                 b.btnRead.isEnabled = s.readButtonEnabled
                 if (s.readButtonText.isNotEmpty()) b.btnRead.text = s.readButtonText
-                if (s.chaptersCountText.isNotEmpty()) b.chaptersCount.text = s.chaptersCountText
+                b.chaptersCount.text = s.chaptersCountText
 
                 syncingChips = true
                 try {
@@ -872,9 +892,26 @@ class MangaDetailActivity : FragmentActivity() {
 
             fun bind(row: ChapterRowUi) {
                 val ctx = binding.root.context
-                binding.root.setBackgroundColor(if (row.isNext) ctx.getColor(R.color.accent_soft) else Color.TRANSPARENT)
-                binding.chapterName.text = row.name
-                binding.chapterName.setTextColor(ctx.getColor(if (row.isRead) R.color.text_muted else R.color.text_primary))
+                // The next one is what one comes for: a white strip in the page.
+                val ink = ctx.getColor(
+                    when {
+                        row.isNext -> R.color.bg_app
+                        row.isRead -> R.color.text_muted
+                        else -> R.color.text_primary
+                    },
+                )
+                val soft = if (row.isNext) ink else ctx.getColor(R.color.text_muted)
+                binding.root.setBackgroundResource(if (row.isNext) R.drawable.bg_button_primary else R.drawable.bg_row)
+                binding.chapterNumber.text = row.number ?: "—"
+                binding.chapterNumber.setTextSize(
+                    TypedValue.COMPLEX_UNIT_SP,
+                    if ((row.number?.length ?: 0) > LARGE_NUMBER_LENGTH) 30f else 46f,
+                )
+                binding.chapterNumber.setTextColor(ink)
+                binding.chapterName.text = row.title
+                binding.chapterName.setTextColor(ink)
+                binding.chapterMeta.setTextColor(soft)
+                binding.downloadState.setTextColor(ink)
                 val meta = if (row.isNext) {
                     listOf(ctx.getString(R.string.manga_next), row.metaText).filter { it.isNotEmpty() }.joinToString(" · ")
                 } else {
@@ -882,6 +919,8 @@ class MangaDetailActivity : FragmentActivity() {
                 }
                 binding.chapterMeta.text = meta
                 binding.chapterMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+                // The number is apart and means little by itself.
+                binding.root.contentDescription = listOf(row.chapter.name, meta).filter { it.isNotEmpty() }.joinToString()
 
                 val state = when (row.downloadState) {
                     ChapterDownloadState.DOWNLOADING -> if (row.downloadPercent >= 0) "${row.downloadPercent} %" else "…"
@@ -900,18 +939,22 @@ class MangaDetailActivity : FragmentActivity() {
                         Triple(R.drawable.ic_download, R.color.text_secondary, R.string.manga_download_menu)
                 }
                 binding.btnDownloadAction.setImageResource(icon)
-                binding.btnDownloadAction.setColorFilter(ctx.getColor(tint))
+                binding.btnDownloadAction.setColorFilter(if (row.isNext) ink else ctx.getColor(tint))
                 binding.btnDownloadAction.contentDescription = ctx.getString(action)
             }
         }
 
         companion object {
+            /** «1234», «12.5». */
+            private const val LARGE_NUMBER_LENGTH = 4
+
             private val DIFF = object : DiffUtil.ItemCallback<ChapterRowUi>() {
                 override fun areItemsTheSame(oldItem: ChapterRowUi, newItem: ChapterRowUi): Boolean =
                     oldItem.chapter.id == newItem.chapter.id
 
                 override fun areContentsTheSame(oldItem: ChapterRowUi, newItem: ChapterRowUi): Boolean =
-                    oldItem.name == newItem.name &&
+                    oldItem.number == newItem.number &&
+                        oldItem.title == newItem.title &&
                         oldItem.metaText == newItem.metaText &&
                         oldItem.isRead == newItem.isRead &&
                         oldItem.isNext == newItem.isNext &&
@@ -922,7 +965,6 @@ class MangaDetailActivity : FragmentActivity() {
     }
 
     companion object {
-        private const val TITLE_SCROLL_DP = 170
         private const val EXTRA_MANGA_ID = "manga_id"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_THUMB_URL = "thumb_url"

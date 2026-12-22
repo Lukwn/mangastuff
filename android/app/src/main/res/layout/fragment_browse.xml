@@ -1,68 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/swipe_refresh"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:defaultFocusHighlightEnabled="false"
-    android:focusableInTouchMode="true"
-    android:orientation="vertical">
+    android:focusableInTouchMode="true">
 
-    <LinearLayout
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="4dp"
-        android:paddingBottom="8dp">
-
-        <EditText
-            android:id="@+id/search_sources"
-            style="@style/Field"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:drawableStart="@drawable/ic_search"
-            android:hint="@string/browse_search_sources"
-            android:inputType="text" />
-
-        <ImageButton
-            android:id="@+id/btn_lang_filter"
-            style="@style/IconButton"
-            android:contentDescription="@string/browse_languages"
-            android:src="@drawable/ic_tune" />
-    </LinearLayout>
-
-    <Button
-        android:id="@+id/btn_global_search"
-        style="@style/Button"
-        android:layout_width="match_parent"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginBottom="8dp"
-        android:text="@string/browse_global_search" />
-
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/swipe_refresh"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent">
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/recycler"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:paddingBottom="16dp" />
-
-            <TextView
-                android:id="@+id/empty_text"
-                style="@style/Empty"
-                android:layout_gravity="center"
-                android:text="@string/browse_empty"
-                android:visibility="gone" />
-        </FrameLayout>
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
-</LinearLayout>
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingBottom="28dp" />
+</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

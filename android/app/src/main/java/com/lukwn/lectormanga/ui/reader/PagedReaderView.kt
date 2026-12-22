@@ -21,7 +21,6 @@ import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.PageFit
 import com.lukwn.lectormanga.data.prefs.ReadingDirection
 import com.lukwn.lectormanga.data.prefs.TapZones
-import com.lukwn.lectormanga.databinding.ItemReaderEndPanelBinding
 import com.lukwn.lectormanga.databinding.ItemReaderPagedDoubleBinding
 import com.lukwn.lectormanga.databinding.ItemReaderPagedSingleBinding
 import kotlinx.coroutines.CoroutineScope
@@ -48,8 +47,7 @@ class PagedReaderView @JvmOverloads constructor(
     private var preloadAhead = 3
     private var tapZones = TapZones.NORMAL
     private var pageTransitions = true
-    private var hasNextChapter = false
-    private var nextChapterName: String? = null
+    private var end = ChapterEnd(null, null, 0)
 
     private var spreads: List<Spread> = emptyList()
     private var currentSpreadIndex = 0
@@ -87,8 +85,7 @@ class PagedReaderView @JvmOverloads constructor(
         tapZones: TapZones,
         pageTransitions: Boolean,
         backgroundColor: Int,
-        hasNextChapter: Boolean,
-        nextChapterName: String?,
+        end: ChapterEnd,
     ) {
         this.pageSource = source
         this.scope = coroutineScope
@@ -99,8 +96,7 @@ class PagedReaderView @JvmOverloads constructor(
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
         this.pageTransitions = pageTransitions
-        this.hasNextChapter = hasNextChapter
-        this.nextChapterName = nextChapterName
+        this.end = end
         setBackgroundColor(backgroundColor)
 
         pager.layoutDirection = if (direction == ReadingDirection.RTL) {
@@ -124,7 +120,7 @@ class PagedReaderView @JvmOverloads constructor(
         val next = currentSpreadIndex + readingDelta
         when {
             next in spreads.indices -> pager.setCurrentItem(next, pageTransitions)
-            next >= spreads.size && hasNextChapter -> onNextChapter?.invoke()
+            next >= spreads.size && end.next != null -> onNextChapter?.invoke()
             next < 0 -> onPrevChapter?.invoke()
         }
     }
@@ -172,8 +168,7 @@ class PagedReaderView @JvmOverloads constructor(
             scope = sc,
             direction = direction,
             fit = pageFit,
-            hasNextChapter = hasNextChapter,
-            nextChapterName = nextChapterName,
+            end = end,
             onTap = { x -> handleTap(x) },
             onNext = { onNextChapter?.invoke() },
             onBack = { onBackToManga?.invoke() },
@@ -232,8 +227,7 @@ class PagedReaderView @JvmOverloads constructor(
         private val scope: CoroutineScope,
         private val direction: ReadingDirection,
         private val fit: PageFit,
-        private val hasNextChapter: Boolean,
-        private val nextChapterName: String?,
+        private val end: ChapterEnd,
         private val onTap: (Float) -> Unit,
         private val onNext: () -> Unit,
         private val onBack: () -> Unit,
@@ -254,7 +248,7 @@ class PagedReaderView @JvmOverloads constructor(
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val inflater = LayoutInflater.from(parent.context)
             return when (viewType) {
-                TYPE_END -> EndVH(ItemReaderEndPanelBinding.inflate(inflater, parent, false))
+                TYPE_END -> ChapterEndHolder(parent)
                 TYPE_DOUBLE -> DoubleVH(ItemReaderPagedDoubleBinding.inflate(inflater, parent, false))
                 else -> SingleVH(ItemReaderPagedSingleBinding.inflate(inflater, parent, false))
             }
@@ -265,7 +259,7 @@ class PagedReaderView @JvmOverloads constructor(
             when (holder) {
                 is SingleVH -> holder.bind(spread.pageIndices.first(), source, scope, fit, onTap, onSizeMeasured)
                 is DoubleVH -> holder.bind(spread.pageIndices, source, scope, direction, fit, onTap)
-                is EndVH -> holder.bind(hasNextChapter, nextChapterName, onNext, onBack)
+                is ChapterEndHolder -> holder.bind(end, onNext, onBack)
             }
         }
 
@@ -364,21 +358,6 @@ class PagedReaderView @JvmOverloads constructor(
             binding.ssivRight.recycle()
             binding.fallbackLeft.setImageDrawable(null)
             binding.fallbackRight.setImageDrawable(null)
-        }
-    }
-
-    private class EndVH(
-        private val binding: ItemReaderEndPanelBinding,
-    ) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(hasNext: Boolean, nextName: String?, onNext: () -> Unit, onBack: () -> Unit) {
-            binding.endSubtitle.text = if (hasNext && !nextName.isNullOrBlank()) {
-                nextName
-            } else {
-                binding.root.context.getString(R.string.reader_no_more_chapters)
-            }
-            binding.btnNextChapter.visibility = if (hasNext) View.VISIBLE else View.GONE
-            binding.btnNextChapter.setOnClickListener { onNext() }
-            binding.btnBackToManga.setOnClickListener { onBack() }
         }
     }
 

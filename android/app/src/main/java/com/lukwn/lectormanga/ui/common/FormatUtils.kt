@@ -35,9 +35,11 @@ object FormatUtils {
             .replaceFirstChar { it.titlecase(esLocale) }
     }
 
-    /** 12.0 → "12", 12.5 → "12.5". */
-    fun chapterNumber(number: Double): String =
-        if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()
+    /** 12.0 → "12", 12.5 → "12.5". Suwayomi has them as floats: 12.3 arrives as 12.300000190734863. */
+    fun chapterNumber(number: Double): String {
+        val rounded = Math.round(number * 100) / 100.0
+        return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
+    }
 
     fun formatUploadDateMs(millis: Long): String {
         if (millis <= 0L) return ""

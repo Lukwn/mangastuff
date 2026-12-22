@@ -1,6 +1,7 @@
 package com.lukwn.lectormanga.ui.home
 
 import android.os.Parcelable
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -14,7 +15,6 @@ import com.lukwn.lectormanga.databinding.ItemHomeTitleBinding
 import com.lukwn.lectormanga.databinding.ItemMangaCardBinding
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
-import com.lukwn.lectormanga.ui.common.loadCover
 import com.lukwn.lectormanga.ui.common.setUpCoverRow
 import com.lukwn.lectormanga.ui.widget.FlowGroup
 
@@ -26,11 +26,17 @@ sealed interface HomeRow {
     }
 
     /** The manga read last, to go on with one tap. */
-    data class Hero(val card: UiMangaCard, val meta: String, val chapterId: Int, val chapterName: String) : HomeRow {
+    data class Hero(
+        val card: UiMangaCard,
+        val left: Int,
+        val percentRead: Int,
+        val chapterId: Int,
+        val chapter: String,
+    ) : HomeRow {
         override val key = "hero"
     }
 
-    data class Title(val text: String, val action: Action? = null) : HomeRow {
+    data class Title(val text: String, val action: Action? = null, val big: Boolean = false) : HomeRow {
         override val key = "title:$text"
     }
 
@@ -95,7 +101,7 @@ class HomeAdapter(
         val view = LayoutInflater.from(parent.context).inflate(viewType, parent, false)
         return when (viewType) {
             R.layout.item_home_search -> {
-                view.findViewById<View>(R.id.search_bar).setOnClickListener { onSearch() }
+                view.setOnClickListener { onSearch() }
                 PlainVH(view)
             }
             R.layout.item_home_hero -> HeroVH(ItemHomeHeroBinding.bind(view))
@@ -135,11 +141,12 @@ class HomeAdapter(
     private inner class HeroVH(private val b: ItemHomeHeroBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(row: HomeRow.Hero) {
             b.title.text = row.card.title
-            b.meta.text = row.meta
-            b.btnContinue.text = b.root.context.getString(R.string.home_continue, row.chapterName)
-            b.cover.tab = row.card.unreadBadge
-            b.cover.loadCover(row.card.coverFilePath, row.card.coverUrl)
+            b.meta.text = b.root.resources.getQuantityString(R.plurals.home_left, row.left, row.left)
+            b.progress.progress = row.percentRead
+            b.btnContinue.text = b.root.context.getString(R.string.manga_continue_reading, row.chapter)
+            b.art.show(row.card.coverUrl)
             b.btnContinue.setOnClickListener { onContinue(row) }
+            b.btnSearch.setOnClickListener { onSearch() }
             b.root.setOnClickListener { onOpen(row.card, true) }
         }
     }
@@ -147,6 +154,7 @@ class HomeAdapter(
     private inner class TitleVH(private val b: ItemHomeTitleBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(row: HomeRow.Title) {
             b.title.text = row.text
+            b.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (row.big) 64f else 34f)
             b.action.visibility = if (row.action == null) View.GONE else View.VISIBLE
             val action = row.action ?: return
             b.action.setText(

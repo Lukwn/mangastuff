@@ -1,18 +1,26 @@
 package com.lukwn.lectormanga
 
+import android.view.ContextThemeWrapper
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
+import com.lukwn.lectormanga.ui.auth.LoginActivity
 import com.lukwn.lectormanga.ui.browse.BrowseFragment
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.downloads.DownloadsFragment
 import com.lukwn.lectormanga.ui.library.LibraryFragment
+import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
+import com.lukwn.lectormanga.ui.reader.ChapterEnd
+import com.lukwn.lectormanga.ui.reader.ChapterEndHolder
+import com.lukwn.lectormanga.ui.reader.ChapterNavEntry
 import com.lukwn.lectormanga.ui.reader.ReaderPageSource
 import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
 import com.lukwn.lectormanga.ui.settings.SettingsFragment
+import com.lukwn.lectormanga.ui.widget.InkTitle
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -57,11 +65,50 @@ class ScreensTest {
         return fragment.requireView()
     }
 
+    /** Android 8 too: it rejects some drawables that work in the rest. */
     @Test
+    @Config(sdk = [26, 34])
     fun everyTabOpens() {
         listOf(LibraryFragment(), BrowseFragment(), DownloadsFragment(), SettingsFragment()).forEach { fragment ->
             assertNotNull(open(fragment))
         }
+    }
+
+    @Test
+    @Config(sdk = [26, 34])
+    fun loginAndAMangaOpenWithoutAServer() {
+        suwayomi.down = true
+        Robolectric.buildActivity(LoginActivity::class.java).setup()
+        val activity = Robolectric
+            .buildActivity(MangaDetailActivity::class.java, MangaDetailActivity.createIntent(app, 1, "Vagabond"))
+            .setup().get()
+        shadowOf(activity.mainLooper).idle()
+        assertEquals("Vagabond", activity.findViewById<InkTitle>(R.id.manga_title).text)
+    }
+
+    @Test
+    @Config(sdk = [26, 34])
+    fun theLastPageOffersTheNextChapter() {
+        val parent = FrameLayout(ContextThemeWrapper(app, R.style.Theme_LectorManga_Reader))
+        val holder = ChapterEndHolder(parent)
+        fun text(id: Int) = holder.itemView.findViewById<TextView>(id).text.toString()
+        val read = ChapterNavEntry(1, "Capítulo 7", 7.0, 1, 0, true)
+        val next = ChapterNavEntry(2, "Ch. 8: El duelo", 8.0, 2, 0, false)
+        var opened = 0
+
+        holder.bind(ChapterEnd(read, next, left = 3), onNext = { opened++ }, onBack = {})
+        assertEquals(
+            listOf("7", "8", "El duelo", "Te quedan 3."),
+            listOf(R.id.read_mark, R.id.next_mark, R.id.next_title, R.id.next_left).map(::text),
+        )
+        holder.itemView.findViewById<View>(R.id.next_block).performClick()
+        assertEquals(1, opened)
+
+        holder.bind(ChapterEnd(next, null, left = 0), onNext = { opened++ }, onBack = {})
+        assertEquals("No hay más", text(R.id.next_mark))
+        assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.btn_next_chapter).visibility)
+        holder.itemView.findViewById<View>(R.id.next_block).performClick()
+        assertEquals(1, opened)
     }
 
     @Test

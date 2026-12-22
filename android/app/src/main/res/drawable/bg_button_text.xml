@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A link: underlined in yellow. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ripple">
-    <item android:id="@android:id/mask">
+    <item android:bottom="9dp" android:gravity="bottom|fill_horizontal" android:height="2dp" android:left="10dp" android:right="10dp">
         <shape android:shape="rectangle">
-            <solid android:color="#FFFFFFFF" />
-            <corners android:radius="10dp" />
+            <solid android:color="@color/obi" />
         </shape>
     </item>
+    <item android:id="@android:id/mask" android:drawable="@android:color/white" />
 </ripple>

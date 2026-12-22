@@ -19,19 +19,16 @@
             android:src="@drawable/ic_logo" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:fontFamily="sans-serif-black"
-            android:text="@string/login_title"
-            android:textColor="@color/text_primary"
-            android:textSize="28sp" />
+            style="@style/Title.Page"
+            android:layout_marginTop="24dp"
+            android:text="@string/login_title" />
 
         <TextView
             style="@style/Text"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="12dp"
             android:text="@string/login_subtitle"
-            android:textSize="14sp" />
+            android:textColor="@color/text_soft"
+            android:textSize="15sp" />
 
         <TextView
             style="@style/Text"
@@ -82,12 +79,10 @@
 
         <Button
             android:id="@+id/btn_login"
-            style="@style/Button.Primary"
+            style="@style/Button.Primary.Large"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
             android:layout_marginTop="24dp"
-            android:text="@string/login_submit"
-            android:textSize="15sp" />
+            android:text="@string/login_submit" />
 
         <ProgressBar
             android:id="@+id/progress"
@@ -100,8 +95,8 @@
         <Button
             android:id="@+id/btn_offline"
             style="@style/Button.Text"
-            android:layout_width="match_parent"
-            android:layout_marginTop="10dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="14dp"
             android:text="@string/login_offline" />
     </LinearLayout>
 </ScrollView>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The illustration on the right, and the headline over its edge. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="-12dp"
+    android:layout_marginEnd="-12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:weightSum="100">
+
+        <com.lukwn.lectormanga.ui.widget.ArtView
+            android:id="@+id/art"
+            android:layout_width="0dp"
+            android:layout_height="480dp"
+            android:layout_weight="46"
+            android:contentDescription="@null" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical">
+
+        <com.lukwn.lectormanga.ui.widget.InkTitle
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="120dp"
+            android:paddingStart="@dimen/gutter"
+            app:titleMaxHeight="280dp"
+            app:titleMaxSize="150dp" />
+
+        <ProgressBar
+            android:id="@+id/progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="280dp"
+            android:layout_height="4dp"
+            android:layout_marginHorizontal="@dimen/gutter"
+            android:layout_marginTop="16dp"
+            android:max="100"
+            android:progressDrawable="@drawable/bg_progress" />
+
+        <TextView
+            android:id="@+id/meta"
+            style="@style/Text"
+            android:layout_marginTop="10dp"
+            android:paddingHorizontal="@dimen/gutter"
+            android:textColor="@color/text_soft"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/btn_continue"
+            style="@style/Button.Primary.Large"
+            android:layout_marginHorizontal="@dimen/gutter"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="12dp" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/btn_search"
+        style="@style/IconButton.Ink"
+        android:layout_gravity="top|end"
+        android:contentDescription="@string/home_search_hint"
+        android:src="@drawable/ic_search" />
+</FrameLayout>

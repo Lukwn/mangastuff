@@ -2,7 +2,7 @@
 <androidx.recyclerview.widget.RecyclerView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="-7dp"
-    android:layout_marginEnd="-7dp"
+    android:layout_marginStart="-12dp"
+    android:layout_marginEnd="-12dp"
     android:clipToPadding="false"
-    android:paddingHorizontal="7dp" />
+    android:paddingHorizontal="@dimen/gutter_list" />

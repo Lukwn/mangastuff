@@ -3,22 +3,23 @@ package com.lukwn.lectormanga.ui.widget
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lukwn.lectormanga.R
 
-/** The sections of the app: a bar below on phones, a column on tablets (`orientation`). */
+/** The sections of the app, in the letters of the headlines: along the bottom on phones, on top on tablets. */
 class NavBar @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : LinearLayout(context, attrs) {
 
     private val density = resources.displayMetrics.density
-    private val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.accent_soft) }
+    private val onTop = resources.getBoolean(R.bool.nav_on_top)
+    private val line = Paint()
 
     var onSelect: ((Int) -> Unit)? = null
 
@@ -32,57 +33,62 @@ class NavBar @JvmOverloads constructor(
 
     init {
         setWillNotDraw(false)
-        setBackgroundColor(context.getColor(R.color.bg_surface))
-        val vertical = orientation == VERTICAL
-        for ((itemId, icon, label) in ITEMS) {
+        setBackgroundColor(context.getColor(R.color.bg_app))
+        val title = resources.getFont(R.font.title)
+        // Five words have to fit in a phone, even with large letters.
+        val largest = if (onTop) dp(34) else dp(21)
+        val size = minOf(sp(if (onTop) 28f else 20f), largest.toFloat())
+        for ((itemId, label) in ITEMS) {
             val item = TextView(context).apply {
                 id = itemId
                 setText(label)
                 gravity = Gravity.CENTER
                 maxLines = 1
-                textSize = 11f
-                typeface = MEDIUM
+                typeface = title
+                includeFontPadding = false
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
                 setTextColor(context.getColorStateList(R.color.nav_item))
-                compoundDrawableTintList = context.getColorStateList(R.color.nav_icon)
-                setCompoundDrawablesRelativeWithIntrinsicBounds(0, icon, 0, 0)
-                compoundDrawablePadding = dp(7)
-                setPadding(0, dp(10), 0, dp(8))
+                if (onTop) setPadding(dp(14), 0, dp(14), 0)
                 setOnClickListener {
                     if (selectedItem == itemId) return@setOnClickListener
                     selectedItem = itemId
                     onSelect?.invoke(itemId)
                 }
             }
-            addView(
-                item,
-                if (vertical) {
-                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) }
-                } else {
-                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
-                },
-            )
+            // On phones what is left over is shared, so that long words have the room they need.
+            addView(item, LayoutParams(LayoutParams.WRAP_CONTENT, dp(if (onTop) 60 else 56), if (onTop) 0f else 1f))
         }
+        if (onTop) setPadding(dp(4), 0, dp(4), 0)
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (!onTop) {
+            line.color = context.getColor(R.color.line)
+            canvas.drawRect(0f, 0f, width.toFloat(), density, line)
+        }
         val item = findViewById<View>(selectedItem) ?: return
-        val centerX = item.left + item.width / 2f
-        val top = item.top + dp(6).toFloat()
-        val bottom = top + dp(32)
-        canvas.drawRoundRect(centerX - dp(28), top, centerX + dp(28), bottom, dp(16).toFloat(), dp(16).toFloat(), pill)
+        val margin = if (onTop) item.paddingLeft else 0
+        val top = if (onTop) item.bottom - dp(4) else 0
+        line.color = context.getColor(R.color.text_primary)
+        canvas.drawRect(
+            (item.left + margin).toFloat(), top.toFloat(),
+            (item.right - margin).toFloat(), (top + dp(4)).toFloat(), line,
+        )
     }
+
+    private fun sp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
 
     private fun dp(value: Int): Int = (value * density).toInt()
 
     private companion object {
-        val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         val ITEMS = listOf(
-            Triple(R.id.nav_home, R.drawable.ic_home, R.string.nav_home),
-            Triple(R.id.nav_library, R.drawable.ic_library, R.string.nav_library),
-            Triple(R.id.nav_browse, R.drawable.ic_explore, R.string.nav_browse),
-            Triple(R.id.nav_downloads, R.drawable.ic_download, R.string.nav_downloads),
-            Triple(R.id.nav_settings, R.drawable.ic_settings, R.string.nav_settings),
+            R.id.nav_home to R.string.nav_home,
+            R.id.nav_library to R.string.nav_library,
+            R.id.nav_browse to R.string.nav_browse,
+            R.id.nav_downloads to R.string.nav_downloads,
+            R.id.nav_settings to R.string.nav_settings,
         )
     }
 }

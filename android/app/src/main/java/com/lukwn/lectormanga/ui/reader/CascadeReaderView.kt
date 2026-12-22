@@ -23,7 +23,6 @@ import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.TapZones
 import com.lukwn.lectormanga.databinding.ItemReaderCascadePageBinding
-import com.lukwn.lectormanga.databinding.ItemReaderEndPanelBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -125,8 +124,7 @@ class CascadeReaderView @JvmOverloads constructor(
         pageTransitions: Boolean,
         cascadeGapDp: Int,
         backgroundColor: Int,
-        hasNextChapter: Boolean,
-        nextChapterName: String?,
+        end: ChapterEnd,
     ) {
         this.pageSource = source
         this.scope = coroutineScope
@@ -140,8 +138,7 @@ class CascadeReaderView @JvmOverloads constructor(
         val cascadeAdapter = CascadeAdapter(
             source = source,
             scope = coroutineScope,
-            hasNextChapter = hasNextChapter,
-            nextChapterName = nextChapterName,
+            end = end,
             onNext = { onNextChapter?.invoke() },
             onBack = { onBackToManga?.invoke() },
         )
@@ -247,8 +244,7 @@ class CascadeReaderView @JvmOverloads constructor(
     private class CascadeAdapter(
         private val source: ReaderPageSource,
         private val scope: CoroutineScope,
-        private val hasNextChapter: Boolean,
-        private val nextChapterName: String?,
+        private val end: ChapterEnd,
         private val onNext: () -> Unit,
         private val onBack: () -> Unit,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -263,15 +259,15 @@ class CascadeReaderView @JvmOverloads constructor(
             return if (viewType == TYPE_PAGE) {
                 PageVH(ItemReaderCascadePageBinding.inflate(inflater, parent, false))
             } else {
-                EndVH(ItemReaderEndPanelBinding.inflate(inflater, parent, false))
+                ChapterEndHolder(parent)
             }
         }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             if (holder is PageVH) {
                 holder.bind(position, source, scope)
-            } else if (holder is EndVH) {
-                holder.bind(hasNextChapter, nextChapterName, onNext, onBack)
+            } else if (holder is ChapterEndHolder) {
+                holder.bind(end, onNext, onBack)
             }
         }
 
@@ -368,21 +364,6 @@ class CascadeReaderView @JvmOverloads constructor(
             binding.ssiv.recycle()
             binding.fallbackImage.setImageDrawable(null)
             binding.errorText.setOnClickListener(null)
-        }
-    }
-
-    private class EndVH(
-        private val binding: ItemReaderEndPanelBinding,
-    ) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(hasNext: Boolean, nextName: String?, onNext: () -> Unit, onBack: () -> Unit) {
-            binding.endSubtitle.text = if (hasNext && !nextName.isNullOrBlank()) {
-                nextName
-            } else {
-                binding.root.context.getString(R.string.reader_no_more_chapters)
-            }
-            binding.btnNextChapter.visibility = if (hasNext) View.VISIBLE else View.GONE
-            binding.btnNextChapter.setOnClickListener { onNext() }
-            binding.btnBackToManga.setOnClickListener { onBack() }
         }
     }
 }

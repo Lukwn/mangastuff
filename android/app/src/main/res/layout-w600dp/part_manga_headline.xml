@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The illustration on the right, and the headline over its edge. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:weightSum="100">
+
+        <com.lukwn.lectormanga.ui.widget.ArtView
+            android:id="@+id/art"
+            android:layout_width="0dp"
+            android:layout_height="480dp"
+            android:layout_weight="46"
+            android:contentDescription="@null" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:paddingTop="56dp"
+        android:paddingBottom="12dp">
+
+        <com.lukwn.lectormanga.ui.widget.InkTitle
+            android:id="@+id/manga_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="120dp"
+            android:paddingStart="@dimen/gutter"
+            app:titleMaxHeight="280dp"
+            app:titleMaxSize="150dp" />
+
+        <TextView
+            android:id="@+id/manga_author"
+            style="@style/Text"
+            android:layout_marginTop="10dp"
+            android:paddingHorizontal="@dimen/gutter"
+            android:textColor="@color/text_soft"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/manga_meta"
+            style="@style/Text"
+            android:layout_marginTop="2dp"
+            android:paddingHorizontal="@dimen/gutter"
+            android:textColor="@color/text_muted" />
+    </LinearLayout>
+</FrameLayout>

@@ -1,23 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Same palette as the web (web/src/index.css). -->
+<!-- Same palette as the web (web/src/index.css): black, white and one yellow. -->
 <resources>
     <color name="bg_black">#000000</color>
-    <color name="bg_app">#0D0D14</color>
-    <color name="bg_surface">#15151F</color>
-    <color name="bg_elevated">#1F1F2C</color>
-    <color name="border_subtle">#262635</color>
-    <color name="edge">#3A3A4E</color>
-    <color name="text_primary">#F2F1F8</color>
-    <color name="text_secondary">#A3A2B8</color>
-    <color name="text_muted">#817F97</color>
-    <!-- Actions. -->
-    <color name="accent">#5B5DF0</color>
-    <color name="accent_light">#A9ABFF</color>
-    <color name="accent_soft">#22213F</color>
+    <color name="bg_app">#0B0B0B</color>
+    <color name="bg_surface">#171717</color>
+    <color name="bg_elevated">#232323</color>
+    <color name="line">#303030</color>
+    <color name="edge">#4F4F4F</color>
+    <!-- White also acts: buttons, what is chosen and where one is. -->
+    <color name="text_primary">#FAFAFA</color>
+    <color name="text_soft">#D4D4D4</color>
+    <color name="text_secondary">#ADADAD</color>
+    <color name="text_muted">#8F8F8F</color>
     <!-- The paper band of a printed volume: only new, unread, progress and pinned. -->
-    <color name="obi">#FFD447</color>
+    <color name="obi">#FFD21F</color>
     <color name="success">#6FDCA4</color>
     <color name="danger">#FF8F8A</color>
-    <color name="hud_bg">#EB0D0D14</color>
     <color name="ripple">#24FFFFFF</color>
 </resources>

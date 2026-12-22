@@ -7,17 +7,50 @@
         <item name="android:textSize">13sp</item>
     </style>
 
-    <style name="Text.Section">
+    <!-- Headlines, in black condensed. -->
+    <style name="Title">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/title</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">-0.012</item>
+        <item name="android:lineSpacingMultiplier">0.75</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">17sp</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">36sp</item>
+    </style>
+
+    <!-- The name of a screen, or of its main section. -->
+    <style name="Title.Page">
+        <item name="android:textSize">64sp</item>
+    </style>
+
+    <!-- A part of a screen, as wide as it. -->
+    <style name="Title.Section">
+        <item name="android:paddingStart">@dimen/gutter</item>
+        <item name="android:paddingTop">30dp</item>
+        <item name="android:paddingEnd">@dimen/gutter</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textSize">34sp</item>
+    </style>
+
+    <!-- Next to the back button. -->
+    <style name="Title.Bar">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">32sp</item>
+    </style>
+
+    <style name="Title.Dialog">
+        <item name="android:textSize">32sp</item>
+        <item name="android:maxLines">2</item>
     </style>
 
     <!-- Title and one line below, in the rows of a list. -->
     <style name="Text.RowTitle">
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">15sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">1</item>
@@ -25,7 +58,8 @@
 
     <style name="Text.RowMeta">
         <item name="android:layout_marginTop">2dp</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/text_muted</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">1</item>
     </style>
@@ -64,11 +98,28 @@
 
     <style name="Button.Primary">
         <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:textColor">@color/bg_app</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
+    <!-- What one opens a screen for. -->
+    <style name="Button.Primary.Large">
+        <item name="android:layout_height">56dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+    </style>
+
+    <style name="Button.Small">
+        <item name="android:layout_height">36dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+    </style>
+
+    <!-- A link. -->
     <style name="Button.Text">
         <item name="android:background">@drawable/bg_button_text</item>
-        <item name="android:textColor">@color/button_text_accent</item>
         <item name="android:textSize">13sp</item>
         <item name="android:paddingStart">10dp</item>
         <item name="android:paddingEnd">10dp</item>
@@ -82,17 +133,24 @@
         <item name="android:scaleType">center</item>
     </style>
 
+    <!-- A corner of an illustration. -->
+    <style name="IconButton.Ink">
+        <item name="android:layout_width">52dp</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:background">@drawable/bg_button_ink</item>
+    </style>
+
     <style name="Chip">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">@dimen/chip_height</item>
-        <item name="android:minWidth">44dp</item>
+        <item name="android:minWidth">40dp</item>
         <item name="android:button">@null</item>
         <!-- Chips created in code do not get these from the theme. -->
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:gravity">center</item>
-        <item name="android:paddingStart">14dp</item>
-        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
         <item name="android:background">@drawable/bg_chip</item>
         <item name="android:textColor">@color/chip_text</item>
         <item name="android:textSize">13sp</item>
@@ -100,11 +158,12 @@
         <item name="android:maxLines">1</item>
     </style>
 
-    <style name="Chip.Tab">
-        <item name="android:layout_height">42dp</item>
-        <item name="android:background">@drawable/bg_tab</item>
-        <item name="android:textColor">@color/tab_text</item>
-        <item name="android:textSize">14sp</item>
+    <!-- The sections of the library, in the letters of the headlines. -->
+    <style name="Chip.Category">
+        <item name="android:layout_height">40dp</item>
+        <item name="android:fontFamily">@font/title</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textSize">22sp</item>
     </style>
 
     <style name="Field" parent="android:Widget.Material.EditText">
@@ -124,7 +183,9 @@
     <style name="Switch" parent="android:Widget.Material.CompoundButton.Switch">
         <item name="android:thumb">@drawable/switch_thumb</item>
         <item name="android:track">@drawable/switch_track</item>
-        <item name="android:switchMinWidth">44dp</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:switchMinWidth">40dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:background">@null</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:textColor">@color/button_text</item>
@@ -132,31 +193,26 @@
     </style>
 
     <style name="Slider" parent="android:Widget.Material.SeekBar">
-        <item name="android:progressTint">@color/accent_light</item>
-        <item name="android:progressBackgroundTint">@color/edge</item>
-        <item name="android:thumbTint">@color/text_primary</item>
+        <item name="android:maxHeight">4dp</item>
+        <item name="android:minHeight">4dp</item>
+        <item name="android:progressDrawable">@drawable/bg_progress</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:thumb">@drawable/slider_thumb</item>
+        <item name="android:thumbOffset">0dp</item>
     </style>
 
-    <!-- One tap = one action, the full width of its card. -->
+    <!-- One tap = one action, the full width of the screen. -->
     <style name="SettingsRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">48dp</item>
+        <item name="android:minHeight">52dp</item>
         <item name="android:gravity">center_vertical</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
-        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:paddingStart">@dimen/gutter</item>
+        <item name="android:paddingEnd">@dimen/gutter</item>
+        <item name="android:background">@drawable/bg_row</item>
         <item name="android:textColor">@color/button_text</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">15sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-    </style>
-
-    <style name="Card">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:background">@drawable/bg_card</item>
-        <item name="android:clipToOutline">true</item>
-        <item name="android:orientation">vertical</item>
     </style>
 
     <style name="TopBar">
@@ -165,6 +221,7 @@
         <item name="android:gravity">center_vertical</item>
         <item name="android:minHeight">52dp</item>
         <item name="android:orientation">horizontal</item>
-        <item name="android:padding">4dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
     </style>
 </resources>

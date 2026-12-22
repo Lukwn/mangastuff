@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <declare-styleable name="CoverView">
-        <!-- Corner radius; smaller for the covers of a list row. -->
-        <attr name="coverRadius" format="dimension" />
+    <declare-styleable name="InkTitle">
+        <!-- The letters are as large as they fit, up to this size and this height of the block. -->
+        <attr name="titleMaxSize" format="dimension" />
+        <attr name="titleMaxHeight" format="dimension" />
     </declare-styleable>
 </resources>

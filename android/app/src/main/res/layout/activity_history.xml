@@ -15,12 +15,8 @@
             android:src="@drawable/ic_back" />
 
         <TextView
-            style="@style/Text.Section"
-            android:layout_width="0dp"
+            style="@style/Title.Bar"
             android:layout_marginStart="4dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
             android:text="@string/history_title" />
     </LinearLayout>
 
@@ -35,5 +31,5 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingBottom="16dp" />
+        android:paddingBottom="28dp" />
 </LinearLayout>

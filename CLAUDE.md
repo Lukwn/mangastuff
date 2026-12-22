@@ -24,7 +24,8 @@ android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Materia
     data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
-    ui/            MainActivity (NavBar: barra inferior / lateral sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader, downloads, history, settings
+    ui/            MainActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader, downloads, history, settings
+  licenses/      licencia de la fuente de los titulares (OFL)
   app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
 .github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
 .github/workflows/web.yml       lint, tests, build, queries de Android contra el esquema e imagen web
@@ -195,9 +196,13 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 ## App Android (`android/`)
 
-- **Ligereza (prioridad):** sin Material Components, AppCompat ni ConstraintLayout: tema `android:Theme.Material` y unos pocos controles propios en `ui/widget/` (`CoverView`, `FlowGroup` para chips, `NavBar`, `SheetFragment`, `ViewAdapter`). Las actividades son `FragmentActivity` y los diálogos, `Dialogs.builder`. Antes de añadir una dependencia, medir cuánto suma al APK.
-- **Diseño:** conserva el de la web anterior a la revista (tinta azulada, `obi` = nuevo o sin leer, `accent` índigo = acciones). Estilos en `values/styles.xml`; no usar colores sueltos.
-- **Listas:** una sola `RecyclerView` por pantalla (`ConcatAdapter` o `HomeAdapter`), nunca dentro de un `ScrollView`: crearía todas las filas a la vez. Portadas siempre con `CoverView` + `loadCover`.
+- **Ligereza (prioridad):** sin Material Components, AppCompat ni ConstraintLayout: tema `android:Theme.Material` y unos pocos controles propios en `ui/widget/` (`ArtView`, `CoverView`, `FlowGroup` para chips, `InkTitle`, `NavBar`, `SheetFragment`, `ViewAdapter`). Las actividades son `FragmentActivity` y los diálogos, `Dialogs.builder`. Antes de añadir una dependencia, medir cuánto suma al APK.
+- **Diseño:** el de la revista, como la web: mismos colores (`values/colors.xml`), titulares en `@font/title`, todo plano y con esquinas rectas, y la navegación con palabras (abajo en móvil, arriba en `sw600dp`, `R.bool.nav_on_top`). El texto normal usa la fuente del sistema para no engordar el APK. Estilos en `values/styles.xml` (`Title*`, `Button*`, `Chip`, `SettingsRow`…); no usar colores sueltos.
+- **Titulares sobre la ilustración:** `InkTitle` (reparte las líneas con `TitleFit`, equivalente a `title-size.ts`) sobre `ArtView`. En pantallas anchas (`layout-w600dp`) la ilustración va a la derecha.
+- **Márgenes:** el texto empieza a `@dimen/gutter`; las listas de portadas llevan `gutter_list` y cada tarjeta el resto, así que lo que va a sangre dentro de ellas usa márgenes de `-12dp`. Los chips no tienen fondo: se alinean por su texto (`gutter_chips`).
+- **Nombres de capítulo:** `ChapterLabel` es la versión en Kotlin de `chapter-label.ts`: cambiar las dos a la vez.
+- **Android 8 (API 26):** no admite un color con estados (`res/color/*.xml`) como `android:drawable`; meterlo en un `<shape>`. `ScreensTest` abre las pantallas también con esa versión.
+- **Listas:** una sola `RecyclerView` por pantalla (`ConcatAdapter` o `HomeAdapter`), con la cabecera como primera fila (`ViewAdapter`), nunca dentro de un `ScrollView`: crearía todas las filas a la vez. Portadas siempre con `CoverView` + `loadCover`.
 - **Márgenes negativos:** `layout_marginHorizontal` los ignora sin avisar; usar `marginStart` y `marginEnd`.
 - **Toques en cascada:** se leen en `CascadeReaderView.dispatchTouchEvent`, porque `SubsamplingScaleImageView` impide que la lista intercepte el gesto.
 - `check:android-graphql` valida las queries pero no los tipos de los modelos Kotlin: al añadir un campo, comprobar su tipo en `schema.graphql` (un enum leído como `Boolean` dejó Explorar sin fuentes).

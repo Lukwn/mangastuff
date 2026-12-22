@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
+    android:background="@drawable/bg_row"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="6dp">
+    android:paddingStart="@dimen/gutter"
+    android:paddingEnd="@dimen/gutter"
+    android:paddingVertical="10dp">
 
     <com.lukwn.lectormanga.ui.widget.CoverView
         android:id="@+id/cover"
-        android:layout_width="46dp"
+        android:layout_width="52dp"
         android:layout_height="wrap_content"
-        android:contentDescription="@string/history_open_manga"
-        app:coverRadius="4dp" />
+        android:contentDescription="@string/history_open_manga" />
 
     <LinearLayout
         android:layout_width="0dp"

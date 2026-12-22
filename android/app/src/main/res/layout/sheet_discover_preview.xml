@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:clipToPadding="false"
@@ -10,55 +11,41 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <LinearLayout
+        <com.lukwn.lectormanga.ui.widget.ArtView
+            android:id="@+id/art"
+            android:layout_width="match_parent"
+            android:layout_height="260dp"
+            android:contentDescription="@null" />
+
+        <com.lukwn.lectormanga.ui.widget.InkTitle
+            android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="bottom"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="8dp">
+            android:layout_marginTop="@dimen/ink_overlap"
+            android:paddingStart="@dimen/gutter"
+            app:titleMaxHeight="150dp"
+            app:titleMaxSize="84dp" />
 
-            <com.lukwn.lectormanga.ui.widget.CoverView
-                android:id="@+id/cover"
-                android:layout_width="112dp"
-                android:layout_height="wrap_content"
-                android:contentDescription="@null" />
+        <TextView
+            android:id="@+id/meta"
+            style="@style/Text"
+            android:layout_marginTop="8dp"
+            android:paddingHorizontal="@dimen/gutter"
+            android:textColor="@color/text_soft"
+            android:textSize="15sp" />
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-black"
-                    android:maxLines="4"
-                    android:textColor="@color/text_primary"
-                    android:textSize="20sp" />
-
-                <TextView
-                    android:id="@+id/meta"
-                    style="@style/Text"
-                    android:layout_marginTop="6dp" />
-
-                <TextView
-                    android:id="@+id/genres"
-                    style="@style/Text"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/text_muted" />
-            </LinearLayout>
-        </LinearLayout>
+        <TextView
+            android:id="@+id/genres"
+            style="@style/Text"
+            android:layout_marginTop="4dp"
+            android:paddingHorizontal="@dimen/gutter"
+            android:textColor="@color/text_muted" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="@dimen/gutter"
             android:paddingTop="16dp">
 
             <Button
@@ -79,15 +66,12 @@
             android:id="@+id/synopsis"
             style="@style/Text"
             android:lineSpacingExtra="3dp"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="@dimen/gutter"
             android:paddingTop="16dp" />
 
         <TextView
             android:id="@+id/similar_title"
-            style="@style/Text.Section"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="20dp"
-            android:paddingBottom="6dp"
+            style="@style/Title.Section"
             android:text="@string/home_similar"
             android:visibility="gone" />
 
@@ -96,7 +80,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipToPadding="false"
-            android:paddingHorizontal="11dp"
+            android:paddingHorizontal="@dimen/gutter_list"
             android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

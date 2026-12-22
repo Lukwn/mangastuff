@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <com.lukwn.lectormanga.ui.widget.ArtView
+        android:id="@+id/art"
+        android:layout_width="match_parent"
+        android:layout_height="380dp"
+        android:contentDescription="@null" />
+
+    <com.lukwn.lectormanga.ui.widget.InkTitle
+        android:id="@+id/manga_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ink_overlap"
+        android:paddingStart="@dimen/gutter"
+        app:titleMaxHeight="216dp"
+        app:titleMaxSize="136dp" />
+
+    <TextView
+        android:id="@+id/manga_author"
+        style="@style/Text"
+        android:layout_marginTop="10dp"
+        android:paddingHorizontal="@dimen/gutter"
+        android:textColor="@color/text_soft"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/manga_meta"
+        style="@style/Text"
+        android:layout_marginTop="2dp"
+        android:paddingHorizontal="@dimen/gutter"
+        android:textColor="@color/text_muted" />
+</LinearLayout>

@@ -8,11 +8,13 @@ import android.widget.RadioButton
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.Category
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.databinding.FragmentLibraryBinding
+import com.lukwn.lectormanga.databinding.ItemLibraryHeaderBinding
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
@@ -26,6 +28,8 @@ class LibraryFragment : Fragment() {
 
     private var _binding: FragmentLibraryBinding? = null
     private val binding get() = _binding!!
+    private var _header: ItemLibraryHeaderBinding? = null
+    private val header get() = _header!!
     private val container get() = (requireActivity().application as LectorMangaApp).container
 
     private lateinit var adapter: MangaCardAdapter
@@ -39,6 +43,9 @@ class LibraryFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentLibraryBinding.inflate(inflater, container, false)
+        // Its row takes the size from the list, which needs to have a layout.
+        binding.recycler.layoutManager = LinearLayoutManager(requireContext())
+        _header = ItemLibraryHeaderBinding.inflate(inflater, binding.recycler, false)
         return binding.root
     }
 
@@ -47,36 +54,36 @@ class LibraryFragment : Fragment() {
             val id = card.key.toIntOrNull() ?: return@MangaCardAdapter
             startActivity(MangaDetailActivity.createIntent(requireContext(), id, card.title, card.coverUrl))
         }
-        binding.recycler.setUpCoverGrid(adapter)
+        binding.recycler.setUpCoverGrid(adapter, header.root)
 
-        binding.chipUnread.isChecked = container.prefs.libraryUnreadOnly
-        binding.chipDownloaded.isChecked = container.prefs.libraryDownloadedOnly
+        header.chipUnread.isChecked = container.prefs.libraryUnreadOnly
+        header.chipDownloaded.isChecked = container.prefs.libraryDownloadedOnly
 
-        binding.chipUnread.setOnCheckedChangeListener { _, checked ->
+        header.chipUnread.setOnCheckedChangeListener { _, checked ->
             container.prefs.libraryUnreadOnly = checked
             applyFilters()
         }
-        binding.chipDownloaded.setOnCheckedChangeListener { _, checked ->
+        header.chipDownloaded.setOnCheckedChangeListener { _, checked ->
             container.prefs.libraryDownloadedOnly = checked
             applyFilters()
         }
-        binding.searchInput.doAfterTextChanged { text ->
+        header.searchInput.doAfterTextChanged { text ->
             searchQuery = text?.toString().orEmpty()
             applyFilters()
         }
-        binding.btnSort.setOnClickListener { showSortDialog() }
-        binding.btnRefreshLibrary.setOnClickListener { triggerLibraryUpdate() }
-        binding.btnStopUpdate.setOnClickListener {
+        header.btnSort.setOnClickListener { showSortDialog() }
+        header.btnRefreshLibrary.setOnClickListener { triggerLibraryUpdate() }
+        header.btnStopUpdate.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 runCatching { container.suwayomiApi.stopLibraryUpdate() }
-                binding.updateBanner.visibility = View.GONE
+                header.updateBanner.visibility = View.GONE
             }
         }
         binding.swipeRefresh.setOnRefreshListener { loadLibrary() }
 
-        binding.categoryTabs.onChecked = { id ->
-            selectedCategoryId = binding.categoryTabs.findViewById<View>(id).tag as Int
-            applyFilters(toTop = true)
+        header.categoryTabs.onChecked = { id ->
+            selectedCategoryId = header.categoryTabs.findViewById<View>(id).tag as Int
+            applyFilters()
         }
 
         loadLibrary()
@@ -123,11 +130,11 @@ class LibraryFragment : Fragment() {
 
     private fun showOfflineFallback(localSummaries: List<com.lukwn.lectormanga.data.db.LocalMangaSummary>) {
         offlineFallbackActive = true
-        binding.categoryScroll.visibility = View.GONE
+        header.categoryScroll.visibility = View.GONE
         val q = FormatUtils.normalizeForSearch(searchQuery)
         val filtered = localSummaries.filter { q.isEmpty() || FormatUtils.normalizeForSearch(it.title).contains(q) }
-        binding.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
-        binding.emptyText.text = if (filtered.isEmpty()) "No hay mangas descargados en este dispositivo" else ""
+        header.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        header.emptyText.text = if (filtered.isEmpty()) "No hay mangas descargados en este dispositivo" else ""
         adapter.submitList(
             filtered.map {
                 UiMangaCard(
@@ -143,22 +150,22 @@ class LibraryFragment : Fragment() {
     }
 
     private fun buildCategoryTabs() {
-        binding.categoryScroll.visibility = if (categories.size > 1) View.VISIBLE else View.GONE
+        header.categoryScroll.visibility = if (categories.size > 1) View.VISIBLE else View.GONE
         // It may have been deleted since the last time.
         val target = categories.find { it.id == selectedCategoryId } ?: categories.firstOrNull()
         selectedCategoryId = target?.id
-        binding.categoryTabs.removeAllViews()
+        header.categoryTabs.removeAllViews()
         for (category in categories) {
-            val tab = layoutInflater.inflate(R.layout.item_category_tab, binding.categoryTabs, false) as RadioButton
+            val tab = layoutInflater.inflate(R.layout.item_category_tab, header.categoryTabs, false) as RadioButton
             tab.id = View.generateViewId()
             tab.tag = category.id
             tab.text = category.name
-            binding.categoryTabs.addView(tab)
-            if (category == target) binding.categoryTabs.check(tab.id)
+            header.categoryTabs.addView(tab)
+            if (category == target) header.categoryTabs.check(tab.id)
         }
     }
 
-    private fun applyFilters(toTop: Boolean = false) {
+    private fun applyFilters() {
         if (offlineFallbackActive) {
             loadLibrary()
             return
@@ -188,8 +195,8 @@ class LibraryFragment : Fragment() {
         }
         list = if (asc) list.sortedWith(comparator) else list.sortedWith(comparator.reversed())
 
-        binding.emptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-        binding.emptyText.text = getString(R.string.library_empty)
+        header.emptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+        header.emptyText.text = getString(R.string.library_empty)
         adapter.submitList(
             list.map { m ->
                 val localCount = localCountsByMangaId[m.id] ?: 0
@@ -202,7 +209,7 @@ class LibraryFragment : Fragment() {
                     secondaryBadge = if (localCount > 0) "$localCount CBZ" else null,
                 )
             },
-        ) { if (toTop && _binding != null) binding.recycler.scrollToPosition(0) }
+        )
     }
 
     private fun showSortDialog() {
@@ -220,7 +227,7 @@ class LibraryFragment : Fragment() {
                     container.prefs.librarySortAsc = key == "TITLE"
                 }
                 dialog.dismiss()
-                applyFilters(toTop = true)
+                applyFilters()
             }
             .setNegativeButton(R.string.action_close, null)
             .show()
@@ -229,16 +236,16 @@ class LibraryFragment : Fragment() {
     private fun triggerLibraryUpdate() {
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { container.suwayomiApi.updateLibrary() }.onSuccess {
-                binding.updateBanner.visibility = View.VISIBLE
+                header.updateBanner.visibility = View.VISIBLE
                 while (_binding != null) {
                     delay(2000)
                     val info = runCatching { container.suwayomiApi.libraryUpdateStatus() }.getOrNull() ?: break
                     if (!info.isRunning) {
-                        binding.updateBanner.visibility = View.GONE
+                        header.updateBanner.visibility = View.GONE
                         loadLibrary()
                         break
                     }
-                    binding.updateBannerText.text =
+                    header.updateBannerText.text =
                         "Actualizando (${info.finishedJobs}/${info.totalJobs})…"
                 }
             }
@@ -248,5 +255,6 @@ class LibraryFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+        _header = null
     }
 }

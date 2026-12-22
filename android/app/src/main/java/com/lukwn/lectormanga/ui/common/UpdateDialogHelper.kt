@@ -80,6 +80,7 @@ object UpdateDialogHelper {
         }
         val progressBar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
+            progressTintList = activity.getColorStateList(R.color.obi)
             max = 100
         }
         container.addView(statusLabel)

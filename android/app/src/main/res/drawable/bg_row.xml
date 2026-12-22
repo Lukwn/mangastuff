@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rows are separated by a line above each one, like the contents page of a magazine. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ripple">
+    <item android:gravity="top|fill_horizontal" android:height="1dp" android:left="@dimen/gutter" android:right="@dimen/gutter">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/line" />
+        </shape>
+    </item>
+    <item android:id="@android:id/mask" android:drawable="@android:color/white" />
+</ripple>

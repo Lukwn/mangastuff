@@ -61,8 +61,10 @@
     <string name="home_filter_manhwa">Manhwa</string>
     <string name="home_filter_manhua">Manhua</string>
     <string name="home_filters">Filtros</string>
-    <string name="home_continue">Continuar · %1$s</string>
-    <string name="home_unread">%1$d sin leer</string>
+    <plurals name="home_left">
+        <item quantity="one">Te queda %1$d capítulo.</item>
+        <item quantity="other">Te quedan %1$d capítulos.</item>
+    </plurals>
     <string name="home_reached">Vas por el %1$s</string>
     <string name="home_results">Resultados</string>
     <string name="home_browse_close">Quitar filtros</string>
@@ -108,9 +110,13 @@
     <string name="manga_in_library">En biblioteca</string>
     <string name="manga_categories">Categorías</string>
     <string name="manga_start_reading">Empezar a leer</string>
-    <string name="manga_continue_reading">Continuar · %1$s</string>
+    <string name="manga_continue_reading">Seguir por %1$s</string>
     <string name="manga_reread">Releer desde el principio</string>
     <string name="manga_chapters">Capítulos</string>
+    <plurals name="manga_chapters_count">
+        <item quantity="one">%1$d capítulo, %2$d leídos</item>
+        <item quantity="other">%1$d capítulos, %2$d leídos</item>
+    </plurals>
     <string name="manga_hide_read">Ocultar leídos</string>
     <string name="manga_filter_chapter">Filtrar capítulo (ej. 120)…</string>
     <string name="manga_next">Siguiente</string>
@@ -121,7 +127,6 @@
     <string name="manga_fetching_chapters">Obteniendo capítulos…</string>
     <string name="manga_no_chapters">No hay capítulos disponibles</string>
 
-    <string name="downloads_folder_title">Carpeta de descargas locales</string>
     <string name="downloads_folder_unset">No seleccionada · Elige una carpeta (interna o microSD) para guardar tus capítulos en .cbz</string>
     <string name="downloads_folder_pick">Seleccionar carpeta</string>
     <string name="downloads_folder_change">Cambiar carpeta</string>
@@ -181,8 +186,11 @@
     <string name="reader_next_chapter">Siguiente capítulo</string>
     <string name="reader_prev_chapter">Capítulo anterior</string>
     <string name="reader_back_to_manga">Volver a la ficha</string>
-    <string name="reader_end_of_chapter">Fin del capítulo</string>
-    <string name="reader_no_more_chapters">Has llegado al último capítulo disponible</string>
+    <string name="reader_read">Leído.</string>
+    <string name="reader_continue">Seguir</string>
+    <string name="reader_left">Te quedan %1$d.</string>
+    <string name="reader_no_more">No hay más</string>
+    <string name="reader_no_more_chapters">Es el último capítulo que ha salido.</string>
     <string name="reader_settings">Ajustes del lector</string>
     <string name="reader_scope_manga">Este manga</string>
     <string name="reader_scope_default">Por defecto</string>

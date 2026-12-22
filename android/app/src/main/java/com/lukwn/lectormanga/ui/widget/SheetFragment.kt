@@ -57,8 +57,8 @@ private class SheetLayout(context: Context, private val onClose: () -> Unit) : F
 
     init {
         setBackgroundResource(R.drawable.bg_sheet)
-        clipToOutline = true
-        setPadding(0, (18 * resources.displayMetrics.density).toInt(), 0, 0)
+        // The line along its top edge.
+        setPadding(0, (3 * resources.displayMetrics.density).toInt(), 0, 0)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

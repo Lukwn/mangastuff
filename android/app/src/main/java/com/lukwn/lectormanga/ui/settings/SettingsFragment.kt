@@ -3,6 +3,7 @@ package com.lukwn.lectormanga.ui.settings
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -210,10 +211,13 @@ class SettingsFragment : Fragment() {
         val currentEt = Dialogs.field(requireContext()).apply {
             hint = "Contraseña actual"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            // Passwords change it to a monospaced one, too wide for the hint.
+            typeface = Typeface.DEFAULT
         }
         val newEt = Dialogs.field(requireContext()).apply {
             hint = "Nueva contraseña (mín. 8 caracteres)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            typeface = Typeface.DEFAULT
         }
         box.addView(currentEt)
         box.addView(newEt)

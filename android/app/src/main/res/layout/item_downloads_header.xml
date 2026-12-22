@@ -5,61 +5,57 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <LinearLayout
-        style="@style/Card"
-        android:layout_marginHorizontal="12dp"
-        android:padding="16dp">
+    <TextView
+        style="@style/Title.Page"
+        android:maxLines="1"
+        android:paddingHorizontal="@dimen/gutter"
+        android:text="@string/nav_downloads" />
 
-        <TextView
-            style="@style/Text.Section"
-            android:text="@string/downloads_folder_title" />
+    <TextView
+        android:id="@+id/folder_path_text"
+        style="@style/Text"
+        android:layout_marginTop="10dp"
+        android:paddingHorizontal="@dimen/gutter"
+        android:text="@string/downloads_folder_unset"
+        android:textColor="@color/text_soft"
+        android:textSize="15sp" />
 
-        <TextView
-            android:id="@+id/folder_path_text"
-            style="@style/Text"
-            android:layout_marginTop="8dp"
-            android:text="@string/downloads_folder_unset" />
-
-        <TextView
-            android:id="@+id/storage_stats_text"
-            style="@style/Text"
-            android:layout_marginTop="2dp"
-            android:textColor="@color/text_muted" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btn_pick_folder"
-                style="@style/Button.Primary"
-                android:text="@string/downloads_folder_pick" />
-
-            <Button
-                android:id="@+id/btn_scan_folder"
-                style="@style/Button"
-                android:layout_width="0dp"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="@string/downloads_scan_folder"
-                android:visibility="gone" />
-        </LinearLayout>
-    </LinearLayout>
+    <TextView
+        android:id="@+id/storage_stats_text"
+        style="@style/Text"
+        android:layout_marginTop="2dp"
+        android:paddingHorizontal="@dimen/gutter"
+        android:textColor="@color/text_muted" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:gravity="center_vertical"
-        android:minHeight="48dp"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="4dp">
+        android:paddingHorizontal="@dimen/gutter">
+
+        <Button
+            android:id="@+id/btn_pick_folder"
+            style="@style/Button.Primary"
+            android:text="@string/downloads_folder_pick" />
+
+        <Button
+            android:id="@+id/btn_scan_folder"
+            style="@style/Button"
+            android:layout_marginStart="8dp"
+            android:text="@string/downloads_scan_folder"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:paddingEnd="8dp">
 
         <TextView
-            style="@style/Text.Section"
+            style="@style/Title.Section"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:text="@string/downloads_queue" />
@@ -80,7 +76,6 @@
     <TextView
         android:id="@+id/queue_empty_text"
         style="@style/Text"
-        android:paddingHorizontal="14dp"
-        android:paddingBottom="8dp"
+        android:paddingHorizontal="@dimen/gutter"
         android:text="@string/downloads_queue_empty" />
 </LinearLayout>

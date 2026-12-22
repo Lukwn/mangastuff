@@ -3,6 +3,7 @@ package com.lukwn.lectormanga.ui.common
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -13,6 +14,7 @@ import coil.load
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.databinding.ItemMangaCardBinding
 import com.lukwn.lectormanga.ui.widget.CoverView
+import com.lukwn.lectormanga.ui.widget.ViewAdapter
 import java.io.File
 
 data class UiMangaCard(
@@ -89,13 +91,21 @@ class MangaCardAdapter(
     }
 }
 
-/** Columns of about the size of a cover in a row, on any screen. */
-fun RecyclerView.setUpCoverGrid(cards: MangaCardAdapter): GridLayoutManager {
+/** Columns of about the size of a cover in a row, on any screen. The [header] scrolls with them. */
+fun RecyclerView.setUpCoverGrid(cards: MangaCardAdapter, header: View? = null): GridLayoutManager {
     itemAnimator = null
     setHasFixedSize(true)
-    val layout = GridLayoutManager(context, coverColumns())
+    val columns = coverColumns()
+    val layout = GridLayoutManager(context, columns)
     layoutManager = layout
-    adapter = cards
+    if (header == null) {
+        adapter = cards
+    } else {
+        layout.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int = if (position == 0) columns else 1
+        }
+        adapter = ConcatAdapter(ViewAdapter(header), cards)
+    }
     return layout
 }
 

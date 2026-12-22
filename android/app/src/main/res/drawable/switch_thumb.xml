@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="3dp">
-    <shape android:shape="oval">
-        <size android:width="20dp" android:height="20dp" />
-        <solid android:color="@color/text_primary" />
-    </shape>
-</inset>
+<!-- Not an <inset>: the switch would leave the track out of its margin. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp">
+        <shape android:shape="rectangle">
+            <size android:width="18dp" android:height="18dp" />
+            <solid android:color="@color/switch_thumb" />
+        </shape>
+    </item>
+</layer-list>

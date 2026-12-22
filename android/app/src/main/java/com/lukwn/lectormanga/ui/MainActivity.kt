@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
@@ -50,8 +49,8 @@ class MainActivity : FragmentActivity() {
             activity = this,
             root = binding.root,
             topView = binding.root,
-            // The bar goes under the gesture area; the column of tablets does not reach it.
-            bottomView = if (binding.nav.orientation == LinearLayout.HORIZONTAL) binding.nav else binding.root,
+            // At the bottom, the bar goes under the gesture area.
+            bottomView = if (resources.getBoolean(R.bool.nav_on_top)) binding.root else binding.nav,
         )
 
         binding.nav.onSelect = { id ->

@@ -9,6 +9,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:paddingHorizontal="7dp"
-        android:paddingBottom="16dp" />
+        android:paddingHorizontal="@dimen/gutter_list"
+        android:paddingBottom="28dp" />
 </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

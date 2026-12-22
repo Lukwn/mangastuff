@@ -141,7 +141,7 @@ class SuwayomiApi(
                             genre inLibraryAt
                             meta { key value }
                             categories { nodes { id } }
-                            firstUnreadChapter { id name lastPageRead }
+                            firstUnreadChapter { id name lastPageRead chapterNumber }
                             latestReadChapter { id name lastReadAt lastPageRead chapterNumber }
                             latestUploadedChapter { id uploadDate }
                         }
@@ -661,7 +661,7 @@ class SuwayomiApi(
             meta { key value }
             source { id displayName }
             categories { nodes { id name } }
-            firstUnreadChapter { id name lastPageRead }
+            firstUnreadChapter { id name lastPageRead chapterNumber }
             lastReadChapter { id name lastPageRead }
         """
 

@@ -78,7 +78,7 @@ class NewChaptersNotifier(
 
     private fun base() = NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_book)
-        .setColor(context.getColor(R.color.accent))
+        .setColor(context.getColor(R.color.obi))
         .setGroup(TAG)
         .setAutoCancel(true)
         .setOnlyAlertOnce(true)

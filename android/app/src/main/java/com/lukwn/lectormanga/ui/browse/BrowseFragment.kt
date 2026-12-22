@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
@@ -14,15 +15,19 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.SourceItem
 import com.lukwn.lectormanga.databinding.FragmentBrowseBinding
+import com.lukwn.lectormanga.databinding.ItemBrowseHeaderBinding
 import com.lukwn.lectormanga.databinding.ItemSourceRowBinding
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
+import com.lukwn.lectormanga.ui.widget.ViewAdapter
 import kotlinx.coroutines.launch
 
 class BrowseFragment : Fragment() {
 
     private var _binding: FragmentBrowseBinding? = null
     private val binding get() = _binding!!
+    private var _header: ItemBrowseHeaderBinding? = null
+    private val header get() = _header!!
     private val container get() = (requireActivity().application as LectorMangaApp).container
 
     private var allSources: List<SourceItem> = emptyList()
@@ -31,6 +36,9 @@ class BrowseFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentBrowseBinding.inflate(inflater, container, false)
+        // Its row takes the size from the list, which needs to have a layout.
+        binding.recycler.layoutManager = LinearLayoutManager(requireContext())
+        _header = ItemBrowseHeaderBinding.inflate(inflater, binding.recycler, false)
         return binding.root
     }
 
@@ -48,17 +56,17 @@ class BrowseFragment : Fragment() {
                 startActivity(SourceCatalogActivity.createIntent(requireContext(), src.id, src.displayName, src.supportsLatest))
             },
         )
-        binding.recycler.layoutManager = LinearLayoutManager(requireContext())
-        binding.recycler.adapter = adapter
+        binding.recycler.itemAnimator = null
+        binding.recycler.adapter = ConcatAdapter(ViewAdapter(header.root), adapter)
 
-        binding.searchSources.doAfterTextChanged {
+        header.searchSources.doAfterTextChanged {
             query = it?.toString().orEmpty()
             applyFilters()
         }
-        binding.btnGlobalSearch.setOnClickListener {
+        header.btnGlobalSearch.setOnClickListener {
             startActivity(GlobalSearchActivity.createIntent(requireContext(), ""))
         }
-        binding.btnLangFilter.setOnClickListener { showLangDialog() }
+        header.btnLangFilter.setOnClickListener { showLangDialog() }
         binding.swipeRefresh.setOnRefreshListener { loadSources() }
 
         loadSources()
@@ -74,8 +82,8 @@ class BrowseFragment : Fragment() {
                 }
                 .onFailure { error ->
                     if (_binding != null) {
-                        binding.emptyText.visibility = View.VISIBLE
-                        binding.emptyText.text = "No se pudieron cargar las fuentes: ${error.message}"
+                        header.emptyText.visibility = View.VISIBLE
+                        header.emptyText.text = "No se pudieron cargar las fuentes: ${error.message}"
                     }
                 }
             if (_binding != null) binding.swipeRefresh.isRefreshing = false
@@ -93,8 +101,8 @@ class BrowseFragment : Fragment() {
             matchLang && matchQ
         }.sortedWith(compareByDescending<SourceItem> { it.id in pinned }.thenBy { it.lang }.thenBy { it.displayName })
 
-        binding.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
-        binding.emptyText.text = getString(R.string.browse_empty)
+        header.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        header.emptyText.text = getString(R.string.browse_empty)
         adapter.submitList(filtered)
     }
 
@@ -121,6 +129,7 @@ class BrowseFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+        _header = null
     }
 
     private class SourcesAdapter(

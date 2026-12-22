@@ -9,7 +9,7 @@
     <LinearLayout
         android:id="@+id/top_bar"
         style="@style/TopBar"
-        android:paddingEnd="12dp">
+        android:paddingEnd="@dimen/gutter">
 
         <ImageButton
             android:id="@+id/btn_back"
@@ -39,7 +39,7 @@
             android:id="@+id/alt_titles_group"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="12dp"
+            android:paddingHorizontal="@dimen/gutter_chips"
             android:paddingTop="8dp" />
     </HorizontalScrollView>
 
@@ -47,7 +47,7 @@
         android:id="@+id/scope_chips"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="12dp"
+        android:paddingHorizontal="@dimen/gutter_chips"
         android:paddingVertical="8dp">
 
         <RadioButton
@@ -63,14 +63,15 @@
 
         <TextView
             android:id="@+id/chip_language"
-            style="@style/Chip"
+            style="@style/Button.Small"
+            android:gravity="center"
             android:visibility="gone" />
     </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
     <TextView
         android:id="@+id/status_text"
         style="@style/Text"
-        android:paddingHorizontal="14dp"
+        android:paddingHorizontal="@dimen/gutter"
         android:paddingBottom="8dp" />
 
     <androidx.recyclerview.widget.RecyclerView
@@ -79,6 +80,6 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingHorizontal="7dp"
-        android:paddingBottom="16dp" />
+        android:paddingHorizontal="@dimen/gutter_list"
+        android:paddingBottom="28dp" />
 </LinearLayout>
