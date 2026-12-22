@@ -26,6 +26,8 @@ import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -38,6 +40,8 @@ class GlobalSearchActivity : FragmentActivity() {
     private lateinit var adapter: HomeAdapter
     /** The best matches on screen, by the key of their card. */
     private var matches: Map<String, MangaMatch> = emptyMap()
+    /** Sources that have not answered yet. */
+    private var pending = 0
     private var lastQuery = ""
     private var searchJob: Job? = null
     private var onlyPinned = false
@@ -127,6 +131,7 @@ class GlobalSearchActivity : FragmentActivity() {
         adapter = newAdapter()
         binding.recycler.adapter = adapter
         matches = emptyMap()
+        pending = 0
         searchJob = lifecycleScope.launch {
             binding.statusText.text = "Buscando fuentes…"
 
@@ -151,11 +156,17 @@ class GlobalSearchActivity : FragmentActivity() {
             // By source id, once it has answered; empty if it failed.
             val found = HashMap<String, List<MangaCard>>()
             var total = 0
+            var waited = false
             binding.statusText.text = "Buscando en ${targets.size} fuentes…"
-            render(query, targets, found)
+            render(query, targets, found, waited)
 
             coroutineScope {
-                targets.forEach { src ->
+                val grace = launch {
+                    delay(GRACE_MS)
+                    waited = true
+                    render(query, targets, found, waited)
+                }
+                targets.map { src ->
                     launch {
                         sem.withPermit {
                             val res = orNull { container.suwayomiApi.fetchSourceManga(src.id, "SEARCH", 1, query) }
@@ -163,10 +174,11 @@ class GlobalSearchActivity : FragmentActivity() {
                             found[src.id] = sortByRelevance(mangas, query)
                             total += mangas.size
                             binding.statusText.text = "Buscando… (${found.size}/${targets.size}) · $total resultados"
-                            render(query, targets, found)
+                            render(query, targets, found, waited)
                         }
                     }
-                }
+                }.joinAll()
+                grace.cancel()
             }
 
             binding.statusText.text = "Listo · $total resultados en ${targets.size} fuentes"
@@ -183,17 +195,24 @@ class GlobalSearchActivity : FragmentActivity() {
             null
         }
 
-    private fun render(query: String, targets: List<SourceItem>, found: Map<String, List<MangaCard>>) {
+    private fun render(
+        query: String,
+        targets: List<SourceItem>,
+        found: Map<String, List<MangaCard>>,
+        waited: Boolean,
+    ) {
+        pending = targets.size - found.size
         val withHits = targets.filter { !found[it.id].isNullOrEmpty() }
         // With a single source its own shelf, already sorted by similarity, says the same.
         val best = if (targets.size > 1) bestMatches(withHits.map { it to found.getValue(it.id) }, query) else emptyList()
         matches = best.associateBy { MATCH_KEY + it.key }
 
         val rows = buildList {
-            if (best.isNotEmpty()) {
+            if (targets.size > 1 && (best.isNotEmpty() || pending > 0)) {
                 add(HomeRow.Title(getString(R.string.search_best_matches)))
-                add(HomeRow.Shelf("matches", best.map(::matchCard), inLibrary = false))
-                add(HomeRow.Title(getString(R.string.search_by_source)))
+                val cards = matchShelf(best.map(::matchCard), pending, waited) { UiMangaCard("$PENDING_KEY$it", "") }
+                add(HomeRow.Shelf("matches", cards, inLibrary = false))
+                if (withHits.isNotEmpty()) add(HomeRow.Title(getString(R.string.search_by_source)))
             }
             withHits.forEach { source ->
                 add(
@@ -207,7 +226,7 @@ class GlobalSearchActivity : FragmentActivity() {
                 val cards = found.getValue(source.id).distinctBy { it.id }.take(MAX_PER_SOURCE)
                 add(HomeRow.Shelf("source:${source.id}", cards.map(::mangaCard), inLibrary = false))
             }
-            if (found.size < targets.size) {
+            if (pending > 0) {
                 add(HomeRow.Loading)
             } else {
                 val without = targets.filter { it !in withHits }
@@ -249,7 +268,7 @@ class GlobalSearchActivity : FragmentActivity() {
     private fun openCard(card: UiMangaCard) {
         val match = matches[card.key]
         if (match != null && match.entries.size > 1) {
-            MatchSourcesSheet.show(supportFragmentManager, match)
+            MatchSourcesSheet.show(supportFragmentManager, match, pending)
             return
         }
         val id = match?.entries?.first()?.manga?.id ?: card.key.toIntOrNull() ?: return
@@ -265,6 +284,9 @@ class GlobalSearchActivity : FragmentActivity() {
 
     companion object {
         private const val MATCH_KEY = "match:"
+        private const val PENDING_KEY = "pending:"
+        /** How long the best matches wait for the slower sources. */
+        private const val GRACE_MS = 2500L
         private const val MAX_PER_SOURCE = 20
         private const val EXTRA_QUERY = "query"
         private const val EXTRA_ALT_TITLES = "alt_titles"

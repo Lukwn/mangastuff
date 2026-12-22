@@ -12,6 +12,9 @@ private const val WHOLE_WORDS_RANK = 2
 
 private const val MAX_MATCHES = 12
 
+private const val PLACEHOLDERS_WHILE_WAITING = 4
+private const val PLACEHOLDERS_AFTER_MATCHES = 3
+
 private val NOT_ALNUM = Regex("[^\\p{L}\\p{N}]+")
 private val APOSTROPHE = Regex("['’]")
 
@@ -86,4 +89,15 @@ fun bestMatches(results: List<Pair<SourceItem, List<MangaCard>>>, query: String)
         .sortedWith(compareBy<Pair<Int, MangaMatch>> { it.first }.thenByDescending { it.second.sourceCount })
         .take(MAX_MATCHES)
         .map { it.second }
+}
+
+/**
+ * What the shelf of best matches shows: only placeholders until [waited], so that most cards appear
+ * at once, and some after them while sources are [pending].
+ */
+fun <T> matchShelf(matches: List<T>, pending: Int, waited: Boolean, placeholder: (Int) -> T): List<T> = when {
+    pending == 0 -> matches
+    !waited || matches.isEmpty() -> List(PLACEHOLDERS_WHILE_WAITING, placeholder)
+    matches.size < MAX_MATCHES -> matches + List(PLACEHOLDERS_AFTER_MATCHES, placeholder)
+    else -> matches
 }

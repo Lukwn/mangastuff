@@ -106,6 +106,10 @@
     <string name="search_without_results">Sin resultados o con error: %1$s</string>
     <string name="search_pick_source">Elige en qué fuente abrirlo.</string>
     <string name="search_in_library">En tu biblioteca</string>
+    <plurals name="search_pending_sources">
+        <item quantity="one">Falta %d fuente por responder.</item>
+        <item quantity="other">Faltan %d fuentes por responder.</item>
+    </plurals>
     <string name="browse_languages">Idiomas</string>
     <string name="browse_empty">No hay fuentes instaladas</string>
     <string name="catalog_popular">Populares</string>

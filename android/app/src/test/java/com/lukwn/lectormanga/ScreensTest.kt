@@ -206,6 +206,7 @@ class ScreensTest {
         }
 
         assertEquals(listOf("En 2 fuentes"), matches()!!.cards.map { it.subtitle })
+        assertTrue(matches()!!.cards.none { it.key.startsWith("pending:") })
 
         val position = adapter.currentList.indexOfFirst { it.key == "matches" }
         fun shelf() = list.findViewHolderForAdapterPosition(position)?.itemView as RecyclerView?

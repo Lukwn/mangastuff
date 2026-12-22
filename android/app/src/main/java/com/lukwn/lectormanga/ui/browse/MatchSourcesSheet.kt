@@ -19,6 +19,7 @@ class MatchSourcesSheet : SheetFragment() {
 
     // Not kept across recreation (e.g. rotating the screen): the sheet just closes.
     private var match: MangaMatch? = null
+    private var pending = 0
 
     private var _binding: SheetMatchSourcesBinding? = null
     private val binding get() = _binding!!
@@ -49,6 +50,10 @@ class MatchSourcesSheet : SheetFragment() {
             }
             binding.entries.addView(row.root)
         }
+        if (pending > 0) {
+            binding.pending.text = resources.getQuantityString(R.plurals.search_pending_sources, pending, pending)
+            binding.pending.visibility = View.VISIBLE
+        }
     }
 
     override fun onDestroyView() {
@@ -57,8 +62,14 @@ class MatchSourcesSheet : SheetFragment() {
     }
 
     companion object {
-        fun show(fragmentManager: FragmentManager, match: MangaMatch) {
-            MatchSourcesSheet().also { it.match = match }.show(fragmentManager, "match_sources")
+        /** [pending]: sources that have not answered yet. */
+        fun show(fragmentManager: FragmentManager, match: MangaMatch, pending: Int) {
+            MatchSourcesSheet()
+                .also {
+                    it.match = match
+                    it.pending = pending
+                }
+                .show(fragmentManager, "match_sources")
         }
     }
 }

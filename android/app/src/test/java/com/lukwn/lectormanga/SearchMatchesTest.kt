@@ -4,6 +4,7 @@ import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.data.network.SourceItem
 import com.lukwn.lectormanga.ui.browse.NO_MATCH
 import com.lukwn.lectormanga.ui.browse.bestMatches
+import com.lukwn.lectormanga.ui.browse.matchShelf
 import com.lukwn.lectormanga.ui.browse.sortByRelevance
 import com.lukwn.lectormanga.ui.browse.titleKey
 import com.lukwn.lectormanga.ui.browse.titleRank
@@ -117,6 +118,18 @@ class SearchMatchesTest {
             "real",
         )
         assertEquals(listOf("Real", "Real Man", "Real Kiss", "The Real Face"), matches.map { it.title })
+    }
+
+    @Test
+    fun theShelfHoldsPlaceholdersWhileSourcesArePending() {
+        fun shelf(matches: List<String>, pending: Int, waited: Boolean) = matchShelf(matches, pending, waited) { "?" }
+        val waiting = List(4) { "?" }
+        assertEquals(waiting, shelf(listOf("a"), pending = 1, waited = false))
+        assertEquals(waiting, shelf(emptyList(), pending = 1, waited = true))
+        assertEquals(listOf("a", "?", "?", "?"), shelf(listOf("a"), pending = 1, waited = true))
+        assertEquals(List(12) { "a" }, shelf(List(12) { "a" }, pending = 1, waited = true))
+        assertEquals(listOf("a"), shelf(listOf("a"), pending = 0, waited = false))
+        assertEquals(emptyList<String>(), shelf(emptyList(), pending = 0, waited = true))
     }
 
     @Test
