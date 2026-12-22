@@ -4,23 +4,28 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.lukwn.lectormanga.LectorMangaApp
+import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.discover.DiscoverGenres
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.databinding.SheetDiscoverPreviewBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
-import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.common.toUiCard
 import kotlinx.coroutines.launch
 
-class DiscoverPreviewSheet(
-    private val media: DiscoverMedia,
-    private val onOpenSimilar: (DiscoverMedia) -> Unit,
-) : BottomSheetDialogFragment() {
+class DiscoverPreviewSheet : BottomSheetDialogFragment() {
+
+    // Not kept across recreation (e.g. rotating the screen): the sheet just closes.
+    private var media: DiscoverMedia? = null
+    private var inLibrary = false
+    private var onOpenSimilar: (DiscoverMedia) -> Unit = {}
 
     private var _binding: SheetDiscoverPreviewBinding? = null
     private val binding get() = _binding!!
@@ -31,6 +36,7 @@ class DiscoverPreviewSheet(
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val media = media ?: return dismissAllowingStateLoss()
         val container = (requireActivity().application as LectorMangaApp).container
 
         binding.title.text = media.displayTitle()
@@ -46,7 +52,7 @@ class DiscoverPreviewSheet(
             media.chapters?.let { add("$it caps.") }
         }
         binding.meta.text = metaParts.joinToString(" · ")
-        binding.genres.text = media.genres.take(5).joinToString(" · ")
+        binding.genres.text = media.genres.take(5).joinToString(" · ") { DiscoverGenres.label(it) }
         binding.synopsis.text = FormatUtils.stripHtml(media.description).ifEmpty { "Sin sinopsis disponible." }
 
         binding.btnSearchExtensions.setOnClickListener {
@@ -59,8 +65,22 @@ class DiscoverPreviewSheet(
             dismiss()
         }
 
+        binding.btnNotInterested.visibility = if (inLibrary) View.GONE else View.VISIBLE
+        binding.btnNotInterested.setOnClickListener {
+            val hide = media.id !in container.recommendations.hidden.value
+            HiddenMedia.set(requireContext(), media.id, media.displayTitle(), hide)
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            container.recommendations.hidden.collect { hidden ->
+                binding.btnNotInterested.setText(
+                    if (media.id in hidden) R.string.home_not_interested_undo else R.string.home_not_interested,
+                )
+            }
+        }
+
         lifecycleScope.launch {
             val recs = container.aniListApi.fetchRecommendations(media.id)
+                .filter { it.id !in container.recommendations.hidden.value }
             if (_binding == null || recs.isEmpty()) return@launch
             val recById = recs.associateBy { it.id.toString() }
             binding.similarTitle.visibility = View.VISIBLE
@@ -72,21 +92,27 @@ class DiscoverPreviewSheet(
                 onOpenSimilar(target)
             }
             binding.rvSimilar.adapter = adapter
-            adapter.submitList(
-                recs.map {
-                    UiMangaCard(
-                        key = it.id.toString(),
-                        title = it.displayTitle(),
-                        coverUrl = it.bestCover(),
-                        secondaryBadge = it.averageScore?.let { s -> "$s%" },
-                    )
-                },
-            )
+            adapter.submitList(recs.map { it.toUiCard() })
         }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        fun show(
+            fragmentManager: FragmentManager,
+            media: DiscoverMedia,
+            inLibrary: Boolean,
+            onOpenSimilar: (DiscoverMedia) -> Unit,
+        ) {
+            DiscoverPreviewSheet().also {
+                it.media = media
+                it.inLibrary = inLibrary
+                it.onOpenSimilar = onOpenSimilar
+            }.show(fragmentManager, "discover_preview")
+        }
     }
 }

@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.databinding.ItemMangaCardBinding
 import java.io.File
 
@@ -16,6 +17,14 @@ data class UiMangaCard(
     val unreadBadge: String? = null,
     val secondaryBadge: String? = null,
     val subtitle: String? = null,
+)
+
+fun DiscoverMedia.toUiCard(subtitle: String? = null) = UiMangaCard(
+    key = id.toString(),
+    title = displayTitle(),
+    coverUrl = bestCover(),
+    secondaryBadge = averageScore?.let { "$it%" },
+    subtitle = subtitle,
 )
 
 class MangaCardAdapter(

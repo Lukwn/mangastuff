@@ -40,11 +40,16 @@ data class DiscoverMedia(
     val siteUrl: String? = null,
     val description: String? = null,
     val isAdult: Boolean? = null,
+    /** Only requested in recommendations, which may include anime. */
+    val type: String? = null,
 ) {
     fun displayTitle(): String =
         title.english?.takeIf { it.isNotBlank() }
             ?: title.romaji?.takeIf { it.isNotBlank() }
             ?: title.native.orEmpty()
+
+    fun allTitles(): List<String> =
+        (listOfNotNull(title.english, title.romaji, title.native) + synonyms).filter { it.isNotBlank() }
 
     fun altTitles(): List<String> = buildList {
         title.english?.takeIf { it.isNotBlank() }?.let(::add)
@@ -60,7 +65,6 @@ data class DiscoverHomeData(
     val newReleases: List<DiscoverMedia>,
     val popularReleasing: List<DiscoverMedia>,
     val topRated: List<DiscoverMedia>,
-    val recommended: List<DiscoverMedia>,
 )
 
 data class DiscoverPageResult(

@@ -1,7 +1,10 @@
 package com.lukwn.lectormanga.ui.settings
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
@@ -17,6 +20,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.BuildConfig
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.notify.NewChaptersWorker
 import com.lukwn.lectormanga.databinding.FragmentSettingsBinding
 import com.lukwn.lectormanga.ui.auth.LoginActivity
 import com.lukwn.lectormanga.ui.common.ImportMessages
@@ -47,6 +51,13 @@ class SettingsFragment : Fragment() {
             }
     }
 
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        // Android stops asking after two refusals: only its own settings can change it then.
+        if (!granted && _binding != null) openNotificationSettings()
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentSettingsBinding.inflate(inflater, container, false)
         return binding.root
@@ -71,6 +82,19 @@ class SettingsFragment : Fragment() {
                 ).show()
                 val appContext = requireContext().applicationContext
                 container.libraryImporter.start { ImportMessages.show(appContext, it, quiet = true) }
+            }
+        }
+
+        binding.switchNewChapters.setOnCheckedChangeListener { _, checked ->
+            if (checked == isNotifying()) return@setOnCheckedChangeListener
+            container.prefs.notifyNewChapters = checked
+            NewChaptersWorker.schedule(requireContext(), checked)
+            if (checked && !container.newChaptersNotifier.isAllowed()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    openNotificationSettings()
+                }
             }
         }
 
@@ -103,6 +127,22 @@ class SettingsFragment : Fragment() {
                 binding.versionText.text = "App v${BuildConfig.VERSION_NAME} · ${about.name} ${about.version}"
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // It may have been allowed or blocked in the system settings.
+        binding.switchNewChapters.isChecked = isNotifying()
+    }
+
+    private fun isNotifying(): Boolean =
+        container.prefs.notifyNewChapters && container.newChaptersNotifier.isAllowed()
+
+    private fun openNotificationSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().packageName),
+        )
     }
 
     private fun refreshLabels() {

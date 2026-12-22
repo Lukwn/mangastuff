@@ -1,10 +1,15 @@
 package com.lukwn.lectormanga.data.network
 
+import com.lukwn.lectormanga.data.discover.MediaRecommendation
+import com.lukwn.lectormanga.data.discover.Recommender
 import java.io.IOException
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -21,23 +26,19 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class AniListApi(
     private val plainClient: OkHttpClient,
+    private val endpoint: String = ENDPOINT,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun fetchDiscoverHome(
         origin: String, // ALL, JP, KR, CN
-        genres: List<String>,
     ): DiscoverHomeData = withContext(Dispatchers.IO) {
         val minStartDate = monthsAgoFuzzyDate(18)
         // IMPORTANT: Omit optional filter variables instead of sending null — AniList treats explicit null as IS NULL.
         val variables = buildJsonObject {
-            put("hasGenres", genres.isNotEmpty())
             put("minStartDate", minStartDate)
             if (origin != "ALL") put("country", origin)
-            if (genres.isNotEmpty()) {
-                put("genres", buildJsonArray { genres.forEach { add(JsonPrimitive(it)) } })
-            }
         }
 
         @Serializable
@@ -48,7 +49,6 @@ class AniListApi(
             val newReleases: Page? = null,
             val popularReleasing: Page? = null,
             val topRated: Page? = null,
-            val recommended: Page? = null,
         )
 
         val data = execute(DISCOVER_HOME_QUERY, variables, Data.serializer())
@@ -57,7 +57,6 @@ class AniListApi(
             newReleases = data.newReleases?.media.orEmpty(),
             popularReleasing = data.popularReleasing?.media.orEmpty(),
             topRated = data.topRated?.media.orEmpty(),
-            recommended = data.recommended?.media.orEmpty(),
         )
     }
 
@@ -65,6 +64,7 @@ class AniListApi(
         page: Int,
         origin: String,
         genres: List<String>,
+        tags: List<String>,
         status: String, // ALL, RELEASING, FINISHED
         sort: String, // TRENDING, POPULAR, SCORE, NEW
     ): DiscoverPageResult = withContext(Dispatchers.IO) {
@@ -79,6 +79,10 @@ class AniListApi(
             put("sort", buildJsonArray { sortList.forEach { add(JsonPrimitive(it)) } })
             if (origin != "ALL") put("country", origin)
             if (genres.isNotEmpty()) put("genres", buildJsonArray { genres.forEach { add(JsonPrimitive(it)) } })
+            if (tags.isNotEmpty()) {
+                put("tags", buildJsonArray { tags.forEach { add(JsonPrimitive(it)) } })
+                put("minTagRank", MIN_TAG_RANK)
+            }
             if (status != "ALL") {
                 put("status", status)
             } else if (sort == "NEW") {
@@ -119,7 +123,75 @@ class AniListApi(
         val seen = HashSet<Int>()
         data.media?.recommendations?.nodes.orEmpty()
             .mapNotNull { it.mediaRecommendation }
-            .filter { it.isAdult != true && it.format != "NOVEL" && seen.add(it.id) }
+            .filter { it.isRecommendable() && seen.add(it.id) }
+    }
+
+    /** No anime, novels or adult entries. */
+    private fun DiscoverMedia.isRecommendable() = type == "MANGA" && isAdult != true && format != "NOVEL"
+
+    /** Ids and votes of what is recommended after each of [ids] (up to 25), in one request. */
+    suspend fun fetchRecommendationGraph(ids: List<Int>): Map<Int, List<MediaRecommendation>> = withContext(Dispatchers.IO) {
+        @Serializable
+        data class RecNode(val rating: Int? = null, val mediaRecommendation: DiscoverMedia? = null)
+        @Serializable
+        data class Recs(val nodes: List<RecNode?> = emptyList())
+        @Serializable
+        data class Item(val id: Int, val recommendations: Recs? = null)
+        @Serializable
+        data class Page(val media: List<Item> = emptyList())
+        @Serializable
+        data class Data(val page: Page? = null)
+
+        val data = execute(RECOMMENDATION_GRAPH_QUERY, idsVariable(ids), Data.serializer())
+        data.page?.media.orEmpty().associate { item ->
+            item.id to item.recommendations?.nodes.orEmpty()
+                .mapNotNull { node ->
+                    node?.mediaRecommendation
+                        ?.takeIf { it.isRecommendable() }
+                        ?.let { MediaRecommendation(it.id, node.rating ?: 0) }
+                }
+                .distinctBy { it.id }
+        }
+    }
+
+    /** Up to [MAX_MEDIA_PER_REQUEST] entries by id, in no particular order. */
+    suspend fun fetchMediaByIds(ids: List<Int>): List<DiscoverMedia> = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext emptyList()
+        @Serializable
+        data class Page(val media: List<DiscoverMedia> = emptyList())
+        @Serializable
+        data class Data(val page: Page? = null)
+
+        execute(MEDIA_BY_ID_QUERY, idsVariable(ids), Data.serializer()).page?.media.orEmpty()
+    }
+
+    /**
+     * Which AniList entry each title is, or null if none fits. All titles travel in one
+     * request, but AniList counts each search against its limit of 30 per minute.
+     */
+    suspend fun matchTitles(titles: List<String>): List<Int?> = withContext(Dispatchers.IO) {
+        if (titles.isEmpty()) return@withContext emptyList()
+        @Serializable
+        data class Page(val media: List<DiscoverMedia> = emptyList())
+
+        val variables = buildJsonObject {
+            titles.forEachIndexed { i, title -> put("q$i", Recommender.cleanTitle(title)) }
+        }
+        val parameters = titles.indices.joinToString { "\$q$it: String" }
+        val searches = titles.indices.joinToString(" ") {
+            "s$it: Page(page: 1, perPage: 5) { media(search: \$q$it, type: MANGA, format_in: [MANGA, ONE_SHOT]) " +
+                "{ id title { romaji english native } synonyms } }"
+        }
+        val data = execute(
+            "query MatchTitles($parameters) { $searches }",
+            variables,
+            MapSerializer(String.serializer(), Page.serializer().nullable),
+        )
+        titles.mapIndexed { i, title -> Recommender.bestTitleMatch(title, data["s$i"]?.media.orEmpty()) }
+    }
+
+    private fun idsVariable(ids: List<Int>) = buildJsonObject {
+        put("ids", buildJsonArray { ids.forEach { add(JsonPrimitive(it)) } })
     }
 
     private fun <T> execute(
@@ -132,7 +204,7 @@ class AniListApi(
             put("variables", variables)
         }.toString()
         val req = Request.Builder()
-            .url(ENDPOINT)
+            .url(endpoint)
             .post(body.toRequestBody(jsonMediaType))
             .header("Accept", "application/json")
             .build()
@@ -162,6 +234,11 @@ class AniListApi(
     }
 
     companion object {
+        const val MAX_MEDIA_PER_REQUEST = 50
+
+        /** A tag must describe the manga, not just appear in it (AniList ranks them 0–100). */
+        private const val MIN_TAG_RANK = 60
+
         private const val ENDPOINT = "https://graphql.anilist.co"
 
         private const val MEDIA_FIELDS = """
@@ -185,8 +262,6 @@ class AniListApi(
         private const val DISCOVER_HOME_QUERY = """
             query DiscoverHome(
                 ${'$'}country: CountryCode
-                ${'$'}genres: [String]
-                ${'$'}hasGenres: Boolean!
                 ${'$'}minStartDate: FuzzyDateInt
             ) {
                 trending: Page(page: 1, perPage: 16) {
@@ -201,9 +276,6 @@ class AniListApi(
                 topRated: Page(page: 1, perPage: 16) {
                     media(type: MANGA, format_in: [MANGA, ONE_SHOT], countryOfOrigin: ${'$'}country, isAdult: false, sort: [SCORE_DESC, POPULARITY_DESC]) { $MEDIA_FIELDS }
                 }
-                recommended: Page(page: 1, perPage: 20) @include(if: ${'$'}hasGenres) {
-                    media(type: MANGA, format_in: [MANGA, ONE_SHOT], countryOfOrigin: ${'$'}country, isAdult: false, genre_in: ${'$'}genres, sort: [SCORE_DESC, POPULARITY_DESC]) { $MEDIA_FIELDS }
-                }
             }
         """
 
@@ -212,6 +284,8 @@ class AniListApi(
                 ${'$'}page: Int!
                 ${'$'}country: CountryCode
                 ${'$'}genres: [String]
+                ${'$'}tags: [String]
+                ${'$'}minTagRank: Int
                 ${'$'}status: MediaStatus
                 ${'$'}statusIn: [MediaStatus]
                 ${'$'}minStartDate: FuzzyDateInt
@@ -224,6 +298,8 @@ class AniListApi(
                         format_in: [MANGA, ONE_SHOT]
                         countryOfOrigin: ${'$'}country
                         genre_in: ${'$'}genres
+                        tag_in: ${'$'}tags
+                        minimumTagRank: ${'$'}minTagRank
                         status: ${'$'}status
                         status_in: ${'$'}statusIn
                         startDate_greater: ${'$'}minStartDate
@@ -237,14 +313,36 @@ class AniListApi(
         private const val RECOMMENDATIONS_QUERY = """
             query MediaRecommendations(${'$'}id: Int!) {
                 media: Media(id: ${'$'}id, type: MANGA) {
-                    recommendations(page: 1, perPage: 10, sort: [RATING_DESC]) {
+                    recommendations(page: 1, perPage: 25, sort: [RATING_DESC]) {
                         nodes {
                             mediaRecommendation {
+                                type
                                 isAdult
                                 $MEDIA_FIELDS
                             }
                         }
                     }
+                }
+            }
+        """
+
+        private const val RECOMMENDATION_GRAPH_QUERY = """
+            query RecommendationGraph(${'$'}ids: [Int]) {
+                page: Page(page: 1, perPage: 25) {
+                    media(id_in: ${'$'}ids, type: MANGA) {
+                        id
+                        recommendations(page: 1, perPage: 25, sort: [RATING_DESC]) {
+                            nodes { rating mediaRecommendation { id type format isAdult } }
+                        }
+                    }
+                }
+            }
+        """
+
+        private const val MEDIA_BY_ID_QUERY = """
+            query MediaById(${'$'}ids: [Int]) {
+                page: Page(page: 1, perPage: 50) {
+                    media(id_in: ${'$'}ids, type: MANGA, isAdult: false) { $MEDIA_FIELDS }
                 }
             }
         """

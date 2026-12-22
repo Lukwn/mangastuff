@@ -73,6 +73,7 @@ class ProgressRepository(
                 )
             }
             entries.forEach { pendingDao.deleteIfOlderOrEqual(it.chapterId, it.updatedAt) }
+            if (isRead) track(listOf(mangaId))
         } catch (ce: CancellationException) {
             scheduleSync()
             throw ce
@@ -143,6 +144,7 @@ class ProgressRepository(
         }
 
         var needsRetry = false
+        val finished = LinkedHashSet<Int>()
         for (item in pending) {
             val remote = server[item.chapterId]
             // A chapter the server no longer has would fail forever: drop it.
@@ -157,6 +159,7 @@ class ProgressRepository(
                 if (toSend != null) {
                     pushMutex.withLock { api.updateChapterProgress(item.chapterId, toSend.lastPageRead, toSend.isRead) }
                 }
+                if (toSend?.isRead == true) finished += item.mangaId
                 pendingDao.deleteIfOlderOrEqual(item.chapterId, item.updatedAt)
             } catch (ce: CancellationException) {
                 throw ce
@@ -167,18 +170,40 @@ class ProgressRepository(
                 needsRetry = true
             }
         }
+        track(finished)
         return needsRetry
+    }
+
+    /**
+     * Tells the linked trackers (AniList, MyAnimeList…), which Suwayomi does not do by
+     * itself. In the background and without retries: the next chapter sends the last one read.
+     */
+    private fun track(mangaIds: Collection<Int>) {
+        if (mangaIds.isEmpty()) return
+        scope.launch {
+            for (mangaId in mangaIds) {
+                try {
+                    api.trackProgress(mangaId)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Nothing to undo: the progress itself is already saved.
+                }
+            }
+        }
     }
 
     private suspend fun push(entry: PendingProgressEntity) {
         try {
-            pushMutex.withLock {
+            val push = pushMutex.withLock {
                 // Superseded while waiting: the newer change sends its own state.
                 if (pendingDao.get(entry.chapterId)?.updatedAt != entry.updatedAt) return
-                val push = ProgressMerge.pushFor(entry)
-                api.updateChapterProgress(entry.chapterId, push.lastPageRead, push.isRead)
+                ProgressMerge.pushFor(entry).also {
+                    api.updateChapterProgress(entry.chapterId, it.lastPageRead, it.isRead)
+                }
             }
             pendingDao.deleteIfOlderOrEqual(entry.chapterId, entry.updatedAt)
+            if (push.isRead == true) track(listOf(entry.mangaId))
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {

@@ -42,12 +42,19 @@ data class Category(
 )
 
 @Serializable
+data class MetaEntry(
+    val key: String,
+    val value: String,
+)
+
+@Serializable
 data class ChapterRef(
     val id: Int,
     val name: String = "",
     val lastPageRead: Int = 0,
     val lastReadAt: String? = null,
     val uploadDate: String? = null,
+    val chapterNumber: Double = -1.0,
 )
 
 @Serializable
@@ -66,6 +73,7 @@ data class MangaCard(
     val sourceId: String = "",
     val genre: List<String> = emptyList(),
     val inLibraryAt: String? = null,
+    val meta: List<MetaEntry> = emptyList(),
     val categories: CategoryNodes = CategoryNodes(),
     val firstUnreadChapter: ChapterRef? = null,
     val latestReadChapter: ChapterRef? = null,
@@ -96,6 +104,7 @@ data class MangaDetail(
     val initialized: Boolean = false,
     val lastFetchedAt: String? = null,
     val chaptersLastFetchedAt: String? = null,
+    val meta: List<MetaEntry> = emptyList(),
     val source: SourceRef? = null,
     val categories: CategoryNodes = CategoryNodes(),
     val firstUnreadChapter: ChapterRef? = null,
@@ -117,6 +126,26 @@ data class Chapter(
     val lastPageRead: Int = 0,
     val lastReadAt: String? = null, // seconds
     val pageCount: Int = -1,
+)
+
+/** A chapter with its manga: reading history and new chapters. */
+@Serializable
+data class ChapterWithManga(
+    val id: Int,
+    val name: String = "",
+    val isRead: Boolean = false,
+    val lastPageRead: Int = 0,
+    val lastReadAt: String? = null, // seconds
+    val fetchedAt: String? = null, // seconds
+    val manga: ChapterManga,
+)
+
+@Serializable
+data class ChapterManga(
+    val id: Int,
+    val title: String,
+    val thumbnailUrl: String? = null,
+    val inLibraryAt: String? = null, // seconds
 )
 
 @Serializable

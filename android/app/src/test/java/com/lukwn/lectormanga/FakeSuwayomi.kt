@@ -30,10 +30,14 @@ class FakeSuwayomi {
         var lastPageRead: Int = 0,
         var isRead: Boolean = false,
         var lastReadAtSeconds: Long = 0L,
+        val fetchedAtSeconds: Long = 0L,
     )
 
     val mangas = LinkedHashMap<Int, String>()
     val chapters = LinkedHashMap<Int, FakeChapter>()
+    val inLibraryAt = LinkedHashMap<Int, Long>()
+    val globalMetas = LinkedHashMap<String, String>()
+    val mangaMetas = java.util.concurrent.ConcurrentHashMap<Int, Map<String, String>>()
     val operations = CopyOnWriteArrayList<String>()
 
     /** Called with the chapter id each time a page image is requested. */
@@ -105,6 +109,36 @@ class FakeSuwayomi {
                 vars["isRead"]?.takeIf { it !is JsonNull }?.let { chapter.isRead = it.jsonPrimitive.boolean }
                 buildJsonObject { put("updateChapter", buildJsonObject { put("chapter", chapterJson(chapter)) }) }
             }
+            "NewChapters" -> {
+                val since = vars.getValue("since").jsonPrimitive.content.toLong()
+                val found = chapters.values
+                    .filter { !it.isRead && it.fetchedAtSeconds > since }
+                    .sortedByDescending { it.fetchedAtSeconds }
+                    .take(vars.getValue("first").jsonPrimitive.int)
+                nodes("chapters", found.map(::chapterWithMangaJson))
+            }
+            "TrackProgress" -> buildJsonObject { put("trackProgress", JsonNull) }
+            "GlobalMetas" -> {
+                val prefix = vars.getValue("prefix").jsonPrimitive.content
+                nodes("metas", globalMetas.filterKeys { it.startsWith(prefix) }.map { metaJson(it.key, it.value) })
+            }
+            "SetGlobalMeta" -> {
+                globalMetas[vars.getValue("key").jsonPrimitive.content] = vars.getValue("value").jsonPrimitive.content
+                buildJsonObject { put("setGlobalMeta", JsonNull) }
+            }
+            "DeleteGlobalMeta" -> {
+                globalMetas.remove(vars.getValue("key").jsonPrimitive.content)
+                buildJsonObject { put("deleteGlobalMeta", JsonNull) }
+            }
+            "SetMangaMetas" -> {
+                for (item in vars.getValue("items").jsonArray.map { it.jsonObject }) {
+                    val metas = item.getValue("metas").jsonArray.map { it.jsonObject }.associate {
+                        it.getValue("key").jsonPrimitive.content to it.getValue("value").jsonPrimitive.content
+                    }
+                    item.getValue("mangaIds").jsonArray.forEach { mangaMetas[it.jsonPrimitive.int] = metas }
+                }
+                buildJsonObject { put("setMangaMetas", JsonNull) }
+            }
             else -> error("Unexpected operation $operation")
         }
         return MockResponse().setBody(buildJsonObject { put("data", data) }.toString())
@@ -118,6 +152,20 @@ class FakeSuwayomi {
         put("id", id)
         put("title", mangas.getValue(id))
         put("inLibrary", true)
+        put("inLibraryAt", (inLibraryAt[id] ?: 0L).toString())
+        put("meta", JsonArray(mangaMetas[id].orEmpty().map { metaJson(it.key, it.value) }))
+    }
+
+    private fun metaJson(key: String, value: String) = buildJsonObject {
+        put("key", key)
+        put("value", value)
+    }
+
+    private fun chapterWithMangaJson(ch: FakeChapter) = buildJsonObject {
+        put("id", ch.id)
+        put("name", ch.name)
+        put("fetchedAt", ch.fetchedAtSeconds.toString())
+        put("manga", mangaJson(ch.mangaId))
     }
 
     private fun chapterJson(ch: FakeChapter) = buildJsonObject {

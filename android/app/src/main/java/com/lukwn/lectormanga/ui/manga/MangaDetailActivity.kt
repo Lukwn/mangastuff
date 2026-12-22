@@ -25,14 +25,20 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.db.LocalChapterEntity
+import com.lukwn.lectormanga.data.discover.LibraryIndex
 import com.lukwn.lectormanga.data.network.Chapter
+import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaDetail
 import com.lukwn.lectormanga.databinding.ActivityMangaDetailBinding
 import com.lukwn.lectormanga.databinding.ItemChapterRowBinding
 import com.lukwn.lectormanga.databinding.ItemMangaDetailHeaderBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.common.FormatUtils
+import com.lukwn.lectormanga.ui.common.MangaCardAdapter
+import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.toUiCard
+import com.lukwn.lectormanga.ui.home.DiscoverPreviewSheet
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +66,9 @@ class MangaDetailActivity : AppCompatActivity() {
     private var chapterQuery = ""
     private var statusMessage: String? = null
     private var initialLoadComplete = false
+    private var similarJob: Job? = null
+    private var similar: List<DiscoverMedia> = emptyList()
+    private var library: LibraryIndex? = null
 
     private var renderJob: Job? = null
     private lateinit var headerAdapter: MangaHeaderAdapter
@@ -110,6 +119,8 @@ class MangaDetailActivity : AppCompatActivity() {
         mangaTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         mangaThumbUrl = intent.getStringExtra(EXTRA_THUMB_URL)
 
+        container.newChaptersNotifier.dismiss(mangaId)
+
         binding.toolbarTitle.text = mangaTitle
         binding.btnBack.setOnClickListener { finish() }
         binding.btnRefresh.setOnClickListener { fetchRemote(force = true) }
@@ -127,6 +138,7 @@ class MangaDetailActivity : AppCompatActivity() {
             onToggleLibrary = { toggleInLibrary() },
             onShowCategories = { showCategoriesDialog() },
             onReadPrimary = { openPrimaryChapter() },
+            onOpenSimilar = { card -> similar.find { it.id.toString() == card.key }?.let(::openPreview) },
             onSearchOther = { startActivity(GlobalSearchActivity.createIntent(this, mangaTitle)) },
             onToggleSort = {
                 container.prefs.mangaNewestFirst = !container.prefs.mangaNewestFirst
@@ -177,6 +189,12 @@ class MangaDetailActivity : AppCompatActivity() {
             }
         }
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                container.recommendations.hidden.collect { renderSimilar() }
+            }
+        }
+
         loadCacheFirst()
     }
 
@@ -205,7 +223,7 @@ class MangaDetailActivity : AppCompatActivity() {
                     it.copy(
                         title = localManga.title,
                         author = localManga.author.orEmpty(),
-                        meta = listOfNotNull(localManga.status, localManga.sourceName).joinToString(" · "),
+                        meta = listOfNotNull(FormatUtils.mangaStatus(localManga.status), localManga.sourceName).joinToString(" · "),
                         description = FormatUtils.stripHtml(localManga.description),
                         coverModel = coverFile ?: it.coverModel,
                     )
@@ -278,7 +296,38 @@ class MangaDetailActivity : AppCompatActivity() {
         }
     }
 
+    /** An extra: if it is not on AniList or something fails, the section is not shown. */
+    private fun loadSimilar(m: MangaDetail) {
+        if (similarJob != null) return
+        similarJob = lifecycleScope.launch {
+            val found = runCatching { container.recommendations.similarTo(m.id, m.title, m.meta) }.getOrNull()
+            if (found.isNullOrEmpty()) return@launch
+            library = runCatching { container.suwayomiApi.libraryMangas() }.getOrNull()
+                ?.let { LibraryIndex(it, System.currentTimeMillis() / 1000L) }
+            similar = found
+            renderSimilar()
+        }
+    }
+
+    private fun renderSimilar() {
+        val hidden = container.recommendations.hidden.value
+        val cards = similar.filter { it.id !in hidden }.map { media ->
+            media.toUiCard(subtitle = getString(R.string.manga_in_library).takeIf { library?.contains(media) == true })
+        }
+        headerAdapter.updateState { it.copy(similar = cards) }
+    }
+
+    private fun openPreview(media: DiscoverMedia) {
+        DiscoverPreviewSheet.show(
+            fragmentManager = supportFragmentManager,
+            media = media,
+            inLibrary = library?.contains(media) == true,
+            onOpenSimilar = ::openPreview,
+        )
+    }
+
     private fun bindDetail(m: MangaDetail) {
+        loadSimilar(m)
         detail = m
         mangaTitle = m.title
         mangaThumbUrl = container.suwayomiApi.resolveUrl(m.thumbnailUrl)
@@ -287,7 +336,7 @@ class MangaDetailActivity : AppCompatActivity() {
             it.copy(
                 title = m.title,
                 author = m.author.orEmpty(),
-                meta = listOfNotNull(m.status, m.source?.displayName).joinToString(" · "),
+                meta = listOfNotNull(FormatUtils.mangaStatus(m.status), m.source?.displayName).joinToString(" · "),
                 description = FormatUtils.stripHtml(m.description),
                 coverModel = mangaThumbUrl ?: it.coverModel,
                 inLibrary = m.inLibrary,
@@ -649,6 +698,7 @@ class MangaDetailActivity : AppCompatActivity() {
         val onlyLocal: Boolean = false,
         val showFilterInput: Boolean = false,
         val statusText: String? = null,
+        val similar: List<UiMangaCard> = emptyList(),
     )
 
     private class MangaHeaderAdapter(
@@ -656,6 +706,7 @@ class MangaDetailActivity : AppCompatActivity() {
         private val onToggleLibrary: () -> Unit,
         private val onShowCategories: () -> Unit,
         private val onReadPrimary: () -> Unit,
+        private val onOpenSimilar: (UiMangaCard) -> Unit,
         private val onSearchOther: () -> Unit,
         private val onToggleSort: () -> Unit,
         private val onToggleHideRead: (Boolean) -> Unit,
@@ -692,8 +743,12 @@ class MangaDetailActivity : AppCompatActivity() {
 
         inner class HeaderVH(val b: ItemMangaDetailHeaderBinding) : RecyclerView.ViewHolder(b.root) {
             private var syncingChips = false
+            private val similarAdapter = MangaCardAdapter(fixedWidthDp = 115, onClick = onOpenSimilar)
+            private var shownSimilar: List<UiMangaCard> = emptyList()
 
             init {
+                b.rvSimilar.layoutManager = LinearLayoutManager(b.root.context, LinearLayoutManager.HORIZONTAL, false)
+                b.rvSimilar.adapter = similarAdapter
                 b.btnLibrary.setOnClickListener { onToggleLibrary() }
                 b.btnCategories.setOnClickListener { onShowCategories() }
                 b.btnRead.setOnClickListener { onReadPrimary() }
@@ -749,6 +804,14 @@ class MangaDetailActivity : AppCompatActivity() {
                 } finally {
                     syncingChips = false
                 }
+
+                if (s.similar != shownSimilar) {
+                    shownSimilar = s.similar
+                    similarAdapter.submitList(s.similar)
+                }
+                val similarVisibility = if (s.similar.isEmpty()) View.GONE else View.VISIBLE
+                b.similarTitle.visibility = similarVisibility
+                b.rvSimilar.visibility = similarVisibility
 
                 b.chapterFilterInput.visibility = if (s.showFilterInput) View.VISIBLE else View.GONE
 

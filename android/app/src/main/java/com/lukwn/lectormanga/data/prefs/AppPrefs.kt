@@ -20,7 +20,10 @@ class AppPrefs(context: Context) {
     var serverUrl: String
         get() = normalizeServerUrl(prefs.getString(KEY_SERVER_URL, null).orEmpty())
         set(value) {
-            prefs.edit().putString(KEY_SERVER_URL, normalizeServerUrl(value)).apply()
+            val url = normalizeServerUrl(value)
+            // Another server has its own chapters: what counts as new starts again.
+            if (url != serverUrl) newChaptersSince = 0L
+            prefs.edit().putString(KEY_SERVER_URL, url).apply()
         }
 
     var accessToken: String?
@@ -120,6 +123,27 @@ class AppPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_MANGA_HIDE_READ, value).apply()
         }
 
+    var notifyNewChapters: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFY_NEW_CHAPTERS, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIFY_NEW_CHAPTERS, value).apply()
+            // Turned on again later: do not announce everything found meanwhile.
+            if (!value) newChaptersSince = 0L
+        }
+
+    /** Server time (seconds) of the last chapter already checked, 0 before the first check. */
+    var newChaptersSince: Long
+        get() = prefs.getLong(KEY_NEW_CHAPTERS_SINCE, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_NEW_CHAPTERS_SINCE, value).apply()
+        }
+
+    var notificationPermissionAsked: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, value).apply()
+        }
+
     var lastUpdateCheckMs: Long
         get() = prefs.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L)
         set(value) {
@@ -216,6 +240,9 @@ class AppPrefs(context: Context) {
         private const val KEY_MANGA_NEWEST_FIRST = "manga_newest_first"
         private const val KEY_MANGA_HIDE_READ = "manga_hide_read"
         private const val KEY_READER_SETTINGS = "reader_settings"
+        private const val KEY_NOTIFY_NEW_CHAPTERS = "notify_new_chapters"
+        private const val KEY_NEW_CHAPTERS_SINCE = "new_chapters_since"
+        private const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
         private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
         private const val KEY_DISMISSED_UPDATE_TAG = "dismissed_update_tag"
 

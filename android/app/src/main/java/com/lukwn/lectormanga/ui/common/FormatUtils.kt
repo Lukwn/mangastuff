@@ -35,13 +35,26 @@ object FormatUtils {
     fun stripHtml(input: String?): String {
         if (input.isNullOrBlank()) return ""
         return input
-            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+            // AniList writes "<br>" and a line break for the same line.
+            .replace(Regex("<br\\s*/?>[ \\t]*(\\r?\\n)?", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("<[^>]+>"), "")
             .replace("&quot;", "\"")
             .replace("&amp;", "&")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&#39;", "'")
+            .replace(Regex("\\n\\s*\\n\\s*"), "\n\n")
             .trim()
+    }
+
+    /** Suwayomi's MangaStatus, or null when the source does not say it. */
+    fun mangaStatus(status: String?): String? = when (status) {
+        "ONGOING" -> "En publicación"
+        "COMPLETED" -> "Completado"
+        "PUBLISHING_FINISHED" -> "Publicación finalizada"
+        "ON_HIATUS" -> "En pausa"
+        "CANCELLED" -> "Cancelado"
+        "LICENSED" -> "Licenciado"
+        else -> null
     }
 }

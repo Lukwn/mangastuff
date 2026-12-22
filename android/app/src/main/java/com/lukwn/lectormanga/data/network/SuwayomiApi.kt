@@ -139,9 +139,10 @@ class SuwayomiApi(
                         nodes {
                             id title thumbnailUrl inLibrary unreadCount downloadCount sourceId
                             genre inLibraryAt
+                            meta { key value }
                             categories { nodes { id } }
                             firstUnreadChapter { id name lastPageRead }
-                            latestReadChapter { id name lastReadAt lastPageRead }
+                            latestReadChapter { id name lastReadAt lastPageRead chapterNumber }
                             latestUploadedChapter { id uploadDate }
                         }
                     }
@@ -479,6 +480,159 @@ class SuwayomiApi(
         ).fetchSourceManga
     }
 
+    /** Chapters read, last first. */
+    suspend fun history(offset: Int, limit: Int): List<ChapterWithManga> {
+        @Serializable
+        data class Nodes(val nodes: List<ChapterWithManga> = emptyList())
+        @Serializable
+        data class Resp(val chapters: Nodes)
+        return client.execute(
+            query = """
+                query History(${'$'}first: Int!, ${'$'}offset: Int!) {
+                    chapters(
+                        filter: { lastReadAt: { greaterThan: "0" } }
+                        order: [{ by: LAST_READ_AT, byType: DESC }]
+                        first: ${'$'}first
+                        offset: ${'$'}offset
+                    ) {
+                        nodes { id name isRead lastPageRead lastReadAt manga { id title thumbnailUrl } }
+                    }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject {
+                put("first", limit)
+                put("offset", offset)
+            },
+            deserializer = Resp.serializer(),
+        ).chapters.nodes
+    }
+
+    /** Unread library chapters the server found after [sinceSeconds], last first. */
+    suspend fun newChapters(sinceSeconds: Long, limit: Int): List<ChapterWithManga> {
+        @Serializable
+        data class Nodes(val nodes: List<ChapterWithManga> = emptyList())
+        @Serializable
+        data class Resp(val chapters: Nodes)
+        return client.execute(
+            query = """
+                query NewChapters(${'$'}since: LongString!, ${'$'}first: Int!) {
+                    chapters(
+                        filter: { inLibrary: { equalTo: true }, isRead: { equalTo: false }, fetchedAt: { greaterThan: ${'$'}since } }
+                        order: [{ by: FETCHED_AT, byType: DESC }]
+                        first: ${'$'}first
+                    ) {
+                        nodes { id name fetchedAt manga { id title thumbnailUrl inLibraryAt } }
+                    }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject {
+                put("since", sinceSeconds.toString())
+                put("first", limit)
+            },
+            deserializer = Resp.serializer(),
+        ).chapters.nodes
+    }
+
+    /** Sends the last chapter read to the linked trackers. Does nothing if there are none. */
+    suspend fun trackProgress(mangaId: Int) {
+        @Serializable
+        data class Payload(val clientMutationId: String? = null)
+        @Serializable
+        data class Resp(val trackProgress: Payload? = null)
+        client.execute(
+            query = """
+                mutation TrackProgress(${'$'}mangaId: Int!) {
+                    trackProgress(input: { mangaId: ${'$'}mangaId }) { clientMutationId }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject { put("mangaId", mangaId) },
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    /** Key/value settings kept on the server, shared by every device. */
+    suspend fun globalMetas(prefix: String): List<MetaEntry> {
+        @Serializable
+        data class Nodes(val nodes: List<MetaEntry> = emptyList())
+        @Serializable
+        data class Resp(val metas: Nodes)
+        return client.execute(
+            query = """
+                query GlobalMetas(${'$'}prefix: String!) {
+                    metas(filter: { key: { startsWith: ${'$'}prefix } }) { nodes { key value } }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject { put("prefix", prefix) },
+            deserializer = Resp.serializer(),
+        ).metas.nodes
+    }
+
+    suspend fun setGlobalMeta(key: String, value: String) {
+        @Serializable
+        data class Payload(val clientMutationId: String? = null)
+        @Serializable
+        data class Resp(val setGlobalMeta: Payload? = null)
+        client.execute(
+            query = """
+                mutation SetGlobalMeta(${'$'}key: String!, ${'$'}value: String!) {
+                    setGlobalMeta(input: { meta: { key: ${'$'}key, value: ${'$'}value } }) { clientMutationId }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject {
+                put("key", key)
+                put("value", value)
+            },
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    suspend fun deleteGlobalMeta(key: String) {
+        @Serializable
+        data class Payload(val clientMutationId: String? = null)
+        @Serializable
+        data class Resp(val deleteGlobalMeta: Payload? = null)
+        client.execute(
+            query = """
+                mutation DeleteGlobalMeta(${'$'}key: String!) {
+                    deleteGlobalMeta(input: { key: ${'$'}key }) { clientMutationId }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject { put("key", key) },
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    /** One metadata entry per manga id. */
+    suspend fun setMangaMetas(metas: Map<Int, MetaEntry>) {
+        @Serializable
+        data class Payload(val clientMutationId: String? = null)
+        @Serializable
+        data class Resp(val setMangaMetas: Payload? = null)
+        val items = buildJsonArray {
+            metas.forEach { (mangaId, meta) ->
+                val entry = buildJsonObject {
+                    put("key", meta.key)
+                    put("value", meta.value)
+                }
+                add(
+                    buildJsonObject {
+                        put("mangaIds", buildJsonArray { add(JsonPrimitive(mangaId)) })
+                        put("metas", buildJsonArray { add(entry) })
+                    },
+                )
+            }
+        }
+        client.execute(
+            query = """
+                mutation SetMangaMetas(${'$'}items: [SetMangaMetasItemInput!]!) {
+                    setMangaMetas(input: { items: ${'$'}items }) { clientMutationId }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject { put("items", items) },
+            deserializer = Resp.serializer(),
+        )
+    }
+
     private fun encodeFilterChange(fc: FilterChange): JsonObject = buildJsonObject {
         put("position", fc.position)
         fc.checkBoxState?.let { put("checkBoxState", it) }
@@ -504,6 +658,7 @@ class SuwayomiApi(
             id title thumbnailUrl inLibrary unreadCount downloadCount sourceId
             description author artist genre status realUrl initialized
             lastFetchedAt chaptersLastFetchedAt
+            meta { key value }
             source { id displayName }
             categories { nodes { id name } }
             firstUnreadChapter { id name lastPageRead }

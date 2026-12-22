@@ -1,7 +1,10 @@
 package com.lukwn.lectormanga.ui
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -9,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.notify.NewChaptersWorker
 import com.lukwn.lectormanga.databinding.ActivityMainBinding
 import com.lukwn.lectormanga.ui.auth.LoginActivity
 import com.lukwn.lectormanga.ui.browse.BrowseFragment
@@ -26,6 +30,9 @@ class MainActivity : AppCompatActivity() {
     private val container get() = (application as LectorMangaApp).container
 
     private var currentTabId: Int = R.id.nav_home
+
+    // Denied or not, the worker checks it each time; it can be changed in Settings.
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,7 +80,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        setUpNewChapterNotifications()
         maybeCheckForUpdatesSilently()
+    }
+
+    private fun setUpNewChapterNotifications() {
+        val prefs = container.prefs
+        NewChaptersWorker.schedule(this, prefs.notifyNewChapters)
+        if (!prefs.notifyNewChapters || prefs.notificationPermissionAsked) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !container.newChaptersNotifier.isAllowed()) {
+            prefs.notificationPermissionAsked = true
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     private fun maybeCheckForUpdatesSilently() {
