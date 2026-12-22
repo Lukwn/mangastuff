@@ -8,7 +8,7 @@ export const NO_MATCH = 4;
 /** Up to this rank the query words are whole words of the title. */
 const WHOLE_WORDS_RANK = 2;
 
-const MAX_MATCHES = 12;
+export const MAX_MATCHES = 12;
 
 /** The same for every spelling of a title: "Real PG", "RealPG" and "REAL: PG!". */
 export function titleKey(title: string): string {

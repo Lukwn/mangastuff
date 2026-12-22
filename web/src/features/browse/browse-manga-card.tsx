@@ -11,15 +11,17 @@ interface BrowseMangaCardProps {
   onSelect?: ((manga: SourceManga) => void) | undefined;
   /** Line under the title. */
   note?: string;
+  /** Loads the cover at once. */
+  eager?: boolean;
 }
 
 const CARD_CLASS = 'group block w-full text-left';
 
 /** Catalog / search result: cover, title and an "in library" marker. */
-export const BrowseMangaCard = memo(function BrowseMangaCard({ manga, onSelect, note }: BrowseMangaCardProps) {
+export const BrowseMangaCard = memo(function BrowseMangaCard({ manga, onSelect, note, eager }: BrowseMangaCardProps) {
   const content: ReactNode = (
     <>
-      <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl}>
+      <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl} eager={eager}>
         {manga.inLibrary && (
           <CoverTab title="En tu biblioteca">
             <Icon name="check" className="size-3.5 text-ok" />

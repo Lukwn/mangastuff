@@ -67,7 +67,7 @@ export function Spinner({ className = 'size-4' }: { className?: string }) {
   );
 }
 
-function CoverSkeleton() {
+export function CoverSkeleton() {
   return (
     <div>
       <div className="skeleton aspect-[2/3]" />

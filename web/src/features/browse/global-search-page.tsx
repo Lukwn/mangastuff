@@ -250,7 +250,15 @@ function SearchResultsList({ sources, query, migrateId, onSelect }: SearchResult
 
   return (
     <div className="space-y-12 pt-3 sm:pt-5">
-      {showMatches && <BestMatches matches={matches} searching={pending.length > 0} onSelect={onSelect} />}
+      {showMatches && (
+        <BestMatches
+          key={query}
+          matches={matches}
+          pending={pending.length}
+          total={sources.length}
+          onSelect={onSelect}
+        />
+      )}
 
       <div className="space-y-8">
         {showMatches && (withHits.length > 0 || pending.length > 0) && <SectionTitle>Por fuente</SectionTitle>}
