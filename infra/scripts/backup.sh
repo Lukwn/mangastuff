@@ -13,7 +13,8 @@
 #   downloaded again and take gigabytes in every copy, so they are left out by default.
 #
 # DEST defaults to /var/backups/lector-manga. Files older than KEEP_DAYS (default 30)
-# are pruned from DEST. Copy DEST off the VM too (see docs/despliegue.md).
+# are pruned from DEST. When infra/.env.backup exists, DEST is then sent out of the VM,
+# encrypted (see offsite-backup.sh and docs/despliegue.md).
 set -eu
 
 FULL=false
@@ -64,7 +65,14 @@ if [ "$FULL" = true ]; then
     lector-manga-web:local \
     -czf "/dest/full-$STAMP.tar.gz" -C /data \
     $EXCLUDES $DOWNLOADS_EXCLUDE .
+  # Before the rest: sending the copy out of the VM can take minutes.
+  $COMPOSE start suwayomi >/dev/null
+  trap - EXIT
   echo "$(date -Is) full: $DEST/full-$STAMP.tar.gz ($(du -h "$DEST/full-$STAMP.tar.gz" | cut -f1))"
 fi
 
 find "$DEST" -type f \( -name '*.tachibk' -o -name 'full-*.tar.gz' \) -mtime +"$KEEP_DAYS" -print -delete
+
+if [ -f "$ROOT/infra/.env.backup" ]; then
+  "$ROOT/infra/scripts/offsite-backup.sh" "$DEST"
+fi
