@@ -19,8 +19,10 @@ import com.lukwn.lectormanga.data.download.ChapterDownloadWorker
 import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.ui.downloads.DownloadsFragment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,6 +52,8 @@ class DownloadNetworkTest {
     @Before
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        // On starting, the app resumes the queue: on a slow machine it would find the one of the test.
+        runBlocking { withTimeout(10_000) { container.appScope.coroutineContext.job.children.forEach { it.join() } } }
     }
 
     @After
