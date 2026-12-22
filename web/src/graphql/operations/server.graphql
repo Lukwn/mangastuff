@@ -20,13 +20,7 @@ mutation RefreshToken($refreshToken: String!) {
   }
 }
 
-query AccountSettings {
-  settings {
-    authMode
-    authUsername
-  }
-}
-
+# Only for the built-in administrator (user 1); everyone else uses SetPassword.
 mutation ChangePassword($password: String!) {
   setSettings(input: { settings: { authPassword: $password } }) {
     settings {

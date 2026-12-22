@@ -27,9 +27,12 @@ query DownloadStatus {
   }
 }
 
+# The format belongs to the server; downloading new chapters, to each account.
 query DownloadSettings {
   settings {
     downloadAsCbz
+  }
+  userSettings {
     autoDownloadNewChapters
     autoDownloadNewChaptersLimit
   }
@@ -39,6 +42,13 @@ mutation UpdateDownloadSettings($settings: PartialSettingsTypeInput!) {
   setSettings(input: { settings: $settings }) {
     settings {
       downloadAsCbz
+    }
+  }
+}
+
+mutation UpdateUserDownloadSettings($userSettings: PartialUserSettingsTypeInput!) {
+  setUserSettings(input: { userSettings: $userSettings }) {
+    userSettings {
       autoDownloadNewChapters
       autoDownloadNewChaptersLimit
     }

@@ -2,7 +2,9 @@
 // must never refetch page lists (that would re-scrape the source).
 export const queryKeys = {
   aboutServer: ['aboutServer'] as const,
-  accountSettings: ['accountSettings'] as const,
+  currentUser: ['currentUser'] as const,
+  users: ['users'] as const,
+  userCodes: ['userCodes'] as const,
   categories: ['categories'] as const,
   libraryMangas: ['libraryMangas'] as const,
   libraryUpdateStatus: ['libraryUpdateStatus'] as const,

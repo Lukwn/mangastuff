@@ -5,22 +5,25 @@ import { ConfirmButton, SwitchRow } from '../../components/controls';
 import { EmptyState, ErrorBanner, ErrorText, LoadingText } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { MangaCover } from '../../components/manga-cover';
+import { NoPermission } from '../../components/no-permission';
 import { PageHeader, SectionTitle } from '../../components/page-header';
 import { COVER_GRID, buttonClass, iconButtonClass } from '../../components/styles';
 import type { DownloadState } from '../../graphql/generated/graphql';
+import { useCan } from '../../lib/permissions';
 import { libraryMangasQueryOptions } from '../library/library-queries';
 import { MangaCard } from '../library/manga-card';
 import {
   type DownloadQueueItem,
   type DownloadSettings,
   downloadSettingsQueryOptions,
-  downloadStatusQueryOptions,
   useClearDownloader,
   useDequeueDownloads,
+  useDownloadStatus,
   useDownloadStatusSync,
   useStartDownloader,
   useStopDownloader,
   useUpdateDownloadSettings,
+  useUpdateUserDownloadSettings,
 } from './download-queries';
 
 const STATE_LABELS: Record<DownloadState, string> = {
@@ -31,7 +34,14 @@ const STATE_LABELS: Record<DownloadState, string> = {
 };
 
 export function DownloadsPage() {
-  const status = useQuery(downloadStatusQueryOptions());
+  if (!useCan('DOWNLOAD_CHAPTERS')) {
+    return <NoPermission detail="Tu cuenta no puede descargar capítulos en el servidor." />;
+  }
+  return <Downloads />;
+}
+
+function Downloads() {
+  const status = useDownloadStatus();
   const settings = useQuery(downloadSettingsQueryOptions());
   const library = useQuery(libraryMangasQueryOptions());
   const start = useStartDownloader();
@@ -152,7 +162,7 @@ export function DownloadsPage() {
           </ErrorBanner>
         ) : (
           <DownloadSettingsCard
-            key={`${settings.data.downloadAsCbz}-${settings.data.autoDownloadNewChapters}`}
+            key={`${settings.data.settings.downloadAsCbz}-${settings.data.userSettings.autoDownloadNewChapters}`}
             initial={settings.data}
           />
         )}
@@ -210,37 +220,46 @@ function QueueRow({
 }
 
 function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
-  const update = useUpdateDownloadSettings();
-  const [asCbz, setAsCbz] = useState(initial.downloadAsCbz);
-  const [autoDownload, setAutoDownload] = useState(initial.autoDownloadNewChapters);
+  const canManageSettings = useCan('MANAGE_SETTINGS');
+  const server = useUpdateDownloadSettings();
+  const user = useUpdateUserDownloadSettings();
+  const savedAsCbz = initial.settings.downloadAsCbz;
+  const savedAutoDownload = initial.userSettings.autoDownloadNewChapters;
+  const [asCbz, setAsCbz] = useState(savedAsCbz);
+  const [autoDownload, setAutoDownload] = useState(savedAutoDownload);
   const [saved, setSaved] = useState(false);
 
-  const dirty = asCbz !== initial.downloadAsCbz || autoDownload !== initial.autoDownloadNewChapters;
+  const dirty = asCbz !== savedAsCbz || autoDownload !== savedAutoDownload;
+  const saving = server.isPending || user.isPending;
+  const error = server.error ?? user.error;
 
-  const saveSettings = () => {
+  const saveSettings = async () => {
     setSaved(false);
-    update.mutate(
-      {
-        downloadAsCbz: asCbz,
-        autoDownloadNewChapters: autoDownload,
-      },
-      {
-        onSuccess: () => setSaved(true),
-      },
-    );
+    try {
+      // Separate requests, and only for what changed: each needs its own permission.
+      await Promise.all([
+        asCbz !== savedAsCbz && server.mutateAsync({ downloadAsCbz: asCbz }),
+        autoDownload !== savedAutoDownload && user.mutateAsync({ autoDownloadNewChapters: autoDownload }),
+      ]);
+      setSaved(true);
+    } catch {
+      // Shown from the mutation's error.
+    }
   };
 
   return (
     <div className="space-y-5 bg-surface p-5">
-      <SwitchRow
-        label="Guardar en formato .cbz"
-        detail="Empaqueta cada capítulo en un archivo único conservando la calidad original."
-        checked={asCbz}
-        onChange={(checked) => {
-          setSaved(false);
-          setAsCbz(checked);
-        }}
-      />
+      {canManageSettings && (
+        <SwitchRow
+          label="Guardar en formato .cbz"
+          detail="Empaqueta cada capítulo en un archivo único conservando la calidad original."
+          checked={asCbz}
+          onChange={(checked) => {
+            setSaved(false);
+            setAsCbz(checked);
+          }}
+        />
+      )}
       <SwitchRow
         label="Descargar nuevos capítulos automáticamente"
         detail="Cuando se actualice la biblioteca, encola los capítulos nuevos para guardarlos en el servidor."
@@ -251,7 +270,7 @@ function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
         }}
       />
 
-      {update.isError && <ErrorText>No se pudieron guardar los ajustes: {update.error.message}</ErrorText>}
+      {error && <ErrorText>No se pudieron guardar los ajustes: {error.message}</ErrorText>}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {saved && !dirty ? (
@@ -263,11 +282,11 @@ function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
         )}
         <button
           type="button"
-          disabled={!dirty || update.isPending}
-          onClick={saveSettings}
+          disabled={!dirty || saving}
+          onClick={() => void saveSettings()}
           className={buttonClass('primary')}
         >
-          {update.isPending ? 'Guardando…' : 'Guardar ajustes'}
+          {saving ? 'Guardando…' : 'Guardar ajustes'}
         </button>
       </div>
     </div>

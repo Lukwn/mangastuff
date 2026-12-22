@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useState } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { AccountDialog } from '../features/auth/account-dialog';
-import { downloadStatusQueryOptions } from '../features/downloads/download-queries';
+import { useDownloadStatus } from '../features/downloads/download-queries';
 import { SearchOverlay } from '../features/search/search-overlay';
 import { useTypeToSearch } from '../features/search/use-type-to-search';
 import { AboutServerDocument } from '../graphql/generated/graphql';
 import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
+import { useCan } from '../lib/permissions';
 import { queryKeys } from '../lib/query-keys';
 import { IndexButton, IndexLink, IndexPanel } from './index-panel';
 
@@ -22,11 +23,12 @@ const MAIN_ITEMS: readonly NavItem[] = [
   { to: '/browse', label: 'Explorar' },
 ];
 const DOWNLOADS: NavItem = { to: '/downloads', label: 'Descargas' };
+const EXTENSIONS: NavItem = { to: '/extensions', label: 'Extensiones' };
 /** Inside «Más»; on phones, downloads too. */
 const OTHER_ITEMS: readonly NavItem[] = [
   { to: '/history', label: 'Historial' },
   { to: '/tracking', label: 'Seguimiento' },
-  { to: '/extensions', label: 'Extensiones' },
+  EXTENSIONS,
 ];
 
 export function AppLayout() {
@@ -38,8 +40,11 @@ export function AppLayout() {
 
   const { pathname } = useLocation();
   const hasSession = useAuthStore((state) => state.accessToken !== null);
-  const downloads = useQuery(downloadStatusQueryOptions());
-  const queueCount = downloads.data?.queue.length ?? 0;
+  const canDownload = useCan('DOWNLOAD_CHAPTERS');
+  const canInstall = useCan('INSTALL_EXTENSIONS');
+  const downloads = useDownloadStatus();
+  const queueCount = canDownload ? (downloads.data?.queue.length ?? 0) : 0;
+  const others = canInstall ? OTHER_ITEMS : OTHER_ITEMS.filter((item) => item !== EXTENSIONS);
   const about = useQuery({
     queryKey: queryKeys.aboutServer,
     queryFn: ({ signal }) => execute(AboutServerDocument, undefined, { signal }),
@@ -48,7 +53,7 @@ export function AppLayout() {
   const serverLabel = about.isError
     ? 'Sin conexión con Suwayomi'
     : about.data && `${about.data.aboutServer.name} ${about.data.aboutServer.version}`;
-  const inOthers = OTHER_ITEMS.some((item) => pathname.startsWith(item.to));
+  const inOthers = others.some((item) => pathname.startsWith(item.to));
   const inDownloads = pathname.startsWith(DOWNLOADS.to);
   /** These start with an illustration: the bar only takes a corner of it. */
   const overArt = pathname === '/' || pathname.startsWith('/manga/');
@@ -71,10 +76,12 @@ export function AppLayout() {
         <button type="button" onClick={() => setSearch('')} className={itemClass(false)}>
           Buscar
         </button>
-        <NavLink to={DOWNLOADS.to} className={({ isActive }) => `${itemClass(isActive)} max-sm:hidden`}>
-          {DOWNLOADS.label}
-          {queueCount > 0 && <Badge>{queueCount}</Badge>}
-        </NavLink>
+        {canDownload && (
+          <NavLink to={DOWNLOADS.to} className={({ isActive }) => `${itemClass(isActive)} max-sm:hidden`}>
+            {DOWNLOADS.label}
+            {queueCount > 0 && <Badge>{queueCount}</Badge>}
+          </NavLink>
+        )}
         <button type="button" onClick={() => setMenuOpen(true)} className={itemClass(inOthers)}>
           Más
           {queueCount > 0 && !inDownloads && (
@@ -90,7 +97,7 @@ export function AppLayout() {
       {search !== null && <SearchOverlay initial={search} onClose={() => setSearch(null)} />}
       {menuOpen && (
         <IndexPanel note={serverLabel} onClose={() => setMenuOpen(false)}>
-          {[DOWNLOADS, ...OTHER_ITEMS].map((item) => (
+          {(canDownload ? [DOWNLOADS, ...others] : others).map((item) => (
             <li key={item.to} className={item === DOWNLOADS ? 'sm:hidden' : ''}>
               <IndexLink to={item.to} onClick={() => setMenuOpen(false)}>
                 {item.label}

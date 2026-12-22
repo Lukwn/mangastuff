@@ -55,7 +55,7 @@ services:
     logging: *default-logging
 
   suwayomi:
-    image: ghcr.io/suwayomi/suwayomi-server:${SUWAYOMI_TAG:-v2.4.2373}
+    image: ghcr.io/suwayomi/suwayomi-server:${SUWAYOMI_TAG:-v2.4.2539}
     restart: unless-stopped
     depends_on:
       - byparr

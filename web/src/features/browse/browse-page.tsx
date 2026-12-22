@@ -14,12 +14,14 @@ import { LanguageFilter } from './language-filter';
 import { SearchForm } from './search-form';
 import { SourceIcon } from './source-icon';
 import { availableLanguages, groupSourcesByLanguage, languageLabel } from './source-utils';
+import { useCan } from '../../lib/permissions';
 
 /** With this many sources or fewer there is nothing to filter. */
 const FILTER_FROM = 1;
 
 /** Explorar: global search box, language filter, pinned sources and installed sources by language. */
 export function BrowsePage() {
+  const canInstall = useCan('INSTALL_EXTENSIONS');
   const navigate = useNavigate();
   const sources = useQuery(sourcesQueryOptions());
   const settings = useBrowseSettings();
@@ -107,11 +109,17 @@ export function BrowsePage() {
             <EmptyState
               icon="puzzle"
               title="Solo está la fuente local"
-              detail="Cada extensión añade una o varias webs donde buscar y leer."
+              detail={
+                canInstall
+                  ? 'Cada extensión añade una o varias webs donde buscar y leer.'
+                  : 'Cada extensión añade una o varias webs donde buscar y leer. Las instala quien administra el servidor.'
+              }
             >
-              <Link to="/extensions" className={buttonClass('primary')}>
-                Instalar extensiones
-              </Link>
+              {canInstall && (
+                <Link to="/extensions" className={buttonClass('primary')}>
+                  Instalar extensiones
+                </Link>
+              )}
             </EmptyState>
           )}
         </div>

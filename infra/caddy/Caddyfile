@@ -26,11 +26,12 @@
 
 		# Suwayomi does not limit login attempts and answers 200 to all of them. They share
 		# the endpoint with every other operation (and accept any Authorization header), so
-		# they are told apart by the body. Escapes and NULs (UTF-16) are counted as well:
-		# our clients never send them and they could hide the word.
+		# they are told apart by the body: signing in, or redeeming the code of an invitation
+		# or of a new password. Escapes and NULs (UTF-16) are counted as well: our clients
+		# never send them and they could hide the word.
 		@login {
 			path /api/graphql /api/graphql/
-			vars_regexp {http.request.body} (?i)login|\\u|\x00
+			vars_regexp {http.request.body} (?i)login|redeem|\\u|\x00
 		}
 		rate_limit @login {
 			zone login {
@@ -39,6 +40,13 @@
 				window 5m
 			}
 		}
+		# One request can carry several attempts (GraphQL aliases), and would count as one. Ours
+		# say the word twice: in the name of the operation and in its field.
+		@batch {
+			path /api/graphql /api/graphql/
+			vars_regexp {http.request.body} (?is)(?:(?:login|redeem|\\u|\x00).*){5}
+		}
+		respond @batch 400
 		reverse_proxy suwayomi:4567
 	}
 

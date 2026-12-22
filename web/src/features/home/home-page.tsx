@@ -34,6 +34,7 @@ import {
   searchTitles,
   topLibraryGenres,
 } from './home-utils';
+import { useCan } from '../../lib/permissions';
 
 const ORIGIN_OPTIONS: { value: DiscoverOrigin; label: string }[] = [
   { value: 'ALL', label: 'Todos' },
@@ -63,6 +64,7 @@ const MIN_FOR_YOU = 4;
 const NEWS_COUNT = 6;
 
 export function HomePage() {
+  const canInstall = useCan('INSTALL_EXTENSIONS');
   const mangas = useQuery(libraryMangasQueryOptions());
   const categories = useQuery(categoriesQueryOptions());
   const { origin, setOrigin } = useHomeSettings();
@@ -154,14 +156,20 @@ export function HomePage() {
         <EmptyState
           icon="library"
           title="Tu biblioteca está vacía"
-          detail="Instala una extensión, busca un manga y añádelo. Desde aquí seguirás por donde lo dejaste."
+          detail={
+            canInstall
+              ? 'Instala una extensión, busca un manga y añádelo. Desde aquí seguirás por donde lo dejaste.'
+              : 'Busca un manga y añádelo. Desde aquí seguirás por donde lo dejaste. Las extensiones las instala quien administra el servidor.'
+          }
         >
           <Link to="/browse" className={buttonClass('primary')}>
             Explorar fuentes
           </Link>
-          <Link to="/extensions" className={buttonClass()}>
-            Ver extensiones
-          </Link>
+          {canInstall && (
+            <Link to="/extensions" className={buttonClass()}>
+              Ver extensiones
+            </Link>
+          )}
         </EmptyState>
       )}
 

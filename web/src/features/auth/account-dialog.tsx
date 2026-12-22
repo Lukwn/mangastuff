@@ -1,28 +1,36 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router';
 import { Dialog } from '../../components/dialog';
 import { ErrorText } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { buttonClass } from '../../components/styles';
-import { AccountSettingsDocument, ChangePasswordDocument } from '../../graphql/generated/graphql';
+import {
+  ChangePasswordDocument,
+  CurrentUserDocument,
+  SetPasswordDocument,
+} from '../../graphql/generated/graphql';
 import { loginWithCredentials, useAuthStore, verifyCredentials } from '../../lib/auth';
 import { execute } from '../../lib/graphql-client';
+import { useCan, useUserId } from '../../lib/permissions';
 import { queryKeys } from '../../lib/query-keys';
+import { MIN_PASSWORD_LENGTH, adminPasswordProblem, newPasswordProblem } from './password';
 
-const MIN_PASSWORD_LENGTH = 8;
+/** Suwayomi's built-in account: its password lives in server.conf. */
+const ADMIN_ID = 1;
 
-/**
- * Shows the current username, lets the user change the password (persisted in Suwayomi's
- * server.conf), and provides a logout button.
- */
+/** Shows who is signed in, changes the password and signs out; for administrators, the accounts. */
 export function AccountDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const clearAuth = useAuthStore((state) => state.clearAuth);
   const setAuthRequired = useAuthStore((state) => state.setAuthRequired);
 
-  const settings = useQuery({
-    queryKey: queryKeys.accountSettings,
-    queryFn: async ({ signal }) => (await execute(AccountSettingsDocument, undefined, { signal })).settings,
+  const isAdmin = useUserId() === ADMIN_ID;
+  const canManageUsers = useCan('MANAGE_USERS');
+
+  const account = useQuery({
+    queryKey: queryKeys.currentUser,
+    queryFn: async ({ signal }) => (await execute(CurrentUserDocument, undefined, { signal })).user,
     staleTime: 60_000,
   });
 
@@ -33,7 +41,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const username = settings.data?.authUsername ?? '';
+  const username = account.data?.username ?? '';
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -42,30 +50,33 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
     setError(null);
     setSuccess(null);
 
-    if (newPassword.length < MIN_PASSWORD_LENGTH) {
-      setError(`La nueva contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError('Las contraseñas nuevas no coinciden.');
-      return;
-    }
-    if (newPassword === currentPassword) {
-      setError('La nueva contraseña debe ser distinta de la actual.');
+    const problem =
+      newPasswordProblem(newPassword, confirmPassword) ??
+      (isAdmin ? adminPasswordProblem(newPassword) : null) ??
+      (newPassword === currentPassword ? 'La nueva contraseña debe ser distinta de la actual.' : null);
+    if (problem) {
+      setError(problem);
       return;
     }
 
     setSaving(true);
     try {
-      await verifyCredentials(username, currentPassword);
-      await execute(ChangePasswordDocument, { password: newPassword });
-      await loginWithCredentials(username, newPassword);
+      if (isAdmin) {
+        // Applied a moment later and the session stays valid: signing in again would fail.
+        await verifyCredentials(username, currentPassword);
+        await execute(ChangePasswordDocument, { password: newPassword });
+      } else {
+        // Ends every session of the account, this one included.
+        await execute(SetPasswordDocument, { oldPassword: currentPassword, newPassword });
+        await loginWithCredentials(username, newPassword);
+      }
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setSuccess('Contraseña actualizada.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cambiar la contraseña.');
+      const message = err instanceof Error ? err.message : 'No se pudo cambiar la contraseña.';
+      setError(message === 'The old password is incorrect' ? 'La contraseña actual no es correcta.' : message);
     } finally {
       setSaving(false);
     }
@@ -81,7 +92,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title="Mi cuenta"
-      description={settings.isPending ? 'Cargando…' : username ? `Usuario: ${username}` : 'No se pudo obtener el usuario.'}
+      description={account.isPending ? 'Cargando…' : username ? `Usuario: ${username}` : 'No se pudo obtener el usuario.'}
       onClose={onClose}
       width="26rem"
     >
@@ -117,14 +128,20 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
 
         <button
           type="submit"
-          disabled={saving || settings.isPending || !username}
+          disabled={saving || account.isPending || !username}
           className={buttonClass('primary', 'md', 'w-full')}
         >
           {saving ? 'Guardando…' : 'Guardar contraseña'}
         </button>
       </form>
 
-      <button type="button" onClick={logout} className={buttonClass('danger', 'md', 'mt-8 w-full')}>
+      {canManageUsers && (
+        <Link to="/users" onClick={onClose} className={buttonClass('secondary', 'md', 'mt-8 w-full')}>
+          Usuarios
+        </Link>
+      )}
+
+      <button type="button" onClick={logout} className={buttonClass('danger', 'md', `${canManageUsers ? 'mt-2' : 'mt-8'} w-full`)}>
         <Icon name="logout" />
         Cerrar sesión
       </button>

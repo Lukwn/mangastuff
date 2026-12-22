@@ -22,6 +22,7 @@ interface GraphQLResponse<TResult> {
 export function conciseErrorMessage(message: string): string {
   const firstLine = message.split(/\r?\n/, 1)[0] ?? '';
   const text = firstLine.replace(/^Exception while fetching data \([^)]*\)\s*:\s*/, '').trim();
+  if (text === 'Forbidden') return 'Tu cuenta no tiene permiso para hacer esto.';
   if (text && text !== 'null') return text;
   // No message (e.g. "null" from a NullPointerException): name the exception instead.
   const exception = /^\s*(?:[\w$]+\.)*([\w$]+(?:Exception|Error))\b/m.exec(message);

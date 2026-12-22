@@ -20,11 +20,16 @@ directive @experimental_disableErrorPropagation on MUTATION | QUERY | SUBSCRIPTI
 """Requires user authentication"""
 directive @requireAuth on FIELD_DEFINITION | OBJECT
 
+"""Requires the user to have all of the given permissions"""
+directive @requirePermissions(permission: [UserPermission!]!) on FIELD_DEFINITION | OBJECT
+
 type AboutServerPayload {
   buildTime: LongString!
   buildType: String!
   discord: String!
   github: String!
+  """Unique identifier for this server instance"""
+  instanceId: String!
   name: String!
   platformInfo: PlatformInfo!
   revision: String! @deprecated(reason: "The version includes the revision as the patch number")
@@ -48,7 +53,7 @@ type AddExtensionStorePayload {
 }
 
 enum AuthMode {
-  BASIC_AUTH
+  BASIC_AUTH @deprecated(reason: "Please switch to another AuthMode")
   NONE
   SIMPLE_LOGIN
   UI_LOGIN
@@ -61,6 +66,7 @@ enum BackupRestoreState {
   RESTORING_MANGA
   RESTORING_META
   RESTORING_SETTINGS
+  RESTORING_USER_SETTINGS
   SUCCESS
 }
 
@@ -118,6 +124,7 @@ input BooleanFilterInput {
 input CategoryConditionInput {
   default: Boolean
   id: Int
+  isDefaultCategory: Boolean
   name: String
   order: Int
 }
@@ -131,6 +138,7 @@ input CategoryFilterInput {
   and: [CategoryFilterInput!]
   default: BooleanFilterInput
   id: IntFilterInput
+  isDefaultCategory: BooleanFilterInput
   name: StringFilterInput
   not: CategoryFilterInput
   or: [CategoryFilterInput!]
@@ -287,11 +295,11 @@ type ChapterType {
   chapterNumber: Float!
   fetchedAt: LongString!
   id: Int!
-  isBookmarked: Boolean!
-  isDownloaded: Boolean!
-  isRead: Boolean!
-  lastPageRead: Int!
-  lastReadAt: LongString!
+  isBookmarked: Boolean! @deprecated(reason: "Use user.isBookmarked instead")
+  isDownloaded: Boolean! @deprecated(reason: "Use user.isDownloaded instead")
+  isRead: Boolean! @deprecated(reason: "Use user.isRead instead")
+  lastPageRead: Int! @deprecated(reason: "Use user.lastPageRead instead")
+  lastReadAt: LongString! @deprecated(reason: "Use user.lastReadAt instead")
   manga: MangaType!
   mangaId: Int!
   meta: [ChapterMetaType!]!
@@ -302,6 +310,16 @@ type ChapterType {
   sourceOrder: Int!
   uploadDate: LongString!
   url: String!
+  user: ChapterUserType!
+}
+
+type ChapterUserType {
+  chapterId: Int!
+  isBookmarked: Boolean!
+  isDownloaded: Boolean!
+  isRead: Boolean!
+  lastPageRead: Int!
+  lastReadAt: LongString!
 }
 
 type CheckBoxFilter {
@@ -390,6 +408,12 @@ input ContentWarningFilterInput {
 input CreateBackupInput {
   clientMutationId: String
   flags: PartialBackupFlagsInput
+  includeCategories: Boolean @deprecated(reason: "Will get removed, replace with flags")
+  includeChapters: Boolean @deprecated(reason: "Will get removed, replace with flags")
+  includeClientData: Boolean @deprecated(reason: "Will get removed, replace with flags")
+  includeHistory: Boolean @deprecated(reason: "Will get removed, replace with flags")
+  includeServerSettings: Boolean @deprecated(reason: "Will get removed, replace with flags")
+  includeTracking: Boolean @deprecated(reason: "Will get removed, replace with flags")
 }
 
 type CreateBackupPayload {
@@ -409,6 +433,28 @@ input CreateCategoryInput {
 type CreateCategoryPayload {
   category: CategoryType!
   clientMutationId: String
+}
+
+input CreateRecoveryCodeInput {
+  clientMutationId: String
+  userId: Int!
+}
+
+type CreateRecoveryCodePayload {
+  clientMutationId: String
+  code: String!
+  expiresAt: LongString!
+}
+
+input CreateRegistrationCodeInput {
+  clientMutationId: String
+  permissions: [UserPermission!]
+}
+
+type CreateRegistrationCodePayload {
+  clientMutationId: String
+  code: String!
+  expiresAt: LongString!
 }
 
 """A location in a connection that can be used for resuming pagination."""
@@ -629,7 +675,7 @@ input DownloadChangedInput {
   """
   Sets a max number of updates that can be contained in a download update message.Everything above this limit will be omitted and the "downloadStatus" should be re-fetched via the corresponding query. Due to the graphql subscription execution strategy not supporting batching for data loaders, the data loaders run into the n+1 problem, which can cause the server to get unresponsive until the status update has been handled. This is an issue e.g. when mass en- or dequeuing downloads.
   """
-  maxUpdates: Int
+  maxUpdates: Int @deprecated(reason: "Removed - has no effect")
 }
 
 type DownloadEdge implements Edge {
@@ -658,6 +704,10 @@ type DownloadStatus {
 
 type DownloadType {
   chapter: ChapterType!
+  """
+  Error message from the last failed download attempt. Only set when state is ERROR.
+  """
+  errorMessage: String
   manga: MangaType!
   position: Int!
   progress: Float!
@@ -689,7 +739,7 @@ type DownloadUpdates {
   """
   Indicates whether updates have been omitted based on the "maxUpdates" subscription variable. In case updates have been omitted, the "downloadStatus" query should be re-fetched.
   """
-  omittedUpdates: Boolean!
+  omittedUpdates: Boolean! @deprecated(reason: "Removed - has no effect anymore, is always false")
   state: DownloaderState!
   updates: [DownloadUpdate!]!
 }
@@ -750,11 +800,13 @@ input ExtensionConditionInput {
   hasUpdate: Boolean
   iconUrl: String
   isInstalled: Boolean
+  isNsfw: Boolean @deprecated(reason: ", replace with contentWarning")
   isObsolete: Boolean
   jarUrl: String
   lang: String
   name: String
   pkgName: String
+  repo: String @deprecated(reason: ", replace with storeIndexUrl")
   storeIndexUrl: String
   versionCode: Int
   versionCodeLong: LongString
@@ -775,6 +827,7 @@ input ExtensionFilterInput {
   hasUpdate: BooleanFilterInput
   iconUrl: StringFilterInput
   isInstalled: BooleanFilterInput
+  isNsfw: BooleanFilterInput @deprecated(reason: ", replace with contentWarning")
   isObsolete: BooleanFilterInput
   jarUrl: StringFilterInput
   lang: StringFilterInput
@@ -782,7 +835,9 @@ input ExtensionFilterInput {
   not: ExtensionFilterInput
   or: [ExtensionFilterInput!]
   pkgName: StringFilterInput
+  repo: StringFilterInput @deprecated(reason: ", replace with storeIndexUrl")
   storeIndexUrl: StringFilterInput
+  versionCode: IntFilterInput @deprecated(reason: ", replace with versionCodeLong")
   versionCodeLong: LongFilterInput
   versionName: StringFilterInput
 }
@@ -1089,7 +1144,7 @@ input LibraryUpdateStatusChangedInput {
   """
   Sets a max number of updates that can be contained in a updater update message.Everything above this limit will be omitted and the "updateStatus" should be re-fetched via the corresponding query. Due to the graphql subscription execution strategy not supporting batching for data loaders, the data loaders run into the n+1 problem, which can cause the server to get unresponsive until the status update has been handled. This is an issue e.g. when starting an update.
   """
-  maxUpdates: Int
+  maxUpdates: Int @deprecated(reason: "Removed - has no effect")
 }
 
 type ListPreference {
@@ -1302,25 +1357,25 @@ type MangaType {
   age: LongString
   artist: String
   author: String
-  bookmarkCount: Int!
+  bookmarkCount: Int! @deprecated(reason: "Use user.bookmarkCount instead")
   categories: CategoryNodeList!
   chapters: ChapterNodeList!
   chaptersAge: LongString
   chaptersLastFetchedAt: LongString
   description: String
-  downloadCount: Int!
-  firstUnreadChapter: ChapterType
+  downloadCount: Int! @deprecated(reason: "Use user.downloadCount instead")
+  firstUnreadChapter: ChapterType @deprecated(reason: "Use user.firstUnreadChapter instead")
   genre: [String!]!
   hasDuplicateChapters: Boolean!
   highestNumberedChapter: ChapterType
   id: Int!
-  inLibrary: Boolean!
-  inLibraryAt: LongString!
+  inLibrary: Boolean! @deprecated(reason: "Use user.inLibrary instead")
+  inLibraryAt: LongString! @deprecated(reason: "Use user.inLibraryAt instead")
   initialized: Boolean!
   lastFetchedAt: LongString
-  lastReadChapter: ChapterType
+  lastReadChapter: ChapterType @deprecated(reason: "Use user.lastReadChapter instead")
   latestFetchedChapter: ChapterType
-  latestReadChapter: ChapterType
+  latestReadChapter: ChapterType @deprecated(reason: "Use user.latestReadChapter instead")
   latestUploadedChapter: ChapterType
   meta: [MangaMetaType!]!
   realUrl: String
@@ -1331,14 +1386,27 @@ type MangaType {
   thumbnailUrlLastFetched: LongString
   title: String!
   trackRecords: TrackRecordNodeList!
-  unreadCount: Int!
+  unreadCount: Int! @deprecated(reason: "Use user.unreadCount instead")
   updateStrategy: UpdateStrategy!
   url: String!
+  user: MangaUserType!
 }
 
 type MangaUpdateType {
   manga: MangaType!
   status: MangaJobStatus!
+}
+
+type MangaUserType {
+  bookmarkCount: Int!
+  downloadCount: Int!
+  firstUnreadChapter: ChapterType
+  inLibrary: Boolean!
+  inLibraryAt: LongString!
+  lastReadChapter: ChapterType
+  latestReadChapter: ChapterType
+  mangaId: Int!
+  unreadCount: Int!
 }
 
 input MetaConditionInput {
@@ -1403,6 +1471,12 @@ type Mutation {
   connectKoSyncAccount(input: ConnectKoSyncAccountInput!): KoSyncConnectPayload!
   createBackup(input: CreateBackupInput): CreateBackupPayload!
   createCategory(input: CreateCategoryInput!): CreateCategoryPayload
+  """
+  Issues a one-time recovery code bound to CreateRecoveryCodeInput.userId.
+  """
+  createRecoveryCode(input: CreateRecoveryCodeInput!): CreateRecoveryCodePayload!
+  """Issues a one-time registration code."""
+  createRegistrationCode(input: CreateRegistrationCodeInput!): CreateRegistrationCodePayload!
   deleteCategory(input: DeleteCategoryInput!): DeleteCategoryPayload
   deleteCategoryMeta(input: DeleteCategoryMetaInput!): DeleteCategoryMetaPayload
   deleteCategoryMetas(input: DeleteCategoryMetasInput!): DeleteCategoryMetasPayload
@@ -1435,13 +1509,23 @@ type Mutation {
   logoutTracker(input: LogoutTrackerInput!): LogoutTrackerPayload!
   pullKoSyncProgress(input: PullKoSyncProgressInput!): PullKoSyncProgressPayload
   pushKoSyncProgress(input: PushKoSyncProgressInput!): PushKoSyncProgressPayload
+  """Redeems a recovery code with a self-chosen new password."""
+  redeemRecoveryCode(input: RedeemRecoveryCodeInput!): RedeemRecoveryCodePayload!
+  """
+  Redeems a registration code with a username and a self-chosen password.
+  """
+  redeemRegistrationCode(input: RedeemRegistrationCodeInput!): RedeemRegistrationCodePayload!
   refreshToken(input: RefreshTokenInput!): RefreshTokenPayload!
+  register(input: RegisterInput!): RegisterPayload!
   removeExtensionStore(input: RemoveExtensionStoreInput!): RemoveExtensionStorePayload
   reorderChapterDownload(input: ReorderChapterDownloadInput!): ReorderChapterDownloadPayload
   reorderChapterDownloads(input: ReorderChapterDownloadsInput!): ReorderChapterDownloadPayload
   resetSettings(input: ResetSettingsInput!): ResetSettingsPayload!
+  resetUserSettings(input: ResetUserSettingsInput!): ResetUserSettingsPayload!
   resetWebUIUpdateStatus: WebUIUpdateStatus
   restoreBackup(input: RestoreBackupInput!): RestoreBackupPayload!
+  """Revokes an outstanding user code."""
+  revokeUserCode(input: RevokeUserCodeInput!): RevokeUserCodePayload!
   setCategoryMeta(input: SetCategoryMetaInput!): SetCategoryMetaPayload
   setCategoryMetas(input: SetCategoryMetasInput!): SetCategoryMetasPayload
   setChapterMeta(input: SetChapterMetaInput!): SetChapterMetaPayload
@@ -1450,9 +1534,11 @@ type Mutation {
   setGlobalMetas(input: SetGlobalMetasInput!): SetGlobalMetasPayload
   setMangaMeta(input: SetMangaMetaInput!): SetMangaMetaPayload
   setMangaMetas(input: SetMangaMetasInput!): SetMangaMetasPayload
+  setPassword(input: SetPasswordInput!): SetPasswordPayload!
   setSettings(input: SetSettingsInput!): SetSettingsPayload!
   setSourceMeta(input: SetSourceMetaInput!): SetSourceMetaPayload
   setSourceMetas(input: SetSourceMetasInput!): SetSourceMetasPayload
+  setUserSettings(input: SetUserSettingsInput!): SetUserSettingsPayload!
   startDownloader(input: StartDownloaderInput!): StartDownloaderPayload
   startSync(input: StartSyncInput!): StartSyncPayload!
   stopDownloader(input: StopDownloaderInput!): StopDownloaderPayload
@@ -1475,10 +1561,11 @@ type Mutation {
   updateSourcePreference(input: UpdateSourcePreferenceInput!): UpdateSourcePreferencePayload
   updateStop(input: UpdateStopInput!): UpdateStopPayload!
   updateTrack(input: UpdateTrackInput!): UpdateTrackPayload!
+  updateUser(input: UpdateUserInput!): UpdateUserPayload!
   updateWebUI(input: WebUIUpdateInput!): WebUIUpdatePayload
 }
 
-union Node = CategoryMetaType | CategoryType | ChapterMetaType | ChapterType | DownloadType | DownloadUpdate | ExtensionStoreType | ExtensionType | GlobalMetaType | MangaMetaType | MangaType | PartialSettingsType | SettingsType | SourceMetaType | SourceType | TrackRecordType | TrackerType
+union Node = CategoryMetaType | CategoryType | ChapterMetaType | ChapterType | ChapterUserType | DownloadType | DownloadUpdate | ExtensionStoreType | ExtensionType | GlobalMetaType | MangaMetaType | MangaType | MangaUserType | PartialSettingsType | PartialUserSettingsType | SettingsType | SourceMetaType | SourceType | TrackRecordType | TrackerType | UserSettingsType | UserType
 
 interface NodeList {
   """
@@ -1518,6 +1605,7 @@ input PartialBackupFlagsInput {
   includeManga: Boolean
   includeServerSettings: Boolean
   includeTracking: Boolean
+  includeUserSettings: Boolean
 }
 
 type PartialSettingsType implements Settings {
@@ -1531,10 +1619,11 @@ type PartialSettingsType implements Settings {
   autoBackupIncludeManga: Boolean
   autoBackupIncludeServerSettings: Boolean
   autoBackupIncludeTracking: Boolean
+  autoBackupIncludeUserSettings: Boolean
   autoDownloadAheadLimit: Int @deprecated(reason: "Replaced with autoDownloadNewChaptersLimit, replace with autoDownloadNewChaptersLimit")
-  autoDownloadIgnoreReUploads: Boolean
-  autoDownloadNewChapters: Boolean
-  autoDownloadNewChaptersLimit: Int
+  autoDownloadIgnoreReUploads: Boolean @deprecated(reason: "Now per-user")
+  autoDownloadNewChapters: Boolean @deprecated(reason: "Now per-user")
+  autoDownloadNewChaptersLimit: Int @deprecated(reason: "Now per-user")
   backupInterval: Int
   backupPath: String
   backupTTL: Int
@@ -1543,6 +1632,7 @@ type PartialSettingsType implements Settings {
   basicAuthPassword: String @deprecated(reason: "Removed - prefer authPassword, replace with authPassword")
   basicAuthUsername: String @deprecated(reason: "Removed - prefer authUsername, replace with authUsername")
   databasePassword: String
+  databaseSchema: String
   databaseType: DatabaseType
   databaseUrl: String
   databaseUsername: String
@@ -1551,10 +1641,10 @@ type PartialSettingsType implements Settings {
   downloadConversions: [SettingsDownloadConversionType!]
   downloadsPath: String
   electronPath: String
-  excludeCompleted: Boolean
-  excludeEntryWithUnreadChapters: Boolean
-  excludeNotStarted: Boolean
-  excludeUnreadChapters: Boolean
+  excludeCompleted: Boolean @deprecated(reason: "Now per-user")
+  excludeEntryWithUnreadChapters: Boolean @deprecated(reason: "Now per-user")
+  excludeNotStarted: Boolean @deprecated(reason: "Now per-user")
+  excludeUnreadChapters: Boolean @deprecated(reason: "Now per-user")
   extensionRepos: [String!] @deprecated(reason: "Replaced with addExtensionStore and removeExtensionStore mutations, replace with extensionStores")
   flareSolverrAsResponseFallback: Boolean
   flareSolverrEnabled: Boolean
@@ -1564,19 +1654,20 @@ type PartialSettingsType implements Settings {
   flareSolverrUrl: String
   globalUpdateInterval: Float
   gqlDebugLogsEnabled: Boolean @deprecated(reason: "Removed - does not do anything")
+  hikariMaxPoolSize: Int
   initialOpenInBrowserEnabled: Boolean
   ip: String
   jwtAudience: String
   jwtRefreshExpiry: Duration
   jwtTokenExpiry: Duration
   kcefEnabled: Boolean
-  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod
+  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod @deprecated(reason: "Now per-user")
   koreaderSyncDeviceId: String @deprecated(reason: "Moved to preference store. Is supposed to be random and gets auto generated, replace with MOVE TO PREFERENCES")
-  koreaderSyncPercentageTolerance: Float
+  koreaderSyncPercentageTolerance: Float @deprecated(reason: "Now per-user")
   koreaderSyncServerUrl: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   koreaderSyncStrategy: KoreaderSyncLegacyStrategy @deprecated(reason: "Replaced with koreaderSyncStrategyForward and koreaderSyncStrategyBackward, replace with koreaderSyncStrategyForward, koreaderSyncStrategyBackward")
-  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy
-  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy
+  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy @deprecated(reason: "Now per-user")
+  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy @deprecated(reason: "Now per-user")
   koreaderSyncUserkey: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   koreaderSyncUsername: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   localSourcePath: String
@@ -1584,34 +1675,34 @@ type PartialSettingsType implements Settings {
   maxLogFiles: Int
   maxLogFolderSize: String
   maxSourcesInParallel: Int
-  opdsCbzMimetype: CbzMediaType
-  opdsChapterSortOrder: SortOrder
-  opdsEnablePageReadProgress: Boolean
-  opdsItemsPerPage: Int
-  opdsMarkAsReadOnDownload: Boolean
-  opdsShowOnlyDownloadedChapters: Boolean
-  opdsShowOnlyUnreadChapters: Boolean
-  opdsSkipChapterMetadataFeed: Boolean
-  opdsUseBinaryFileSizes: Boolean
+  opdsCbzMimetype: CbzMediaType @deprecated(reason: "Now per-user")
+  opdsChapterSortOrder: SortOrder @deprecated(reason: "Now per-user")
+  opdsEnablePageReadProgress: Boolean @deprecated(reason: "Now per-user")
+  opdsItemsPerPage: Int @deprecated(reason: "Now per-user")
+  opdsMarkAsReadOnDownload: Boolean @deprecated(reason: "Now per-user")
+  opdsShowOnlyDownloadedChapters: Boolean @deprecated(reason: "Now per-user")
+  opdsShowOnlyUnreadChapters: Boolean @deprecated(reason: "Now per-user")
+  opdsSkipChapterMetadataFeed: Boolean @deprecated(reason: "Now per-user")
+  opdsUseBinaryFileSizes: Boolean @deprecated(reason: "Now per-user")
   port: Int
-  serveConversions: [SettingsDownloadConversionType!]
+  serveConversions: [SettingsDownloadConversionType!] @deprecated(reason: "Now per-user")
   socksProxyEnabled: Boolean
   socksProxyHost: String
   socksProxyPassword: String
   socksProxyPort: String
   socksProxyUsername: String
   socksProxyVersion: Int
-  syncDataCategories: Boolean
-  syncDataChapters: Boolean
-  syncDataHistory: Boolean
-  syncDataManga: Boolean
-  syncDataTracking: Boolean
-  syncInterval: Duration
-  syncYomiApiKey: String
-  syncYomiEnabled: Boolean
-  syncYomiHost: String
+  syncDataCategories: Boolean @deprecated(reason: "Now per-user")
+  syncDataChapters: Boolean @deprecated(reason: "Now per-user")
+  syncDataHistory: Boolean @deprecated(reason: "Now per-user")
+  syncDataManga: Boolean @deprecated(reason: "Now per-user")
+  syncDataTracking: Boolean @deprecated(reason: "Now per-user")
+  syncInterval: Duration @deprecated(reason: "Now per-user")
+  syncYomiApiKey: String @deprecated(reason: "Now per-user")
+  syncYomiEnabled: Boolean @deprecated(reason: "Now per-user")
+  syncYomiHost: String @deprecated(reason: "Now per-user")
   systemTrayEnabled: Boolean
-  updateMangas: Boolean
+  updateMangas: Boolean @deprecated(reason: "Now per-user")
   useHikariConnectionPool: Boolean
   webUIChannel: WebUIChannel
   webUIFlavor: WebUIFlavor
@@ -1630,14 +1721,20 @@ input PartialSettingsTypeInput {
   autoBackupIncludeManga: Boolean
   autoBackupIncludeServerSettings: Boolean
   autoBackupIncludeTracking: Boolean
-  autoDownloadIgnoreReUploads: Boolean
-  autoDownloadNewChapters: Boolean
-  autoDownloadNewChaptersLimit: Int
+  autoBackupIncludeUserSettings: Boolean
+  autoDownloadAheadLimit: Int @deprecated(reason: "Replaced with autoDownloadNewChaptersLimit, replace with autoDownloadNewChaptersLimit")
+  autoDownloadIgnoreReUploads: Boolean @deprecated(reason: "Now per-user")
+  autoDownloadNewChapters: Boolean @deprecated(reason: "Now per-user")
+  autoDownloadNewChaptersLimit: Int @deprecated(reason: "Now per-user")
   backupInterval: Int
   backupPath: String
   backupTTL: Int
   backupTime: String
+  basicAuthEnabled: Boolean @deprecated(reason: "Removed - prefer authMode, replace with authMode")
+  basicAuthPassword: String @deprecated(reason: "Removed - prefer authPassword, replace with authPassword")
+  basicAuthUsername: String @deprecated(reason: "Removed - prefer authUsername, replace with authUsername")
   databasePassword: String
+  databaseSchema: String
   databaseType: DatabaseType
   databaseUrl: String
   databaseUsername: String
@@ -1646,10 +1743,11 @@ input PartialSettingsTypeInput {
   downloadConversions: [SettingsDownloadConversionTypeInput!]
   downloadsPath: String
   electronPath: String
-  excludeCompleted: Boolean
-  excludeEntryWithUnreadChapters: Boolean
-  excludeNotStarted: Boolean
-  excludeUnreadChapters: Boolean
+  excludeCompleted: Boolean @deprecated(reason: "Now per-user")
+  excludeEntryWithUnreadChapters: Boolean @deprecated(reason: "Now per-user")
+  excludeNotStarted: Boolean @deprecated(reason: "Now per-user")
+  excludeUnreadChapters: Boolean @deprecated(reason: "Now per-user")
+  extensionRepos: [String!] @deprecated(reason: "Replaced with addExtensionStore and removeExtensionStore mutations, replace with extensionStores")
   flareSolverrAsResponseFallback: Boolean
   flareSolverrEnabled: Boolean
   flareSolverrSessionName: String
@@ -1657,21 +1755,75 @@ input PartialSettingsTypeInput {
   flareSolverrTimeout: Int
   flareSolverrUrl: String
   globalUpdateInterval: Float
+  gqlDebugLogsEnabled: Boolean @deprecated(reason: "Removed - does not do anything")
+  hikariMaxPoolSize: Int
   initialOpenInBrowserEnabled: Boolean
   ip: String
   jwtAudience: String
   jwtRefreshExpiry: Duration
   jwtTokenExpiry: Duration
   kcefEnabled: Boolean
-  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod
-  koreaderSyncPercentageTolerance: Float
-  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy
-  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy
+  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod @deprecated(reason: "Now per-user")
+  koreaderSyncDeviceId: String @deprecated(reason: "Moved to preference store. Is supposed to be random and gets auto generated, replace with MOVE TO PREFERENCES")
+  koreaderSyncPercentageTolerance: Float @deprecated(reason: "Now per-user")
+  koreaderSyncServerUrl: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
+  koreaderSyncStrategy: KoreaderSyncLegacyStrategy @deprecated(reason: "Replaced with koreaderSyncStrategyForward and koreaderSyncStrategyBackward, replace with koreaderSyncStrategyForward, koreaderSyncStrategyBackward")
+  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy @deprecated(reason: "Now per-user")
+  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy @deprecated(reason: "Now per-user")
+  koreaderSyncUserkey: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
+  koreaderSyncUsername: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   localSourcePath: String
   maxLogFileSize: String
   maxLogFiles: Int
   maxLogFolderSize: String
   maxSourcesInParallel: Int
+  opdsCbzMimetype: CbzMediaType @deprecated(reason: "Now per-user")
+  opdsChapterSortOrder: SortOrder @deprecated(reason: "Now per-user")
+  opdsEnablePageReadProgress: Boolean @deprecated(reason: "Now per-user")
+  opdsItemsPerPage: Int @deprecated(reason: "Now per-user")
+  opdsMarkAsReadOnDownload: Boolean @deprecated(reason: "Now per-user")
+  opdsShowOnlyDownloadedChapters: Boolean @deprecated(reason: "Now per-user")
+  opdsShowOnlyUnreadChapters: Boolean @deprecated(reason: "Now per-user")
+  opdsSkipChapterMetadataFeed: Boolean @deprecated(reason: "Now per-user")
+  opdsUseBinaryFileSizes: Boolean @deprecated(reason: "Now per-user")
+  port: Int
+  serveConversions: [SettingsDownloadConversionTypeInput!] @deprecated(reason: "Now per-user")
+  socksProxyEnabled: Boolean
+  socksProxyHost: String
+  socksProxyPassword: String
+  socksProxyPort: String
+  socksProxyUsername: String
+  socksProxyVersion: Int
+  syncDataCategories: Boolean @deprecated(reason: "Now per-user")
+  syncDataChapters: Boolean @deprecated(reason: "Now per-user")
+  syncDataHistory: Boolean @deprecated(reason: "Now per-user")
+  syncDataManga: Boolean @deprecated(reason: "Now per-user")
+  syncDataTracking: Boolean @deprecated(reason: "Now per-user")
+  syncInterval: Duration @deprecated(reason: "Now per-user")
+  syncYomiApiKey: String @deprecated(reason: "Now per-user")
+  syncYomiEnabled: Boolean @deprecated(reason: "Now per-user")
+  syncYomiHost: String @deprecated(reason: "Now per-user")
+  systemTrayEnabled: Boolean
+  updateMangas: Boolean @deprecated(reason: "Now per-user")
+  useHikariConnectionPool: Boolean
+  webUIChannel: WebUIChannel
+  webUIFlavor: WebUIFlavor
+  webUIInterface: WebUIInterface
+  webUIUpdateCheckInterval: Float
+}
+
+type PartialUserSettingsType implements UserSettings {
+  autoDownloadIgnoreReUploads: Boolean
+  autoDownloadNewChapters: Boolean
+  autoDownloadNewChaptersLimit: Int
+  excludeCompleted: Boolean
+  excludeEntryWithUnreadChapters: Boolean
+  excludeNotStarted: Boolean
+  excludeUnreadChapters: Boolean
+  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod
+  koreaderSyncPercentageTolerance: Float
+  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy
+  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy
   opdsCbzMimetype: CbzMediaType
   opdsChapterSortOrder: SortOrder
   opdsEnablePageReadProgress: Boolean
@@ -1681,14 +1833,7 @@ input PartialSettingsTypeInput {
   opdsShowOnlyUnreadChapters: Boolean
   opdsSkipChapterMetadataFeed: Boolean
   opdsUseBinaryFileSizes: Boolean
-  port: Int
-  serveConversions: [SettingsDownloadConversionTypeInput!]
-  socksProxyEnabled: Boolean
-  socksProxyHost: String
-  socksProxyPassword: String
-  socksProxyPort: String
-  socksProxyUsername: String
-  socksProxyVersion: Int
+  serveConversions: [SettingsDownloadConversionType!]
   syncDataCategories: Boolean
   syncDataChapters: Boolean
   syncDataHistory: Boolean
@@ -1698,13 +1843,55 @@ input PartialSettingsTypeInput {
   syncYomiApiKey: String
   syncYomiEnabled: Boolean
   syncYomiHost: String
-  systemTrayEnabled: Boolean
   updateMangas: Boolean
-  useHikariConnectionPool: Boolean
-  webUIChannel: WebUIChannel
-  webUIFlavor: WebUIFlavor
-  webUIInterface: WebUIInterface
-  webUIUpdateCheckInterval: Float
+}
+
+input PartialUserSettingsTypeInput {
+  autoDownloadIgnoreReUploads: Boolean
+  autoDownloadNewChapters: Boolean
+  autoDownloadNewChaptersLimit: Int
+  excludeCompleted: Boolean
+  excludeEntryWithUnreadChapters: Boolean
+  excludeNotStarted: Boolean
+  excludeUnreadChapters: Boolean
+  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod
+  koreaderSyncPercentageTolerance: Float
+  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy
+  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy
+  opdsCbzMimetype: CbzMediaType
+  opdsChapterSortOrder: SortOrder
+  opdsEnablePageReadProgress: Boolean
+  opdsItemsPerPage: Int
+  opdsMarkAsReadOnDownload: Boolean
+  opdsShowOnlyDownloadedChapters: Boolean
+  opdsShowOnlyUnreadChapters: Boolean
+  opdsSkipChapterMetadataFeed: Boolean
+  opdsUseBinaryFileSizes: Boolean
+  serveConversions: [SettingsDownloadConversionTypeInput!]
+  syncDataCategories: Boolean
+  syncDataChapters: Boolean
+  syncDataHistory: Boolean
+  syncDataManga: Boolean
+  syncDataTracking: Boolean
+  syncInterval: Duration
+  syncYomiApiKey: String
+  syncYomiEnabled: Boolean
+  syncYomiHost: String
+  updateMangas: Boolean
+}
+
+input PermissionsFilterInput {
+  distinctFrom: UserPermission
+  distinctFromAll: [UserPermission!]
+  distinctFromAny: [UserPermission!]
+  equalTo: UserPermission
+  in: [UserPermission!]
+  isNull: Boolean
+  notDistinctFrom: UserPermission
+  notEqualTo: UserPermission
+  notEqualToAll: [UserPermission!]
+  notEqualToAny: [UserPermission!]
+  notIn: [UserPermission!]
 }
 
 type PlatformInfo {
@@ -1741,37 +1928,69 @@ type PushKoSyncProgressPayload {
 type Query {
   aboutServer: AboutServerPayload!
   aboutWebUI: AboutWebUI!
-  categories(after: Cursor, before: Cursor, condition: CategoryConditionInput, filter: CategoryFilterInput, first: Int, last: Int, offset: Int, order: [CategoryOrderInput!]): CategoryNodeList!
+  categories(after: Cursor, before: Cursor, condition: CategoryConditionInput, filter: CategoryFilterInput, first: Int, last: Int, offset: Int, order: [CategoryOrderInput!], orderBy: CategoryOrderBy @deprecated(reason: "Replaced with order, replace with order"), orderByType: SortOrder @deprecated(reason: "Replaced with order, replace with order")): CategoryNodeList!
   category(id: Int!): CategoryType!
   chapter(id: Int!): ChapterType!
-  chapters(after: Cursor, before: Cursor, condition: ChapterConditionInput, filter: ChapterFilterInput, first: Int, last: Int, offset: Int, order: [ChapterOrderInput!]): ChapterNodeList!
+  chapters(after: Cursor, before: Cursor, condition: ChapterConditionInput, filter: ChapterFilterInput, first: Int, last: Int, offset: Int, order: [ChapterOrderInput!], orderBy: ChapterOrderBy @deprecated(reason: "Replaced with order, replace with order"), orderByType: SortOrder @deprecated(reason: "Replaced with order, replace with order")): ChapterNodeList!
   checkForServerUpdates: [CheckForServerUpdatesPayload!]!
   checkForWebUIUpdate: WebUIUpdateCheck!
   downloadStatus: DownloadStatus!
   extension(pkgName: String!): ExtensionType!
   extensionStore(indexUrl: String!): ExtensionStoreType!
   extensionStores(after: Cursor, before: Cursor, condition: ExtensionStoreConditionInput, filter: ExtensionStoreFilterInput, first: Int, last: Int, offset: Int, order: [ExtensionStoreOrderInput!]): ExtensionStoreNodeList!
-  extensions(after: Cursor, before: Cursor, condition: ExtensionConditionInput, filter: ExtensionFilterInput, first: Int, last: Int, offset: Int, order: [ExtensionOrderInput!]): ExtensionNodeList!
+  extensions(after: Cursor, before: Cursor, condition: ExtensionConditionInput, filter: ExtensionFilterInput, first: Int, last: Int, offset: Int, order: [ExtensionOrderInput!], orderBy: ExtensionOrderBy @deprecated(reason: "Replaced with order, replace with order"), orderByType: SortOrder @deprecated(reason: "Replaced with order, replace with order")): ExtensionNodeList!
   getWebUIUpdateStatus: WebUIUpdateStatus!
   koSyncStatus: KoSyncStatusPayload!
   lastSyncStatus: SyncStatus
   lastUpdateTimestamp: LastUpdateTimestampPayload!
   libraryUpdateStatus: LibraryUpdateStatus!
   manga(id: Int!): MangaType!
-  mangas(after: Cursor, before: Cursor, condition: MangaConditionInput, filter: MangaFilterInput, first: Int, last: Int, offset: Int, order: [MangaOrderInput!]): MangaNodeList!
+  mangas(after: Cursor, before: Cursor, condition: MangaConditionInput, filter: MangaFilterInput, first: Int, last: Int, offset: Int, order: [MangaOrderInput!], orderBy: MangaOrderBy @deprecated(reason: "Replaced with order, replace with order"), orderByType: SortOrder @deprecated(reason: "Replaced with order, replace with order")): MangaNodeList!
   meta(key: String!): GlobalMetaType!
-  metas(after: Cursor, before: Cursor, condition: MetaConditionInput, filter: MetaFilterInput, first: Int, last: Int, offset: Int, order: [MetaOrderInput!]): GlobalMetaNodeList!
+  metas(after: Cursor, before: Cursor, condition: MetaConditionInput, filter: MetaFilterInput, first: Int, last: Int, offset: Int, order: [MetaOrderInput!], orderBy: MetaOrderBy @deprecated(reason: "Replaced with order, replace with order"), orderByType: SortOrder @deprecated(reason: "Replaced with order, replace with order")): GlobalMetaNodeList!
   restoreStatus(id: String!): BackupRestoreStatus
   searchTracker(input: SearchTrackerInput!): SearchTrackerPayload!
   settings: SettingsType!
   source(id: LongString!): SourceType!
-  sources(after: Cursor, before: Cursor, condition: SourceConditionInput, filter: SourceFilterInput, first: Int, last: Int, offset: Int, order: [SourceOrderInput!]): SourceNodeList!
+  sources(after: Cursor, before: Cursor, condition: SourceConditionInput, filter: SourceFilterInput, first: Int, last: Int, offset: Int, order: [SourceOrderInput!], orderBy: SourceOrderBy @deprecated(reason: "Replaced with order, replace with order"), orderByType: SortOrder @deprecated(reason: "Replaced with order, replace with order")): SourceNodeList!
   trackRecord(id: Int!): TrackRecordType!
-  trackRecords(after: Cursor, before: Cursor, condition: TrackRecordConditionInput, filter: TrackRecordFilterInput, first: Int, last: Int, offset: Int, order: [TrackRecordOrderInput!]): TrackRecordNodeList!
+  trackRecords(after: Cursor, before: Cursor, condition: TrackRecordConditionInput, filter: TrackRecordFilterInput, first: Int, last: Int, offset: Int, order: [TrackRecordOrderInput!], orderBy: TrackRecordOrderBy @deprecated(reason: "Replaced with order, replace with order"), orderByType: SortOrder @deprecated(reason: "Replaced with order, replace with order")): TrackRecordNodeList!
   tracker(id: Int!): TrackerType!
-  trackers(after: Cursor, before: Cursor, condition: TrackerConditionInput, first: Int, last: Int, offset: Int, order: [TrackerOrderInput!]): TrackerNodeList!
+  trackers(after: Cursor, before: Cursor, condition: TrackerConditionInput, first: Int, last: Int, offset: Int, order: [TrackerOrderInput!], orderBy: TrackerOrderBy @deprecated(reason: "Replaced with order, replace with order"), orderByType: SortOrder @deprecated(reason: "Replaced with order, replace with order")): TrackerNodeList!
   updateStatus: UpdateStatus! @deprecated(reason: "Replaced with libraryUpdateStatus, replace with libraryUpdateStatus")
+  user(id: Int): UserType!
+  """Outstanding (unconsumed, unexpired) user codes."""
+  userCodes(forUserId: Int): [UserCodeType!]!
+  userSettings: UserSettingsType!
+  users(after: Cursor, before: Cursor, condition: UserConditionInput, filter: UserFilterInput, first: Int, last: Int, offset: Int, order: [UserOrderInput!]): UserNodeList!
   validateBackup(input: ValidateBackupInput!): ValidateBackupResult!
+}
+
+input RedeemRecoveryCodeInput {
+  clientMutationId: String
+  code: String!
+  newPassword: String!
+}
+
+type RedeemRecoveryCodePayload {
+  accessToken: String!
+  clientMutationId: String
+  refreshToken: String!
+  user: UserType!
+}
+
+input RedeemRegistrationCodeInput {
+  clientMutationId: String
+  code: String!
+  password: String!
+  username: String!
+}
+
+type RedeemRegistrationCodePayload {
+  accessToken: String!
+  clientMutationId: String
+  refreshToken: String!
+  user: UserType!
 }
 
 input RefreshTokenInput {
@@ -1781,6 +2000,17 @@ input RefreshTokenInput {
 
 type RefreshTokenPayload {
   accessToken: String!
+  clientMutationId: String
+}
+
+input RegisterInput {
+  clientMutationId: String
+  password: String!
+  userPermissions: [UserPermission!]
+  username: String!
+}
+
+type RegisterPayload {
   clientMutationId: String
 }
 
@@ -1819,6 +2049,15 @@ type ResetSettingsPayload {
   settings: SettingsType!
 }
 
+input ResetUserSettingsInput {
+  clientMutationId: String
+}
+
+type ResetUserSettingsPayload {
+  clientMutationId: String
+  userSettings: UserSettingsType!
+}
+
 input RestoreBackupInput {
   backup: Upload!
   clientMutationId: String
@@ -1829,6 +2068,15 @@ type RestoreBackupPayload {
   clientMutationId: String
   id: String!
   status: BackupRestoreStatus
+}
+
+input RevokeUserCodeInput {
+  clientMutationId: String
+  id: Int!
+}
+
+type RevokeUserCodePayload {
+  clientMutationId: String
 }
 
 input SearchTrackerInput {
@@ -1948,6 +2196,16 @@ type SetMangaMetasPayload {
   metas: [MangaMetaType!]!
 }
 
+input SetPasswordInput {
+  clientMutationId: String
+  newPassword: String!
+  oldPassword: String!
+}
+
+type SetPasswordPayload {
+  clientMutationId: String
+}
+
 input SetSettingsInput {
   clientMutationId: String
   settings: PartialSettingsTypeInput!
@@ -1984,6 +2242,16 @@ type SetSourceMetasPayload {
   sources: [SourceType!]!
 }
 
+input SetUserSettingsInput {
+  clientMutationId: String
+  userSettings: PartialUserSettingsTypeInput!
+}
+
+type SetUserSettingsPayload {
+  clientMutationId: String
+  userSettings: UserSettingsType!
+}
+
 interface Settings {
   authMode: AuthMode
   authPassword: String
@@ -1995,10 +2263,11 @@ interface Settings {
   autoBackupIncludeManga: Boolean
   autoBackupIncludeServerSettings: Boolean
   autoBackupIncludeTracking: Boolean
+  autoBackupIncludeUserSettings: Boolean
   autoDownloadAheadLimit: Int @deprecated(reason: "Replaced with autoDownloadNewChaptersLimit, replace with autoDownloadNewChaptersLimit")
-  autoDownloadIgnoreReUploads: Boolean
-  autoDownloadNewChapters: Boolean
-  autoDownloadNewChaptersLimit: Int
+  autoDownloadIgnoreReUploads: Boolean @deprecated(reason: "Now per-user")
+  autoDownloadNewChapters: Boolean @deprecated(reason: "Now per-user")
+  autoDownloadNewChaptersLimit: Int @deprecated(reason: "Now per-user")
   backupInterval: Int
   backupPath: String
   backupTTL: Int
@@ -2007,6 +2276,7 @@ interface Settings {
   basicAuthPassword: String @deprecated(reason: "Removed - prefer authPassword, replace with authPassword")
   basicAuthUsername: String @deprecated(reason: "Removed - prefer authUsername, replace with authUsername")
   databasePassword: String
+  databaseSchema: String
   databaseType: DatabaseType
   databaseUrl: String
   databaseUsername: String
@@ -2015,10 +2285,10 @@ interface Settings {
   downloadConversions: [SettingsDownloadConversion!]
   downloadsPath: String
   electronPath: String
-  excludeCompleted: Boolean
-  excludeEntryWithUnreadChapters: Boolean
-  excludeNotStarted: Boolean
-  excludeUnreadChapters: Boolean
+  excludeCompleted: Boolean @deprecated(reason: "Now per-user")
+  excludeEntryWithUnreadChapters: Boolean @deprecated(reason: "Now per-user")
+  excludeNotStarted: Boolean @deprecated(reason: "Now per-user")
+  excludeUnreadChapters: Boolean @deprecated(reason: "Now per-user")
   extensionRepos: [String!] @deprecated(reason: "Replaced with addExtensionStore and removeExtensionStore mutations, replace with extensionStores")
   flareSolverrAsResponseFallback: Boolean
   flareSolverrEnabled: Boolean
@@ -2028,19 +2298,20 @@ interface Settings {
   flareSolverrUrl: String
   globalUpdateInterval: Float
   gqlDebugLogsEnabled: Boolean @deprecated(reason: "Removed - does not do anything")
+  hikariMaxPoolSize: Int
   initialOpenInBrowserEnabled: Boolean
   ip: String
   jwtAudience: String
   jwtRefreshExpiry: Duration
   jwtTokenExpiry: Duration
   kcefEnabled: Boolean
-  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod
+  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod @deprecated(reason: "Now per-user")
   koreaderSyncDeviceId: String @deprecated(reason: "Moved to preference store. Is supposed to be random and gets auto generated, replace with MOVE TO PREFERENCES")
-  koreaderSyncPercentageTolerance: Float
+  koreaderSyncPercentageTolerance: Float @deprecated(reason: "Now per-user")
   koreaderSyncServerUrl: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   koreaderSyncStrategy: KoreaderSyncLegacyStrategy @deprecated(reason: "Replaced with koreaderSyncStrategyForward and koreaderSyncStrategyBackward, replace with koreaderSyncStrategyForward, koreaderSyncStrategyBackward")
-  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy
-  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy
+  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy @deprecated(reason: "Now per-user")
+  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy @deprecated(reason: "Now per-user")
   koreaderSyncUserkey: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   koreaderSyncUsername: String @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   localSourcePath: String
@@ -2048,34 +2319,34 @@ interface Settings {
   maxLogFiles: Int
   maxLogFolderSize: String
   maxSourcesInParallel: Int
-  opdsCbzMimetype: CbzMediaType
-  opdsChapterSortOrder: SortOrder
-  opdsEnablePageReadProgress: Boolean
-  opdsItemsPerPage: Int
-  opdsMarkAsReadOnDownload: Boolean
-  opdsShowOnlyDownloadedChapters: Boolean
-  opdsShowOnlyUnreadChapters: Boolean
-  opdsSkipChapterMetadataFeed: Boolean
-  opdsUseBinaryFileSizes: Boolean
+  opdsCbzMimetype: CbzMediaType @deprecated(reason: "Now per-user")
+  opdsChapterSortOrder: SortOrder @deprecated(reason: "Now per-user")
+  opdsEnablePageReadProgress: Boolean @deprecated(reason: "Now per-user")
+  opdsItemsPerPage: Int @deprecated(reason: "Now per-user")
+  opdsMarkAsReadOnDownload: Boolean @deprecated(reason: "Now per-user")
+  opdsShowOnlyDownloadedChapters: Boolean @deprecated(reason: "Now per-user")
+  opdsShowOnlyUnreadChapters: Boolean @deprecated(reason: "Now per-user")
+  opdsSkipChapterMetadataFeed: Boolean @deprecated(reason: "Now per-user")
+  opdsUseBinaryFileSizes: Boolean @deprecated(reason: "Now per-user")
   port: Int
-  serveConversions: [SettingsDownloadConversion!]
+  serveConversions: [SettingsDownloadConversion!] @deprecated(reason: "Now per-user")
   socksProxyEnabled: Boolean
   socksProxyHost: String
   socksProxyPassword: String
   socksProxyPort: String
   socksProxyUsername: String
   socksProxyVersion: Int
-  syncDataCategories: Boolean
-  syncDataChapters: Boolean
-  syncDataHistory: Boolean
-  syncDataManga: Boolean
-  syncDataTracking: Boolean
-  syncInterval: Duration
-  syncYomiApiKey: String
-  syncYomiEnabled: Boolean
-  syncYomiHost: String
+  syncDataCategories: Boolean @deprecated(reason: "Now per-user")
+  syncDataChapters: Boolean @deprecated(reason: "Now per-user")
+  syncDataHistory: Boolean @deprecated(reason: "Now per-user")
+  syncDataManga: Boolean @deprecated(reason: "Now per-user")
+  syncDataTracking: Boolean @deprecated(reason: "Now per-user")
+  syncInterval: Duration @deprecated(reason: "Now per-user")
+  syncYomiApiKey: String @deprecated(reason: "Now per-user")
+  syncYomiEnabled: Boolean @deprecated(reason: "Now per-user")
+  syncYomiHost: String @deprecated(reason: "Now per-user")
   systemTrayEnabled: Boolean
-  updateMangas: Boolean
+  updateMangas: Boolean @deprecated(reason: "Now per-user")
   useHikariConnectionPool: Boolean
   webUIChannel: WebUIChannel
   webUIFlavor: WebUIFlavor
@@ -2136,10 +2407,11 @@ type SettingsType implements Settings {
   autoBackupIncludeManga: Boolean!
   autoBackupIncludeServerSettings: Boolean!
   autoBackupIncludeTracking: Boolean!
+  autoBackupIncludeUserSettings: Boolean!
   autoDownloadAheadLimit: Int! @deprecated(reason: "Replaced with autoDownloadNewChaptersLimit, replace with autoDownloadNewChaptersLimit")
-  autoDownloadIgnoreReUploads: Boolean!
-  autoDownloadNewChapters: Boolean!
-  autoDownloadNewChaptersLimit: Int!
+  autoDownloadIgnoreReUploads: Boolean! @deprecated(reason: "Now per-user")
+  autoDownloadNewChapters: Boolean! @deprecated(reason: "Now per-user")
+  autoDownloadNewChaptersLimit: Int! @deprecated(reason: "Now per-user")
   backupInterval: Int!
   backupPath: String!
   backupTTL: Int!
@@ -2148,6 +2420,7 @@ type SettingsType implements Settings {
   basicAuthPassword: String! @deprecated(reason: "Removed - prefer authPassword, replace with authPassword")
   basicAuthUsername: String! @deprecated(reason: "Removed - prefer authUsername, replace with authUsername")
   databasePassword: String!
+  databaseSchema: String!
   databaseType: DatabaseType!
   databaseUrl: String!
   databaseUsername: String!
@@ -2156,10 +2429,10 @@ type SettingsType implements Settings {
   downloadConversions: [SettingsDownloadConversionType!]!
   downloadsPath: String!
   electronPath: String!
-  excludeCompleted: Boolean!
-  excludeEntryWithUnreadChapters: Boolean!
-  excludeNotStarted: Boolean!
-  excludeUnreadChapters: Boolean!
+  excludeCompleted: Boolean! @deprecated(reason: "Now per-user")
+  excludeEntryWithUnreadChapters: Boolean! @deprecated(reason: "Now per-user")
+  excludeNotStarted: Boolean! @deprecated(reason: "Now per-user")
+  excludeUnreadChapters: Boolean! @deprecated(reason: "Now per-user")
   extensionRepos: [String!]! @deprecated(reason: "Replaced with addExtensionStore and removeExtensionStore mutations, replace with extensionStores")
   flareSolverrAsResponseFallback: Boolean!
   flareSolverrEnabled: Boolean!
@@ -2169,19 +2442,20 @@ type SettingsType implements Settings {
   flareSolverrUrl: String!
   globalUpdateInterval: Float!
   gqlDebugLogsEnabled: Boolean! @deprecated(reason: "Removed - does not do anything")
+  hikariMaxPoolSize: Int!
   initialOpenInBrowserEnabled: Boolean!
   ip: String!
   jwtAudience: String!
   jwtRefreshExpiry: Duration!
   jwtTokenExpiry: Duration!
   kcefEnabled: Boolean!
-  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod!
+  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod! @deprecated(reason: "Now per-user")
   koreaderSyncDeviceId: String! @deprecated(reason: "Moved to preference store. Is supposed to be random and gets auto generated, replace with MOVE TO PREFERENCES")
-  koreaderSyncPercentageTolerance: Float!
+  koreaderSyncPercentageTolerance: Float! @deprecated(reason: "Now per-user")
   koreaderSyncServerUrl: String! @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   koreaderSyncStrategy: KoreaderSyncLegacyStrategy! @deprecated(reason: "Replaced with koreaderSyncStrategyForward and koreaderSyncStrategyBackward, replace with koreaderSyncStrategyForward, koreaderSyncStrategyBackward")
-  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy!
-  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy!
+  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy! @deprecated(reason: "Now per-user")
+  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy! @deprecated(reason: "Now per-user")
   koreaderSyncUserkey: String! @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   koreaderSyncUsername: String! @deprecated(reason: "Moved to preference store. User is supposed to use a login/logout mutation, replace with MOVE TO PREFERENCES")
   localSourcePath: String!
@@ -2189,34 +2463,34 @@ type SettingsType implements Settings {
   maxLogFiles: Int!
   maxLogFolderSize: String!
   maxSourcesInParallel: Int!
-  opdsCbzMimetype: CbzMediaType!
-  opdsChapterSortOrder: SortOrder!
-  opdsEnablePageReadProgress: Boolean!
-  opdsItemsPerPage: Int!
-  opdsMarkAsReadOnDownload: Boolean!
-  opdsShowOnlyDownloadedChapters: Boolean!
-  opdsShowOnlyUnreadChapters: Boolean!
-  opdsSkipChapterMetadataFeed: Boolean!
-  opdsUseBinaryFileSizes: Boolean!
+  opdsCbzMimetype: CbzMediaType! @deprecated(reason: "Now per-user")
+  opdsChapterSortOrder: SortOrder! @deprecated(reason: "Now per-user")
+  opdsEnablePageReadProgress: Boolean! @deprecated(reason: "Now per-user")
+  opdsItemsPerPage: Int! @deprecated(reason: "Now per-user")
+  opdsMarkAsReadOnDownload: Boolean! @deprecated(reason: "Now per-user")
+  opdsShowOnlyDownloadedChapters: Boolean! @deprecated(reason: "Now per-user")
+  opdsShowOnlyUnreadChapters: Boolean! @deprecated(reason: "Now per-user")
+  opdsSkipChapterMetadataFeed: Boolean! @deprecated(reason: "Now per-user")
+  opdsUseBinaryFileSizes: Boolean! @deprecated(reason: "Now per-user")
   port: Int!
-  serveConversions: [SettingsDownloadConversionType!]!
+  serveConversions: [SettingsDownloadConversionType!]! @deprecated(reason: "Now per-user")
   socksProxyEnabled: Boolean!
   socksProxyHost: String!
   socksProxyPassword: String!
   socksProxyPort: String!
   socksProxyUsername: String!
   socksProxyVersion: Int!
-  syncDataCategories: Boolean!
-  syncDataChapters: Boolean!
-  syncDataHistory: Boolean!
-  syncDataManga: Boolean!
-  syncDataTracking: Boolean!
-  syncInterval: Duration!
-  syncYomiApiKey: String!
-  syncYomiEnabled: Boolean!
-  syncYomiHost: String!
+  syncDataCategories: Boolean! @deprecated(reason: "Now per-user")
+  syncDataChapters: Boolean! @deprecated(reason: "Now per-user")
+  syncDataHistory: Boolean! @deprecated(reason: "Now per-user")
+  syncDataManga: Boolean! @deprecated(reason: "Now per-user")
+  syncDataTracking: Boolean! @deprecated(reason: "Now per-user")
+  syncInterval: Duration! @deprecated(reason: "Now per-user")
+  syncYomiApiKey: String! @deprecated(reason: "Now per-user")
+  syncYomiEnabled: Boolean! @deprecated(reason: "Now per-user")
+  syncYomiHost: String! @deprecated(reason: "Now per-user")
   systemTrayEnabled: Boolean!
-  updateMangas: Boolean!
+  updateMangas: Boolean! @deprecated(reason: "Now per-user")
   useHikariConnectionPool: Boolean!
   webUIChannel: WebUIChannel!
   webUIFlavor: WebUIFlavor!
@@ -2252,6 +2526,7 @@ input SortSelectionInput {
 input SourceConditionInput {
   contentWarning: ContentWarning
   id: LongString
+  isNsfw: Boolean @deprecated(reason: "replace with contentWarning == ContentRating.MIXED, replace with contentWarning")
   lang: String
   name: String
 }
@@ -2265,6 +2540,7 @@ input SourceFilterInput {
   and: [SourceFilterInput!]
   contentWarning: ContentWarningFilterInput
   id: LongFilterInput
+  isNsfw: BooleanFilterInput @deprecated(reason: "replace with contentWarning, replace with contentWarning")
   lang: StringFilterInput
   name: StringFilterInput
   not: SourceFilterInput
@@ -2931,11 +3207,24 @@ input UpdateTrackInput {
   """
   startDate: LongString
   status: Int
+  unbind: Boolean @deprecated(reason: "Replaced with \"unbindTrack\" mutation, replace with unbindTrack")
 }
 
 type UpdateTrackPayload {
   clientMutationId: String
   trackRecord: TrackRecordType
+}
+
+input UpdateUserInput {
+  clientMutationId: String
+  permissions: [UserPermission!]
+  role: UserRole
+  userId: Int!
+}
+
+type UpdateUserPayload {
+  clientMutationId: String
+  user: UserType!
 }
 
 type UpdaterJobsInfoType {
@@ -2957,11 +3246,159 @@ type UpdaterUpdates {
   """
   Indicates whether updates have been omitted based on the "maxUpdates" subscription variable. In case updates have been omitted, the "updateStatus" query should be re-fetched.
   """
-  omittedUpdates: Boolean!
+  omittedUpdates: Boolean! @deprecated(reason: "Removed - has no effect anymore, is always false")
 }
 
 """A file part in a multipart request"""
 scalar Upload
+
+enum UserCodePurpose {
+  RECOVERY
+  REGISTRATION
+}
+
+type UserCodeType {
+  createdAt: LongString!
+  createdBy: UserType!
+  expiresAt: LongString!
+  id: Int!
+  permissions: [UserPermission!]
+  purpose: UserCodePurpose!
+  user: UserType
+}
+
+input UserConditionInput {
+  id: Int
+  permission: UserPermission
+  role: String
+  username: String
+}
+
+type UserEdge implements Edge {
+  cursor: Cursor!
+  node: UserType!
+}
+
+input UserFilterInput {
+  and: [UserFilterInput!]
+  id: IntFilterInput
+  not: UserFilterInput
+  or: [UserFilterInput!]
+  permission: PermissionsFilterInput
+  role: StringFilterInput
+  username: StringFilterInput
+}
+
+type UserNodeList implements NodeList {
+  edges: [UserEdge!]!
+  nodes: [UserType!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+enum UserOrderBy {
+  ID
+  USERNAME
+}
+
+input UserOrderInput {
+  by: UserOrderBy!
+  byType: SortOrder
+}
+
+enum UserPermission {
+  ACCESS_NSFW
+  DOWNLOAD_CHAPTERS
+  INSTALL_EXTENSIONS
+  INSTALL_EXTERNAL_EXTENSIONS
+  MANAGE_CACHE
+  MANAGE_EXTENSION_STORES
+  MANAGE_SETTINGS
+  MANAGE_SOURCE_PREFERENCES
+  MANAGE_USERS
+  UNINSTALL_EXTENSIONS
+}
+
+enum UserRole {
+  ADMIN
+  USER
+  VISITOR
+}
+
+interface UserSettings {
+  autoDownloadIgnoreReUploads: Boolean
+  autoDownloadNewChapters: Boolean
+  autoDownloadNewChaptersLimit: Int
+  excludeCompleted: Boolean
+  excludeEntryWithUnreadChapters: Boolean
+  excludeNotStarted: Boolean
+  excludeUnreadChapters: Boolean
+  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod
+  koreaderSyncPercentageTolerance: Float
+  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy
+  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy
+  opdsCbzMimetype: CbzMediaType
+  opdsChapterSortOrder: SortOrder
+  opdsEnablePageReadProgress: Boolean
+  opdsItemsPerPage: Int
+  opdsMarkAsReadOnDownload: Boolean
+  opdsShowOnlyDownloadedChapters: Boolean
+  opdsShowOnlyUnreadChapters: Boolean
+  opdsSkipChapterMetadataFeed: Boolean
+  opdsUseBinaryFileSizes: Boolean
+  serveConversions: [SettingsDownloadConversion!]
+  syncDataCategories: Boolean
+  syncDataChapters: Boolean
+  syncDataHistory: Boolean
+  syncDataManga: Boolean
+  syncDataTracking: Boolean
+  syncInterval: Duration
+  syncYomiApiKey: String
+  syncYomiEnabled: Boolean
+  syncYomiHost: String
+  updateMangas: Boolean
+}
+
+type UserSettingsType implements UserSettings {
+  autoDownloadIgnoreReUploads: Boolean!
+  autoDownloadNewChapters: Boolean!
+  autoDownloadNewChaptersLimit: Int!
+  excludeCompleted: Boolean!
+  excludeEntryWithUnreadChapters: Boolean!
+  excludeNotStarted: Boolean!
+  excludeUnreadChapters: Boolean!
+  koreaderSyncChecksumMethod: KoreaderSyncChecksumMethod!
+  koreaderSyncPercentageTolerance: Float!
+  koreaderSyncStrategyBackward: KoreaderSyncConflictStrategy!
+  koreaderSyncStrategyForward: KoreaderSyncConflictStrategy!
+  opdsCbzMimetype: CbzMediaType!
+  opdsChapterSortOrder: SortOrder!
+  opdsEnablePageReadProgress: Boolean!
+  opdsItemsPerPage: Int!
+  opdsMarkAsReadOnDownload: Boolean!
+  opdsShowOnlyDownloadedChapters: Boolean!
+  opdsShowOnlyUnreadChapters: Boolean!
+  opdsSkipChapterMetadataFeed: Boolean!
+  opdsUseBinaryFileSizes: Boolean!
+  serveConversions: [SettingsDownloadConversionType!]!
+  syncDataCategories: Boolean!
+  syncDataChapters: Boolean!
+  syncDataHistory: Boolean!
+  syncDataManga: Boolean!
+  syncDataTracking: Boolean!
+  syncInterval: Duration!
+  syncYomiApiKey: String!
+  syncYomiEnabled: Boolean!
+  syncYomiHost: String!
+  updateMangas: Boolean!
+}
+
+type UserType {
+  id: Int!
+  permissions: [UserPermission!]!
+  roles: [UserRole!]!
+  username: String!
+}
 
 input ValidateBackupInput {
   backup: Upload!
@@ -2989,6 +3426,7 @@ enum WebUIChannel {
 
 enum WebUIFlavor {
   CUSTOM
+  TSUMIRU
   VUI
   WEBUI
 }

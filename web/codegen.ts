@@ -20,7 +20,7 @@ const config: CodegenConfig = {
         useTypeImports: true,
         enumsAsTypes: true,
         strictScalars: true,
-        // Custom scalars declared in schema.graphql (Suwayomi v2.4.2373).
+        // Custom scalars declared in schema.graphql (Suwayomi v2.4.2539).
         scalars: {
           // 64-bit integer serialized as a string (ids of sources, timestamps in ms).
           LongString: 'string',

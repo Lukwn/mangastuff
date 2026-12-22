@@ -3,8 +3,10 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { Disclosure, FilterInput } from '../../components/controls';
 import { EmptyState, ErrorBanner, ErrorText, LoadingText } from '../../components/feedback';
 import { Icon } from '../../components/icon';
+import { NoPermission } from '../../components/no-permission';
 import { PageHeader, SectionTitle } from '../../components/page-header';
 import { buttonClass } from '../../components/styles';
+import { useCan } from '../../lib/permissions';
 import { useBrowseSettings } from '../browse/browse-settings';
 import { LanguageFilter } from '../browse/language-filter';
 import { ExtensionRow } from './extension-row';
@@ -22,6 +24,13 @@ import { StoreList } from './store-list';
 
 /** Extension repositories and extensions: install, update, uninstall. */
 export function ExtensionsPage() {
+  if (!useCan('INSTALL_EXTENSIONS')) {
+    return <NoPermission detail="Las extensiones las instala quien administra el servidor." />;
+  }
+  return <Extensions />;
+}
+
+function Extensions() {
   const extensions = useQuery(extensionsQueryOptions());
   const stores = useQuery(extensionStoresQueryOptions());
   const remote = useFetchExtensions();

@@ -1,0 +1,87 @@
+# Accounts, one-time codes and passwords. Caddy rate-limits any request whose body mentions the
+# words for signing in or for using a code: keep them to the operations that really do.
+
+query CurrentUser {
+  user {
+    id
+    username
+  }
+}
+
+query Users {
+  users {
+    nodes {
+      id
+      username
+      roles
+      permissions
+    }
+  }
+}
+
+query UserCodes {
+  userCodes {
+    id
+    purpose
+    permissions
+    createdAt
+    expiresAt
+    user {
+      id
+      username
+    }
+  }
+}
+
+# Always pass the list, even empty: omitting it lets the new account install extensions.
+mutation CreateRegistrationCode($permissions: [UserPermission!]!) {
+  createRegistrationCode(input: { permissions: $permissions }) {
+    code
+    expiresAt
+  }
+}
+
+mutation CreateRecoveryCode($userId: Int!) {
+  createRecoveryCode(input: { userId: $userId }) {
+    code
+    expiresAt
+  }
+}
+
+mutation RevokeUserCode($id: Int!) {
+  revokeUserCode(input: { id: $id }) {
+    clientMutationId
+  }
+}
+
+# Replaces the whole list of permissions.
+mutation UpdateUser($userId: Int!, $permissions: [UserPermission!]!) {
+  updateUser(input: { userId: $userId, permissions: $permissions }) {
+    user {
+      id
+      username
+      roles
+      permissions
+    }
+  }
+}
+
+mutation SetPassword($oldPassword: String!, $newPassword: String!) {
+  setPassword(input: { oldPassword: $oldPassword, newPassword: $newPassword }) {
+    clientMutationId
+  }
+}
+
+mutation RedeemRegistrationCode($code: String!, $username: String!, $password: String!) {
+  redeemRegistrationCode(input: { code: $code, username: $username, password: $password }) {
+    accessToken
+    refreshToken
+  }
+}
+
+mutation RedeemRecoveryCode($code: String!, $newPassword: String!) {
+  redeemRecoveryCode(input: { code: $code, newPassword: $newPassword }) {
+    accessToken
+    refreshToken
+  }
+}

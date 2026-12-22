@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ConfirmButton, FilterInput } from '../../components/controls';
@@ -6,11 +5,12 @@ import { EmptyState, ErrorBanner } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { buttonClass, chipClass, iconButtonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
+import { useCan } from '../../lib/permissions';
 import {
   type DownloadQueueItem,
-  downloadStatusQueryOptions,
   useDeleteDownloadedChapters,
   useDequeueDownloads,
+  useDownloadStatus,
   useDownloadStatusSync,
   useEnqueueDownloads,
 } from '../downloads/download-queries';
@@ -29,7 +29,8 @@ interface ChapterListProps {
 export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListProps) {
   const settings = useMangaPageSettings();
   const updateChapters = useUpdateChapters(mangaId);
-  const downloadStatus = useQuery(downloadStatusQueryOptions());
+  const canDownload = useCan('DOWNLOAD_CHAPTERS');
+  const downloadStatus = useDownloadStatus();
   const enqueue = useEnqueueDownloads();
   const dequeue = useDequeueDownloads();
   const deleteDownloaded = useDeleteDownloadedChapters();
@@ -151,12 +152,12 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
           Capítulos
         </h2>
         <div className="-mx-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {mangaQueuedCount > 0 && (
+          {canDownload && mangaQueuedCount > 0 && (
             <Link to="/downloads" className={`${chipClass(false)} tabular-nums`}>
               En cola: {mangaQueuedCount}
             </Link>
           )}
-          {chapters.length > 0 && (
+          {canDownload && chapters.length > 0 && (
             <button
               type="button"
               aria-expanded={downloadMenuOpen}
@@ -197,7 +198,7 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
         />
       )}
 
-      {downloadMenuOpen && (
+      {canDownload && downloadMenuOpen && (
         <div className="flex flex-wrap items-center gap-2 bg-surface p-3">
           {unreadToDownload.length > 0 && (
             <>
@@ -277,6 +278,7 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
                 onToggleBookmark={handleToggleBookmark}
                 onMarkPreviousRead={handleMarkPreviousRead}
                 hasUnreadBefore={firstUnreadOrder < chapter.sourceOrder}
+                canDownload={canDownload}
                 onDownload={handleDownloadChapter}
                 onCancelDownload={handleCancelChapter}
                 onDeleteDownload={handleDeleteChapter}
@@ -296,6 +298,7 @@ interface ChapterRowProps {
   queueItem: DownloadQueueItem | undefined;
   actionsOpen: boolean;
   hasUnreadBefore: boolean;
+  canDownload: boolean;
   onToggleActions: (id: number) => void;
   onToggleRead: (chapter: ChapterListItemFragment) => void;
   onToggleBookmark: (chapter: ChapterListItemFragment) => void;
@@ -312,6 +315,7 @@ const ChapterRow = memo(function ChapterRow({
   queueItem,
   actionsOpen,
   hasUnreadBefore,
+  canDownload,
   onToggleActions,
   onToggleRead,
   onToggleBookmark,
@@ -398,7 +402,7 @@ const ChapterRow = memo(function ChapterRow({
           >
             <Icon name="check" className="size-4.5" />
           </span>
-        ) : isQueued ? (
+        ) : !canDownload ? null : isQueued ? (
           <button
             type="button"
             onClick={() => onCancelDownload(chapter.id)}
@@ -451,7 +455,7 @@ const ChapterRow = memo(function ChapterRow({
           <ActionButton onClick={() => onToggleBookmark(chapter)}>
             {chapter.isBookmarked ? 'Quitar marcador' : 'Añadir marcador'}
           </ActionButton>
-          {chapter.isDownloaded ? (
+          {!canDownload ? null : chapter.isDownloaded ? (
             <ActionButton onClick={() => onDeleteDownload(chapter.id)}>Borrar descarga</ActionButton>
           ) : isQueued ? (
             <ActionButton onClick={() => onCancelDownload(chapter.id)}>Cancelar descarga</ActionButton>

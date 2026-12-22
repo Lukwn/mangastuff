@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import {
   ClearDownloaderDocument,
@@ -11,18 +11,21 @@ import {
   type DownloadStatusQuery,
   EnqueueChapterDownloadsDocument,
   type PartialSettingsTypeInput,
+  type PartialUserSettingsTypeInput,
   StartDownloaderDocument,
   StopDownloaderDocument,
   UpdateDownloadSettingsDocument,
+  UpdateUserDownloadSettingsDocument,
 } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
+import { useCan } from '../../lib/permissions';
 import { queryKeys } from '../../lib/query-keys';
 
 export type DownloadStatus = DownloadStatusQuery['downloadStatus'];
 export type DownloadQueueItem = DownloadQueueItemFragment;
-export type DownloadSettings = DownloadSettingsQuery['settings'];
+export type DownloadSettings = DownloadSettingsQuery;
 
-export const downloadStatusQueryOptions = () =>
+const downloadStatusQueryOptions = () =>
   queryOptions({
     queryKey: queryKeys.downloadStatus,
     queryFn: async ({ signal }) => (await execute(DownloadStatusDocument, undefined, { signal })).downloadStatus,
@@ -32,6 +35,12 @@ export const downloadStatusQueryOptions = () =>
       return data.state === 'STARTED' ? 1500 : 5000;
     },
   });
+
+/** The server's queue; only asked for by accounts that can use it. */
+export function useDownloadStatus() {
+  const canDownload = useCan('DOWNLOAD_CHAPTERS');
+  return useQuery({ ...downloadStatusQueryOptions(), enabled: canDownload });
+}
 
 /**
  * Watches the active queue and refreshes manga/chapter/library metadata whenever a
@@ -140,7 +149,7 @@ export function useClearDownloader() {
 export const downloadSettingsQueryOptions = () =>
   queryOptions({
     queryKey: queryKeys.downloadSettings,
-    queryFn: async ({ signal }) => (await execute(DownloadSettingsDocument, undefined, { signal })).settings,
+    queryFn: ({ signal }) => execute(DownloadSettingsDocument, undefined, { signal }),
     staleTime: 60_000,
   });
 
@@ -149,7 +158,24 @@ export function useUpdateDownloadSettings() {
   return useMutation({
     mutationFn: (settings: PartialSettingsTypeInput) => execute(UpdateDownloadSettingsDocument, { settings }),
     onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.downloadSettings, data.setSettings.settings);
+      queryClient.setQueryData<DownloadSettings>(
+        queryKeys.downloadSettings,
+        (current) => current && { ...current, settings: data.setSettings.settings },
+      );
+    },
+  });
+}
+
+export function useUpdateUserDownloadSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userSettings: PartialUserSettingsTypeInput) =>
+      execute(UpdateUserDownloadSettingsDocument, { userSettings }),
+    onSuccess: (data) => {
+      queryClient.setQueryData<DownloadSettings>(
+        queryKeys.downloadSettings,
+        (current) => current && { ...current, userSettings: data.setUserSettings.userSettings },
+      );
     },
   });
 }

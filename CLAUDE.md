@@ -37,7 +37,7 @@ web/     Frontend (Vite + React + TS, PWA)
   accent-icons.ts                   plugin de Vite: icono y manifiesto de cada color de acento
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, search, extensions, downloads, history, migration, tracking
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, search, extensions, downloads, history, migration, tracking, auth, users
   src/components/                   componentes compartidos (icon, dialog, ink-title, controls, shelf, feedback…) y styles.ts
   src/assets/                       fuentes M PLUS 1 (texto) y Sofia Sans Extra Condensed (titulares), OFL y autoalojadas
   src/lib/                          graphql-client (execute), query-client, title-size, cover-tone, sharpest-image
@@ -68,7 +68,7 @@ web/     Frontend (Vite + React + TS, PWA)
 - `lastPageRead` se recorta al número de páginas del capítulo, desconocido hasta que se piden: para guardar una página en un capítulo nunca abierto, lanzar antes `FetchChapterPages`.
 - El progreso (capítulo y última página leída) se sincroniza contra Suwayomi con su mutación correspondiente; con *debounce* y al salir del capítulo, nunca en cada scroll.
 
-### Mapa de la API verificado (Suwayomi v2.4.2373)
+### Mapa de la API verificado (Suwayomi v2.4.2539)
 
 Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scraping remoto = mutación.
 
@@ -84,6 +84,7 @@ Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scrapin
 | Historial | `ReadingHistory`, `ReadingsBetween` | Capítulos con `lastReadAt > 0`, el último primero; el segundo, entre dos fechas (el mes en viñetas). Solo BD |
 | Metadatos propios | `GlobalMetas`, `SetGlobalMeta`, `DeleteGlobalMeta`, `SetMangaMetas` | Clave/valor en Suwayomi, compartido entre web y Android |
 | Seguimiento | `Trackers`, `SearchTracker`, `BindTrack`, `BindTrackRecord`, `UpdateTrack`, `FetchTrack`, `UnbindTrack`, `TrackProgress`, `LoginTracker*`, `LogoutTracker` | Suwayomi **no** envía el progreso por sí solo: lo pide el cliente con `TrackProgress` |
+| Cuentas | `CurrentUser`, `Users`, `UserCodes`, `CreateRegistrationCode`, `CreateRecoveryCode`, `RevokeUserCode`, `UpdateUser`, `SetPassword`, `RedeemRegistrationCode`, `RedeemRecoveryCode` | Ver «Cuentas y permisos» |
 | Repos / extensiones | `ExtensionStores`, `Extensions`, `FetchExtensions`, `Add/RemoveExtensionStore`, `UpdateExtension` | Los repos se llaman *extension stores*; `extensionRepos` está obsoleto. El id de una extensión es su `pkgName` |
 
 Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestamps), `Cursor`, `Duration` (ISO-8601) → `string`; `Upload` → `File`.
@@ -179,6 +180,15 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **Seguimiento** (`features/tracking/`, `/tracking`): lo gestiona Suwayomi. El permiso de AniList y similares pasa por suwayomi.org, que devuelve a `/tracker/login/oauth`. Antes de editar un registro se lanza `FetchTrack`: Suwayomi envía el registro entero y una copia vieja desharía cambios hechos en la web externa. Al terminar un capítulo, el lector llama a `TrackProgress` tras guardar.
 - Caddy limita las operaciones cuyo texto contiene «login»: que solo lo mencionen las que de verdad inician sesión.
 
+## Cuentas y permisos (`web/src/features/auth/`, `web/src/features/users/`)
+
+- Con `ui_login`, Suwayomi separa por cuenta biblioteca, progreso, categorías, metas y seguimiento, y aplica los permisos. Los clientes solo ocultan lo que no se puede: `useCan` (`lib/permissions.ts`) y, en Android, `SuwayomiAuth.can` / `AppPrefs.canDownloadOnServer`. Los leen del propio token (`roles`, `permissions`), sin peticiones; sin token o sin `roles` (servidor sin cuentas) se puede todo. Al añadir algo que exija un permiso (`@requirePermissions` en el esquema), ocultarlo así en los dos.
+- **La cuenta 1 es especial:** su contraseña vive en `server.conf` y se cambia con `setSettings`; tarda un segundo en aplicarse y no cierra la sesión, así que no se vuelve a iniciar. Las demás usan `SetPassword`, que cierra todas sus sesiones y obliga a entrar otra vez con la nueva.
+- **Al invitar, pasar siempre `permissions`**, aunque sea `[]`: si se omite, la cuenta puede instalar extensiones, que es ejecutar código en el servidor.
+- Los enlaces (`/invitacion#código`, `/recuperar#código`) llevan el código en el fragmento, para que no llegue a los registros. Los atiende `AuthGate`, fuera del router.
+- Suwayomi no comprueba la longitud de las contraseñas: lo hacen los clientes.
+- **Cambio de cuenta en el mismo dispositivo:** nada personal de la anterior puede quedar. Web: `forgetPersonalData` (`lib/auth.ts`) y `queryClient.clear()`. Android: `AppContainer.forgetPreviousAccount`, que borra también el progreso pendiente, para que no se envíe a la otra cuenta. Todo lo personal que se guarde de nuevo tiene que añadirse ahí.
+
 ## Explorar (`web/src/features/browse/`)
 
 - `/browse`: fuentes instaladas (`Sources`, solo BD) agrupadas por idioma (local primero; nombres con `Intl.DisplayNames`), buscador por nombre, fuentes **fijadas** (`★`), filtro de idiomas y «Usada recientemente» (persistentes, `lector.browse-settings` v2). Pulsar un idioma con «Todos» activo deja solo ese.
@@ -248,8 +258,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Tags de imagen **fijados**, nunca `latest`: `SUWAYOMI_TAG` y `BYPARR_TAG` como valor por defecto en los compose (y en `.env.example`); `NODE_TAG`, `CADDY_TAG`, `CADDY_BUILDER_TAG` (misma versión de Caddy), `RATELIMIT_VERSION` y la versión de pnpm en `infra/web.Dockerfile` (la de pnpm, también en `.github/workflows/web.yml`); `BESZEL_TAG` y `DOZZLE_TAG` en `infra/docker-compose.monitoring.yml`. Al subir uno, actualizarlo en todos los sitios.
 - **Producción** (`infra/docker-compose.prod.yml`, proyecto `lector-manga-prod`): `web` (Caddy con la SPA compilada en la imagen) sirve HTTP local en `127.0.0.1:8080` → `tailscale serve`, y opcionalmente HTTPS automático en `:80`/`:443` cuando se define `PUBLIC_DOMAIN` + `PUBLIC_BIND_IP=0.0.0.0` (con volúmenes `caddy-data`/`caddy-config`). Suwayomi con la WebUI desactivada y en `127.0.0.1:4567` solo para mantenimiento por túnel SSH. En la VM, `infra/.env` contiene solo overrides: las versiones viajan con el código para que app y esquema no se desincronicen.
 - **Caddy:** `/assets/*` con caché inmutable y 404 si no existe (nunca caer a `index.html`: un cliente antiguo pidiendo un chunk viejo se quedaría con HTML cacheado un año); todo lo demás con `no-cache`. Los matchers de `header` ven la ruta original, no la reescrita por `try_files`.
-- **Login público:** Suwayomi no limita los intentos y responde 200 a todos, así que los limita Caddy (10 cada 5 min por IP) reconociendo la operación por el **cuerpo**; por la cabecera se podría esquivar, porque `login` acepta cualquier `Authorization`. `/api/opds` y los websockets están bloqueados. Si se añaden suscripciones o una operación con «login» en el texto, revisar el `Caddyfile`.
-- **Sesiones:** cambiar la contraseña no cierra las abiertas (JWT de 60 días firmados con `settings/jwt.xml`). Para cerrarlas todas, borrar ese archivo y reiniciar Suwayomi (ver `docs/despliegue.md`). No cambiar `jwtAudience` para esto: los tokens antiguos dan 404 en vez de «Unauthorized».
+- **Login público:** Suwayomi no limita los intentos y responde 200 a todos, así que los limita Caddy (10 cada 5 min por IP) reconociendo la operación por el **cuerpo** (`login` o `redeem`), y rechaza las peticiones que repiten la palabra, porque GraphQL permite varios intentos en una sola; por la cabecera se podría esquivar, porque `login` acepta cualquier `Authorization`. `/api/opds` y los websockets están bloqueados. Si se añaden suscripciones o una operación con «login» o «redeem» en el texto, revisar el `Caddyfile`.
+- **Sesiones:** cambiar la contraseña de la cuenta 1 no cierra las abiertas (JWT de 60 días firmados con `settings/jwt.xml`). Para cerrarlas todas, borrar ese archivo y reiniciar Suwayomi (ver `docs/despliegue.md`). No cambiar `jwtAudience` para esto: los tokens antiguos dan 404 en vez de «Unauthorized».
 - **Copias:** Suwayomi escribe un `.tachibk` diario en `backups/` de su volumen (14 días); `infra/scripts/backup.sh` lo saca del volumen y con `--full` archiva el volumen parando Suwayomi (un `trap` lo vuelve a arrancar aunque falle), sin los capítulos descargados salvo con `--with-downloads`.
 - Variables de entorno de Suwayomi **sobrescriben** su `server.conf` en cada arranque: definir solo las que el proyecto quiere controlar.
 - Secretos y configuración local en `infra/.env` (ignorado por git). Nunca commitear `.env`.

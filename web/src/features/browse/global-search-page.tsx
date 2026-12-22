@@ -18,6 +18,7 @@ import { SearchForm } from './search-form';
 import { bestMatches, sortByRelevance } from './search-matches';
 import { SourceIcon } from './source-icon';
 import { groupSourcesByLanguage, languageLabel, onePerSite, pickLanguage } from './source-utils';
+import { useCan } from '../../lib/permissions';
 
 function readAltTitles(state: unknown): string[] {
   if (typeof state !== 'object' || state === null || !('altTitles' in state)) return [];
@@ -32,6 +33,7 @@ function readAltTitles(state: unknown): string[] {
  * With `?migrar=<mangaId>`, choosing a result moves that manga's progress to it.
  */
 export function GlobalSearchPage() {
+  const canInstall = useCan('INSTALL_EXTENSIONS');
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -169,11 +171,17 @@ export function GlobalSearchPage() {
         <EmptyState
           icon="puzzle"
           title="No hay fuentes disponibles con los filtros actuales"
-          detail="Instala una extensión o ajusta los idiomas en Explorar."
+          detail={
+            canInstall
+              ? 'Instala una extensión o ajusta los idiomas en Explorar.'
+              : 'Ajusta los idiomas en Explorar. Las extensiones las instala quien administra el servidor.'
+          }
         >
-          <Link to="/extensions" className={buttonClass('primary')}>
-            Instalar una extensión
-          </Link>
+          {canInstall && (
+            <Link to="/extensions" className={buttonClass('primary')}>
+              Instalar una extensión
+            </Link>
+          )}
           <Link to="/browse" className={buttonClass()}>
             Ajustar idiomas
           </Link>

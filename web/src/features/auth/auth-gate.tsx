@@ -11,12 +11,16 @@ import {
 } from '../../lib/auth';
 import { useAccentStore } from '../../lib/accent';
 import { accentIcon } from '../../lib/accents';
+import { AuthField, AuthScreen } from './auth-screen';
+import { redeemPurpose } from './redeem-link';
+import { RedeemScreen } from './redeem-screen';
 
 const REFRESH_SKEW_MS = 60_000;
 
 /**
  * Keeps Suwayomi's JWT access token (and its mirrored cookie for <img> requests) fresh.
- * Shows LoginScreen only when Suwayomi rejects requests with 401 (AUTH_MODE=ui_login).
+ * Shows LoginScreen only when Suwayomi rejects requests with 401 (AUTH_MODE=ui_login), and
+ * RedeemScreen on the paths of invitation and password links.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const accent = useAccentStore((state) => state.accent);
@@ -66,6 +70,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
+  // With or without a session, and without waiting for it to be refreshed.
+  const purpose = redeemPurpose(window.location.pathname);
+  if (purpose) {
+    return <RedeemScreen purpose={purpose} />;
+  }
+
   if (authRequired) {
     return <LoginScreen />;
   }
@@ -97,7 +107,8 @@ function LoginScreen() {
     setSubmitting(true);
     try {
       await loginWithCredentials(user, password);
-      await queryClient.invalidateQueries();
+      // Nothing is mounted behind this screen, and the cache may be another account's.
+      queryClient.clear();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.');
     } finally {
@@ -106,44 +117,30 @@ function LoginScreen() {
   };
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col justify-center overflow-hidden px-6 py-10">
-      <div className="mx-auto w-full max-w-sm">
-        <h1 className="title text-[9rem]">Lector</h1>
-        <p className="mt-4 text-muted">Inicia sesión para acceder a tu biblioteca.</p>
+    <AuthScreen title="Lector" titleClass="text-[9rem]" intro="Inicia sesión para acceder a tu biblioteca.">
+      <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
+        <AuthField
+          label="Usuario"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          value={username}
+          onChange={setUsername}
+        />
+        <AuthField
+          label="Contraseña"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={setPassword}
+        />
 
-        <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-soft">Usuario</span>
-            <input
-              type="text"
-              required
-              autoComplete="username"
-              autoCapitalize="none"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              className="field h-12"
-            />
-          </label>
+        {error && <ErrorText>{error}</ErrorText>}
 
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-soft">Contraseña</span>
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="field h-12"
-            />
-          </label>
-
-          {error && <ErrorText>{error}</ErrorText>}
-
-          <button type="submit" disabled={submitting} className={buttonClass('primary', 'lg', 'w-full')}>
-            {submitting ? 'Entrando…' : 'Iniciar sesión'}
-          </button>
-        </form>
-      </div>
-    </div>
+        <button type="submit" disabled={submitting} className={buttonClass('primary', 'lg', 'w-full')}>
+          {submitting ? 'Entrando…' : 'Iniciar sesión'}
+        </button>
+      </form>
+    </AuthScreen>
   );
 }

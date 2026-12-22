@@ -18,7 +18,7 @@ tablet / móvil ── tailnet ──► tailscale serve (HTTPS *.ts.net, en la 
 
 ## 1. Preparar la VM
 
-Con Ubuntu 24.04 o 26.04 (imagen `aarch64` de Oracle; Docker y Tailscale publican paquetes `arm64` para ambas). La imagen *Minimal* no trae `git` ni `cron`, que hacen falta en los pasos 2 y 8:
+Con Ubuntu 24.04 o 26.04 (imagen `aarch64` de Oracle; Docker y Tailscale publican paquetes `arm64` para ambas). La imagen *Minimal* no trae `git` ni `cron`, que hacen falta en los pasos 2 y 9:
 
 ```bash
 sudo apt-get update && sudo apt-get -y upgrade
@@ -140,7 +140,7 @@ Si prefieres entrar desde tablet/móvil sin activar Tailscale:
 Protecciones de este modo:
 
 - **Sin `AUTH_MODE` no arranca.** Si defines `PUBLIC_DOMAIN` y olvidas `AUTH_MODE`, el contenedor `web` se detiene con un error en `logs web`, en vez de publicar la biblioteca sin contraseña.
-- **Intentos de login limitados** a 10 cada 5 minutos por IP. Al superarlos, la app pide esperar unos minutos. Por `tailscale serve` todos los dispositivos comparten el mismo contador.
+- **Intentos de login limitados** a 10 cada 5 minutos por IP, también al usar un enlace de invitación o de contraseña. Al superarlos, la app pide esperar unos minutos. Por `tailscale serve` todos los dispositivos comparten el mismo contador.
 - **OPDS (`/api/opds`) y los websockets de Suwayomi están bloqueados** en Caddy, también por el tailnet: ni la web ni la app los usan, y son otra vía para probar contraseñas. Si quieres usar un lector OPDS, quita la regla `@unused` de `infra/caddy/Caddyfile`; ten en cuenta que ahí no se limitan los intentos.
 - Usa una contraseña larga y única: el límite frena los ataques, pero no arregla una contraseña débil.
 
@@ -154,7 +154,21 @@ Protecciones de este modo:
 
 Para traer una biblioteca existente (una copia `.tachibk` de Mihon o de otro Suwayomi), restáurala desde la WebUI de Suwayomi (ver «Mantenimiento»: *Settings* → *Backup* → *Restore*).
 
-## 7. Actualizar
+## 7. Usuarios
+
+Con `AUTH_MODE=ui_login`, cada persona puede tener su cuenta, con su propia biblioteca, progreso, categorías y seguimiento. Los capítulos descargados en el servidor son archivos comunes.
+
+1. En la web: **Más → Mi cuenta → Usuarios → Invitar**. Elige qué podrá hacer (por defecto, solo leer) y envía el enlace. Sirve una vez y caduca a los 7 días.
+2. Quien lo abra elige su nombre y su contraseña. En la app Android se entra después con esos mismos datos y la dirección del servidor.
+
+Los permisos se cambian en esa misma pantalla y tardan hasta 5 minutos en aplicarse. Si alguien olvida su contraseña, crea ahí un enlace para que ponga otra (24 horas).
+
+Ten en cuenta que:
+- La cuenta de administración es la de `server.conf`: su contraseña se cambia en **Mi cuenta**, no con un enlace.
+- Suwayomi todavía no permite borrar cuentas ni ocultar fuentes +18 a una en concreto.
+- Quien pueda descargar en el servidor puede también pausar o vaciar la cola de todos.
+
+## 8. Actualizar
 
 ```bash
 cd ~/mangastuff
@@ -165,9 +179,11 @@ docker image prune -f
 
 `up -d --build` solo recrea lo que ha cambiado. Una versión nueva de Suwayomi llega con el código (con el esquema ya regenerado), así que no hay que tocar nada en la VM.
 
-## 8. Copias de seguridad
+**De Suwayomi v2.4.2373 a v2.4.2539 o posterior (cuentas de usuario):** la base de datos se convierte al arrancar y la versión anterior ya no puede abrirla. Haz antes una copia completa con `infra/scripts/backup.sh --full`. La biblioteca y el progreso pasan a la cuenta de administración, y hay que volver a iniciar sesión una vez en cada dispositivo. Para volver atrás, recupera el código anterior (`git checkout <commit>`), restaura esa copia ([más abajo](#9-copias-de-seguridad)) y ejecuta `up -d --build`.
 
-Suwayomi hace él solo una copia diaria (a las 00:00, conservando 14 días) de la biblioteca, categorías, progreso y ajustes en su volumen (`backups/*.tachibk`). El script `infra/scripts/backup.sh` las saca del volumen al disco de la VM y, con `--full`, archiva además el volumen (base de datos, extensiones y ajustes), parando Suwayomi unos segundos para que la base de datos quede consistente.
+## 9. Copias de seguridad
+
+Suwayomi hace él solo una copia diaria (a las 00:00, conservando 14 días) de la biblioteca, categorías, progreso y ajustes en su volumen (`backups/*.tachibk`, un archivo por cuenta). El script `infra/scripts/backup.sh` las saca del volumen al disco de la VM y, con `--full`, archiva además el volumen (base de datos, extensiones y ajustes), parando Suwayomi unos segundos para que la base de datos quede consistente.
 
 Los capítulos descargados en el servidor **no** entran en `--full`: ocupan gigas en cada copia y se pueden volver a descargar. Para incluirlos, añade `--with-downloads`. Si restauras una copia sin ellos, los capítulos seguirán marcados como descargados pero sin archivo: bórralos y vuelve a descargarlos desde la ficha.
 
@@ -205,7 +221,7 @@ docker run --rm --entrypoint tar -v lector-manga-prod_suwayomi-data:/data -v /va
 docker compose -f infra/docker-compose.prod.yml start suwayomi
 ```
 
-## 9. Mantenimiento
+## 10. Mantenimiento
 
 ```bash
 # Estado y logs
@@ -223,7 +239,7 @@ docker compose -f infra/docker-compose.prod.yml restart suwayomi
 
 Las variables de entorno sobrescriben `server.conf` en cada arranque: lo que cambies en la WebUI para una variable que el compose define se pierde al reiniciar.
 
-**Cerrar todas las sesiones** (modo público con login): **cambiar la contraseña no cierra las sesiones ya abiertas**. Suwayomi las firma con una clave propia, duran 60 días y no dependen de la contraseña. Si has perdido un dispositivo o alguien ha podido entrar, cambia primero la contraseña y después borra esa clave; Suwayomi crea otra al arrancar y todos los dispositivos tienen que volver a iniciar sesión:
+**Cerrar todas las sesiones** (modo público con login): **cambiar la contraseña de la cuenta de administración no cierra las sesiones ya abiertas** (en las demás cuentas, sí). Suwayomi las firma con una clave propia, duran 60 días y no dependen de la contraseña. Si has perdido un dispositivo o alguien ha podido entrar, cambia primero la contraseña y después borra esa clave; Suwayomi crea otra al arrancar y todos los dispositivos tienen que volver a iniciar sesión:
 
 ```bash
 docker compose -f infra/docker-compose.prod.yml exec suwayomi \

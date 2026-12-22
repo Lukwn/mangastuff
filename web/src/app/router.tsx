@@ -11,6 +11,7 @@ import { MangaPage } from '../features/manga/manga-page';
 import { TrackerCallbackPage } from '../features/tracking/tracker-callback-page';
 import { TrackersPage } from '../features/tracking/trackers-page';
 import { OAUTH_CALLBACK_PATH } from '../features/tracking/tracking-utils';
+import { UsersPage } from '../features/users/users-page';
 import { AppLayout } from './app-layout';
 import { NotFoundPage } from './not-found-page';
 import { RouteError } from './route-error';
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
       { path: 'manga/:mangaId', Component: MangaPage },
       { path: 'history', Component: HistoryPage },
       { path: 'tracking', Component: TrackersPage },
+      { path: 'users', Component: UsersPage },
       { path: OAUTH_CALLBACK_PATH, Component: TrackerCallbackPage },
       { path: '*', Component: NotFoundPage },
     ],

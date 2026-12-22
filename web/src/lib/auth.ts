@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { LoginDocument, RefreshTokenDocument } from '../graphql/generated/graphql';
+import {
+  LoginDocument,
+  RedeemRecoveryCodeDocument,
+  RedeemRegistrationCodeDocument,
+  RefreshTokenDocument,
+} from '../graphql/generated/graphql';
+import { decodeJwtPayload, tokenUserId } from './jwt';
 
 const GRAPHQL_ENDPOINT = '/api/graphql';
 const AUTH_COOKIE_NAME = 'suwayomi-server-token';
@@ -32,20 +38,10 @@ export function syncAuthCookie(token: string | null): void {
   }
 }
 
-/** Decodes a JWT's `exp` claim in milliseconds, or null if malformed / missing. */
+/** A JWT's `exp` claim in milliseconds, or null if malformed / missing. */
 export function jwtExpiryMs(token: string): number | null {
-  try {
-    const parts = token.split('.');
-    if (parts.length < 2 || !parts[1]) return null;
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-    const payload: unknown = JSON.parse(atob(padded));
-    if (typeof payload !== 'object' || payload === null || !('exp' in payload)) return null;
-    const exp: unknown = payload.exp;
-    return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null;
-  } catch {
-    return null;
-  }
+  const exp = decodeJwtPayload(token)?.exp;
+  return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null;
 }
 
 export function isTokenStale(token: string, skewMs = 60_000): boolean {
@@ -58,6 +54,8 @@ interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
   authRequired: boolean;
+  /** The last account that signed in here; it stays after signing out. */
+  userId: number | null;
   setTokens: (accessToken: string, refreshToken: string) => void;
   setAccessToken: (accessToken: string) => void;
   setAuthRequired: (required: boolean) => void;
@@ -70,9 +68,15 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       refreshToken: null,
       authRequired: false,
+      userId: null,
       setTokens: (accessToken, refreshToken) => {
+        const state = useAuthStore.getState();
+        // Sessions stored before `userId` existed still tell it in their token.
+        const previous = state.userId ?? tokenUserId(state.accessToken);
+        const userId = tokenUserId(accessToken);
+        if (previous !== null && userId !== null && previous !== userId) forgetPersonalData();
         syncAuthCookie(accessToken);
-        set({ accessToken, refreshToken, authRequired: false });
+        set({ accessToken, refreshToken, authRequired: false, userId: userId ?? previous });
       },
       setAccessToken: (accessToken) => {
         syncAuthCookie(accessToken);
@@ -81,7 +85,11 @@ export const useAuthStore = create<AuthState>()(
       setAuthRequired: (authRequired) => set({ authRequired }),
       clearAuth: () => {
         syncAuthCookie(null);
-        set({ accessToken: null, refreshToken: null });
+        set((state) => ({
+          accessToken: null,
+          refreshToken: null,
+          userId: state.userId ?? tokenUserId(state.accessToken),
+        }));
       },
     }),
     {
@@ -90,6 +98,7 @@ export const useAuthStore = create<AuthState>()(
       partialize: (state) => ({
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,
+        userId: state.userId,
       }),
       onRehydrateStorage: () => (state) => {
         if (state?.accessToken) {
@@ -99,6 +108,11 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 );
+
+/** What the browser keeps about one account's reading. */
+function forgetPersonalData(): void {
+  localStorage.removeItem('lector.recommendations');
+}
 
 interface RawGraphQLResponse<TData> {
   data?: TData | null;
@@ -140,6 +154,10 @@ export function refreshAccessToken(): Promise<string | null> {
       return null;
     }
 
+    // Someone else signed in while this was on its way: their tokens are not ours to touch.
+    const replaced = () => useAuthStore.getState().refreshToken !== refreshToken;
+    if (replaced()) return useAuthStore.getState().accessToken;
+
     if (response.status === 401 || response.status === 403) {
       clearAuth();
       setAuthRequired(true);
@@ -152,6 +170,7 @@ export function refreshAccessToken(): Promise<string | null> {
     } catch {
       return null;
     }
+    if (replaced()) return useAuthStore.getState().accessToken;
 
     const nextToken = body.data?.refreshToken?.accessToken;
     if (body.errors?.length || !response.ok || !nextToken) {
@@ -169,11 +188,25 @@ export function refreshAccessToken(): Promise<string | null> {
   return inFlightRefresh;
 }
 
-async function requestLoginTokens(
-  username: string,
-  password: string,
-  invalidMessage: string,
-): Promise<{ accessToken: string; refreshToken: string }> {
+interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+}
+
+/**
+ * Sends one of the operations that hand out tokens (signing in or redeeming a code): without
+ * Authorization, and with the same handling of network errors and Caddy's rate limit.
+ */
+async function requestTokens(
+  document: { toString: () => string },
+  variables: Record<string, string>,
+  field: 'login' | 'redeemRegistrationCode' | 'redeemRecoveryCode',
+  messages: {
+    /** For the server's error, given its (multi-line) messages. */
+    rejected: (errors: string) => string;
+    failed: string;
+  },
+): Promise<TokenPair> {
   let response: Response;
   try {
     response = await fetch(GRAPHQL_ENDPOINT, {
@@ -183,42 +216,57 @@ async function requestLoginTokens(
         'Content-Type': 'application/json',
         Accept: 'application/graphql-response+json, application/json',
       },
-      body: JSON.stringify({
-        query: LoginDocument.toString(),
-        variables: { username, password },
-      }),
+      body: JSON.stringify({ query: document.toString(), variables }),
     });
   } catch {
     throw new Error('No se pudo conectar con el servidor.');
   }
 
   if (response.status === 401 || response.status === 403) {
-    throw new Error(invalidMessage);
+    throw new Error(messages.rejected(''));
   }
   // Rate limit on login attempts (see infra/caddy/Caddyfile).
   if (response.status === 429) {
     throw new Error('Demasiados intentos. Espera unos minutos y vuelve a probar.');
   }
 
-  let body: RawGraphQLResponse<{ login?: { accessToken?: string; refreshToken?: string } }>;
+  let body: RawGraphQLResponse<Partial<Record<typeof field, Partial<TokenPair>>>>;
   try {
-    body = (await response.json()) as RawGraphQLResponse<{
-      login?: { accessToken?: string; refreshToken?: string };
-    }>;
+    body = (await response.json()) as typeof body;
   } catch {
-    throw new Error(`Error al iniciar sesión (HTTP ${response.status}).`);
+    throw new Error(`${messages.failed} (HTTP ${response.status})`);
   }
 
   if (body.errors?.length) {
-    throw new Error(invalidMessage);
+    throw new Error(messages.rejected(body.errors.map((error) => error.message ?? '').join('\n')));
   }
 
-  const tokens = body.data?.login;
+  const tokens = body.data?.[field];
   if (!response.ok || !tokens?.accessToken || !tokens.refreshToken) {
-    throw new Error('No se pudo iniciar sesión. Comprueba tus credenciales.');
+    throw new Error(messages.failed);
   }
 
   return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken };
+}
+
+function requestLoginTokens(username: string, password: string, invalidMessage: string): Promise<TokenPair> {
+  return requestTokens(LoginDocument, { username, password }, 'login', {
+    rejected: () => invalidMessage,
+    failed: 'No se pudo iniciar sesión.',
+  });
+}
+
+const REDEEM_MESSAGES = {
+  rejected: (errors: string) => {
+    if (errors.includes('Invalid or expired code')) return 'Este enlace ya no sirve. Pide otro.';
+    if (errors.includes('Username already exists')) return 'Ese nombre ya está en uso.';
+    return 'El servidor no ha aceptado los datos.';
+  },
+  failed: 'No se pudo completar. Prueba otra vez.',
+};
+
+function keepTokens({ accessToken, refreshToken }: TokenPair): void {
+  useAuthStore.getState().setTokens(accessToken, refreshToken);
 }
 
 /** Verifies credentials without overwriting the currently stored JWT pair. */
@@ -228,6 +276,17 @@ export async function verifyCredentials(username: string, password: string): Pro
 
 /** Authenticates against Suwayomi `UI_LOGIN` and persists the JWT pair + cookie. */
 export async function loginWithCredentials(username: string, password: string): Promise<void> {
-  const tokens = await requestLoginTokens(username, password, 'Usuario o contraseña incorrectos.');
-  useAuthStore.getState().setTokens(tokens.accessToken, tokens.refreshToken);
+  keepTokens(await requestLoginTokens(username, password, 'Usuario o contraseña incorrectos.'));
+}
+
+/** Creates an account from an invitation and signs in with it. */
+export async function redeemInvitation(code: string, username: string, password: string): Promise<void> {
+  const variables = { code, username, password };
+  keepTokens(await requestTokens(RedeemRegistrationCodeDocument, variables, 'redeemRegistrationCode', REDEEM_MESSAGES));
+}
+
+/** Sets a new password from a recovery code and signs in. */
+export async function redeemRecovery(code: string, newPassword: string): Promise<void> {
+  const variables = { code, newPassword };
+  keepTokens(await requestTokens(RedeemRecoveryCodeDocument, variables, 'redeemRecoveryCode', REDEEM_MESSAGES));
 }

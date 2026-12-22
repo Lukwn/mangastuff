@@ -57,6 +57,7 @@
 - **Inicio y Descubrir:** el último manga a medias, *Nuevo* en tu biblioteca, *Tu estantería* de lomos, el mes en viñetas y exploración con **AniList** (filtros de origen, estado, géneros y temas, similares y salto directo a extensiones).
 - **Recomendaciones personales:** *Para ti* y *Porque lees…*, con el motivo de cada sugerencia, a partir de lo que recomiendan los lectores de AniList. *No me interesa* se comparte con la app Android.
 - **Historial, cambio de fuente y seguimiento:** historial de lectura por días, paso de un manga a otra fuente conservando el progreso, y envío de lo leído a AniList, MyAnimeList y otras listas (se conectan desde la web; la app Android también envía el progreso).
+- **Cuentas de usuario:** invitaciones con un enlace de un solo uso y permisos por cuenta (descargar en el servidor, instalar extensiones). Cada una tiene su biblioteca y su progreso.
 - **Biblioteca, Explorar y Extensiones:** categorías personalizadas, fuentes fijadas, filtros nativos por extensión, búsqueda global con *Mejores coincidencias*, gestión de repositorios/extensiones de Mihon y cola de descargas en servidor.
 
 ---
