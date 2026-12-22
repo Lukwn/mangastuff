@@ -42,12 +42,16 @@
 - **Ultraligera (~2,4 MB release):** Kotlin + Android Views (`ViewBinding` + Material 3, sin Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
 - **Lectura 100 % sin conexión en `.cbz`:** descarga capítulos individuales o en lote en formato `.cbz` (`STORED`, sin pérdida de calidad) en cualquier carpeta del almacenamiento interno o **tarjeta microSD** mediante *Storage Access Framework (SAF)*, leyendo páginas por acceso aleatorio (`SeekableZipReader`) sin descomprimir el archivo completo.
 - **Lista de capítulos rápida:** reciclado nativo con `ConcatAdapter` + `ListAdapter` (`DiffUtil` en segundo plano), filtro rápido, filtro *Solo locales* y actualización optimista.
+- **Recomendaciones e historial:** *Para ti* y *Porque lees…* a partir de lo que lees, *Similares* en la ficha, *No me interesa* e historial de lectura por días.
+- **Avisos de capítulos nuevos:** consulta al servidor cada pocas horas y avisa de lo que ha encontrado en tu biblioteca (se puede desactivar en *Ajustes*).
 - **Interfaz adaptativa:** barra inferior en móvil y barra lateral (`NavigationRailView`) en tablets `sw600dp`.
 - **Actualizaciones desde la app:** comprobación y descarga directa desde **GitHub Releases** en *Ajustes → Buscar actualización*.
 
 ### Cliente Web / PWA (`web/`)
 - **SPA + PWA instalable:** React, TypeScript, Vite y Tailwind CSS con barra superior en escritorio y navegación inferior en móvil.
-- **Inicio y Descubrir:** *Seguir leyendo*, novedades de tu biblioteca y exploración con **AniList** (filtros de origen, estado, géneros, similares y salto directo a extensiones).
+- **Inicio y Descubrir:** *Seguir leyendo*, novedades de tu biblioteca y exploración con **AniList** (filtros de origen, estado, géneros y temas, similares y salto directo a extensiones).
+- **Recomendaciones personales:** *Para ti* y *Porque lees…*, con el motivo de cada sugerencia, a partir de lo que recomiendan los lectores de AniList. *No me interesa* se comparte con la app Android.
+- **Historial, cambio de fuente y seguimiento:** historial de lectura por días, paso de un manga a otra fuente conservando el progreso, y envío de lo leído a AniList, MyAnimeList y otras listas (se conectan desde la web; la app Android también envía el progreso).
 - **Biblioteca, Explorar y Extensiones:** categorías personalizadas, fuentes fijadas, filtros nativos por extensión, búsqueda global, gestión de repositorios/extensiones de Mihon y cola de descargas en servidor.
 
 ---
@@ -68,7 +72,7 @@ flowchart LR
         MON["Beszel + Dozzle<br/>(Monitorización · Tailnet only)"]
     end
 
-    ANILIST["AniList API<br/>(Descubrir)"]
+    ANILIST["AniList API<br/>(Descubrir · Recomendaciones)"]
     GH["GitHub Releases<br/>(Actualizaciones APK)"]
 
     AND -->|HTTPS / JWT| CADDY

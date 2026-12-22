@@ -17,12 +17,14 @@ android/ App Android nativa ultraligera (Kotlin + Views + Room + Coil + Subsampl
     data/network/  SuwayomiAuth, SuwayomiHttpClient (plain + auth), SuwayomiApi, AniListApi
     data/storage/  SanitizeFilename, SafStorageManager (SAF tree), SeekableZipReader (.cbz random-access),
                    CbzMetadata (lector-manga.json dentro del .cbz), CoverStore
+    data/discover/ Recommender (misma lógica que la web), RecommendationRepository, DiscoverGenres
+    data/notify/   NewChaptersWorker, NewChaptersChecker, NewChaptersNotifier (avisos de capítulos nuevos)
     data/progress/ ProgressRepository, ChapterProgressTracker, ProgressMerge
     data/db/       Room (local_mangas, local_chapters, download_tasks, pending_progress)
     data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
-    ui/            MainActivity (bottom nav / nav rail sw600dp), auth, home, library, browse, manga, reader, downloads, settings
+    ui/            MainActivity (bottom nav / nav rail sw600dp), auth, home, library, browse, manga, reader, downloads, history, settings
   app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
 .github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
 .github/workflows/web.yml       lint, tests, build, queries de Android contra el esquema e imagen web
@@ -32,7 +34,7 @@ web/     Frontend (Vite + React + TS, PWA)
   pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, extensions, downloads
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, extensions, downloads, history, migration, tracking
   src/components/                   componentes compartidos
   src/lib/                          graphql-client (execute), query-client
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
@@ -59,6 +61,7 @@ web/     Frontend (Vite + React + TS, PWA)
 - **No inventar campos, argumentos ni mutaciones.** La fuente de verdad es `web/src/graphql/schema.graphql`. Antes de escribir una operación, búscala ahí. El esquema cambia entre versiones de Suwayomi.
 - Si se sube `SUWAYOMI_TAG`: regenerar esquema (`pnpm codegen:schema`), luego `pnpm codegen`, y arreglar lo que rompa. Commitear el esquema junto con el cambio de tag.
 - Suwayomi usa **mutaciones** para forzar el scraping remoto (refrescar capítulos de un manga, obtener las páginas de un capítulo, etc.); las **queries** solo leen lo que ya está en su base de datos. Al abrir un capítulo/ficha, decidir explícitamente si basta la caché o hay que lanzar la mutación de fetch.
+- `lastPageRead` se recorta al número de páginas del capítulo, desconocido hasta que se piden: para guardar una página en un capítulo nunca abierto, lanzar antes `FetchChapterPages`.
 - El progreso (capítulo y última página leída) se sincroniza contra Suwayomi con su mutación correspondiente; con *debounce* y al salir del capítulo, nunca en cada scroll.
 
 ### Mapa de la API verificado (Suwayomi v2.4.2373)
@@ -74,6 +77,9 @@ Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scrapin
 | Páginas de capítulo | `FetchChapterPages` | **Mutación.** Devuelve `pages: [String!]!` (URLs de imagen) y un posible `syncConflict` |
 | Progreso | `UpdateChapterProgress` | `updateChapter(patch: { lastPageRead, isRead })` |
 | Fuentes / búsqueda | `Sources`, `FetchSourceManga` | `type`: `SEARCH`, `POPULAR` o `LATEST`, `page` empieza en 1. `source` es `LongString` |
+| Historial | `ReadingHistory` | Capítulos con `lastReadAt > 0`, el último primero. Solo BD |
+| Metadatos propios | `GlobalMetas`, `SetGlobalMeta`, `DeleteGlobalMeta`, `SetMangaMetas` | Clave/valor en Suwayomi, compartido entre web y Android |
+| Seguimiento | `Trackers`, `SearchTracker`, `BindTrack`, `BindTrackRecord`, `UpdateTrack`, `FetchTrack`, `UnbindTrack`, `TrackProgress`, `LoginTracker*`, `LogoutTracker` | Suwayomi **no** envía el progreso por sí solo: lo pide el cliente con `TrackProgress` |
 | Repos / extensiones | `ExtensionStores`, `Extensions`, `FetchExtensions`, `Add/RemoveExtensionStore`, `UpdateExtension` | Los repos se llaman *extension stores*; `extensionRepos` está obsoleto. El id de una extensión es su `pkgName` |
 
 Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestamps), `Cursor`, `Duration` (ISO-8601) → `string`; `Upload` → `File`.
@@ -115,7 +121,9 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 ## Inicio y Descubrir (`web/src/features/home/`)
 
 - `/` muestra **Inicio** (la Biblioteca pasa a `/library`): búsqueda rápida en extensiones, carriles locales «Seguir leyendo» y «Novedades en tu biblioteca» (reutilizando `MangaCard` y `LibraryMangas`), y la sección **Descubrir** alimentada por la API pública GraphQL de **AniList** (`anilist-client.ts`, sin auth y con CORS).
-- Una sola petición `DiscoverHome` trae destacado + carriles: «En tendencia», «Nuevos estrenos» (últimos 18 meses), «Para ti» (según los 3 géneros más frecuentes de tu biblioteca, excluyendo los que ya tienes), «Populares en emisión» y «Mejor valorados». Filtros por origen (`Todos` / `Manga` / `Manhwa` / `Manhua`, persistido en `lector.home-settings`), estado (`En emisión` / `Finalizado`) y géneros multi-selección; al filtrar o pulsar «Ver todo →» cambia a modo catálogo paginado con scroll infinito (`DiscoverBrowse`). Filtro rápido por categoría en los carriles locales de tu biblioteca.
+- Una sola petición `DiscoverHome` trae destacado + carriles: «En tendencia», «Nuevos estrenos» (últimos 18 meses), «Populares en emisión» y «Mejor valorados». Filtros por origen (`Todos` / `Manga` / `Manhwa` / `Manhua`, persistido en `lector.home-settings`), estado (`En emisión` / `Finalizado`) y géneros multi-selección; al filtrar o pulsar «Ver todo →» cambia a modo catálogo paginado con scroll infinito (`DiscoverBrowse`). Filtro rápido por categoría en los carriles locales de tu biblioteca.
+- **Recomendaciones personales** (`recommender.ts`, funciones puras; `recommendation-queries.ts`): «Para ti» y «Porque lees…» suman lo que recomiendan los lectores de AniList a partir de los 10 mangas que más pesan (`pickSeeds`: lectura reciente y avanzada; lo abandonado casi no cuenta). Se renuevan una vez al día o al cambiar esos mangas, porque AniList limita las peticiones. Con pocas sugerencias, «Para ti» recurre a los 2 géneros más frecuentes de la biblioteca. **Android tiene la misma lógica en `data/discover/Recommender.kt`: cambiar las dos a la vez.**
+- El id de AniList de cada manga se guarda en Suwayomi (`lector.anilistId`; `none:<día>` si no se encontró, y se reintenta a los 30 días) y «No me interesa» en `lector.hidden.<id>`: los comparten la web y Android.
 - **Pitfall de AniList:** omitir variables opcionales (`country`, `genres`, `status`, `minStartDate`) cuando no se filtran — enviar `null` explícito hace que AniList devuelva listas vacías (`IS NULL`).
 - Pulsar una tarjeta abre `DiscoverPreviewDialog` (`<dialog>` nativo) con portada, banner, sinopsis limpia, nota, géneros, carril de **Similares** (`MediaRecommendations`) y enlace directo a la biblioteca (si ya coincide por título/sinónimo) o a la búsqueda global (`/browse/search?q=...`) pasando `state: { altTitles }` para probar títulos alternativos (inglés, romaji, sinónimos) en un clic.
 
@@ -136,7 +144,15 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - El resultado del *scraping* se escribe directamente en la caché de TanStack Query (`setQueryData`) y se invalida la biblioteca.
 - Botón principal: «Empezar a leer» / «Continuar · <capítulo>» (`firstUnreadChapter`) / «Releer desde el principio» (`readTarget`).
 - Biblioteca y categorías (diálogo con `<dialog>` nativo) desde la cabecera; las mutaciones invalidan ficha, biblioteca y categorías.
+- «Similares» (`similar-mangas.tsx`): recomendaciones de AniList para ese manga; oculto si no está en AniList.
 - Lista de capítulos: recientes/antiguos y «Ocultar leídos» (persistentes, `lector.manga-page-settings`), progreso «Página X de Y», marcador, descargado. Acciones por capítulo en línea (marcar leído / no leído —que reinicia `lastPageRead`—, marcar anteriores como leídos, marcador) con actualización optimista. Filas con `content-visibility: auto` para listas largas.
+
+## Historial, cambio de fuente y seguimiento
+
+- **Historial** (`features/history/`, `/history`): capítulos leídos agrupados por día; varios seguidos del mismo manga son una sola entrada (misma regla en Android, `HistoryRows.kt`).
+- **Cambio de fuente** (`features/migration/`): `planMigration` empareja capítulos por número y calcula qué escribir. Copia leídos, marcadores, página a medias, categorías, seguimiento y ajustes del lector. El manga antiguo solo se toca al final, así que si falla a medias se puede repetir.
+- **Seguimiento** (`features/tracking/`, `/tracking`): lo gestiona Suwayomi. El permiso de AniList y similares pasa por suwayomi.org, que devuelve a `/tracker/login/oauth`. Antes de editar un registro se lanza `FetchTrack`: Suwayomi envía el registro entero y una copia vieja desharía cambios hechos en la web externa. Al terminar un capítulo, el lector llama a `TrackProgress` tras guardar.
+- Caddy limita las operaciones cuyo texto contiene «login»: que solo lo mencionen las que de verdad inician sesión.
 
 ## Explorar (`web/src/features/browse/`)
 
@@ -160,6 +176,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 - **Progreso** (`data/progress/`): todo pasa por `ProgressRepository`. Se escribe primero en `pending_progress` y solo se borra cuando el servidor lo confirma, desde `appScope`, para que cerrar el lector no lo pierda. Los conflictos con la web se resuelven por `lastReadAt` (gana el más reciente). «Marcar no leído» se guarda con `lastPageRead = MARK_UNREAD_PAGE` (-1), sin columna nueva.
 - `lastReadAt` solo cambia en Suwayomi al enviar `lastPageRead`, no al enviar solo `isRead`.
+- **Avisos de capítulos nuevos** (`data/notify/`): `NewChaptersWorker` pregunta cada 3 h por los capítulos con `fetchedAt` posterior al último visto; quien busca capítulos es el servidor. La primera vez, y al reactivar los avisos o cambiar de servidor, solo se fija el punto de partida.
 - **Descargas:** un capítulo que falla no detiene la cola. Cada `.cbz` nuevo lleva `lector-manga.json`.
 - **Recuperar descargas** (`LocalLibraryImporter`): el id del capítulo del nombre del archivo se busca en el servidor; si el servidor se ha reinstalado, se busca por título y nombre; sin conexión, se usan los metadatos del propio `.cbz`. Se lanza al elegir carpeta, la primera vez que se abre Descargas con una carpeta sin revisar, y a mano. Nunca borrar registros porque la carpeta no esté accesible (microSD quitada).
 - **Red:** el token solo se envía al servidor configurado, nunca a otros hosts (portadas de AniList, GitHub). Sin URL por defecto; `http://` solo en *debug*. `login()` comprueba antes con `aboutServer` que la dirección es un Suwayomi (una URL mal escrita puede ser de otra persona) y las peticiones GraphQL no siguen redirecciones (`serverClient` / `authServerClient`).
@@ -188,6 +205,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **Producción** (`infra/docker-compose.prod.yml`, proyecto `lector-manga-prod`): `web` (Caddy con la SPA compilada en la imagen) sirve HTTP local en `127.0.0.1:8080` → `tailscale serve`, y opcionalmente HTTPS automático en `:80`/`:443` cuando se define `PUBLIC_DOMAIN` + `PUBLIC_BIND_IP=0.0.0.0` (con volúmenes `caddy-data`/`caddy-config`). Suwayomi con la WebUI desactivada y en `127.0.0.1:4567` solo para mantenimiento por túnel SSH. En la VM, `infra/.env` contiene solo overrides: las versiones viajan con el código para que app y esquema no se desincronicen.
 - **Caddy:** `/assets/*` con caché inmutable y 404 si no existe (nunca caer a `index.html`: un cliente antiguo pidiendo un chunk viejo se quedaría con HTML cacheado un año); todo lo demás con `no-cache`. Los matchers de `header` ven la ruta original, no la reescrita por `try_files`.
 - **Login público:** Suwayomi no limita los intentos y responde 200 a todos, así que los limita Caddy (10 cada 5 min por IP) reconociendo la operación por el **cuerpo**; por la cabecera se podría esquivar, porque `login` acepta cualquier `Authorization`. `/api/opds` y los websockets están bloqueados. Si se añaden suscripciones o una operación con «login» en el texto, revisar el `Caddyfile`.
+- **Sesiones:** cambiar la contraseña no cierra las abiertas (JWT de 60 días firmados con `settings/jwt.xml`). Para cerrarlas todas, borrar ese archivo y reiniciar Suwayomi (ver `docs/despliegue.md`). No cambiar `jwtAudience` para esto: los tokens antiguos dan 404 en vez de «Unauthorized».
 - **Copias:** Suwayomi escribe un `.tachibk` diario en `backups/` de su volumen (14 días); `infra/scripts/backup.sh` lo saca del volumen y con `--full` archiva el volumen parando Suwayomi (un `trap` lo vuelve a arrancar aunque falle), sin los capítulos descargados salvo con `--with-downloads`.
 - Variables de entorno de Suwayomi **sobrescriben** su `server.conf` en cada arranque: definir solo las que el proyecto quiere controlar.
 - Secretos y configuración local en `infra/.env` (ignorado por git). Nunca commitear `.env`.

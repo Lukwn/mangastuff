@@ -223,6 +223,14 @@ docker compose -f infra/docker-compose.prod.yml restart suwayomi
 
 Las variables de entorno sobrescriben `server.conf` en cada arranque: lo que cambies en la WebUI para una variable que el compose define se pierde al reiniciar.
 
+**Cerrar todas las sesiones** (modo público con login): **cambiar la contraseña no cierra las sesiones ya abiertas**. Suwayomi las firma con una clave propia, duran 60 días y no dependen de la contraseña. Si has perdido un dispositivo o alguien ha podido entrar, cambia primero la contraseña y después borra esa clave; Suwayomi crea otra al arrancar y todos los dispositivos tienen que volver a iniciar sesión:
+
+```bash
+docker compose -f infra/docker-compose.prod.yml exec suwayomi \
+  rm /home/suwayomi/.local/share/Tachidesk/settings/jwt.xml
+docker compose -f infra/docker-compose.prod.yml restart suwayomi
+```
+
 **Monitorización** (opcional; Beszel para métricas y Dozzle para logs, solo en `127.0.0.1`):
 
 ```bash
