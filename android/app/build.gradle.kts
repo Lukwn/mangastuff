@@ -17,10 +17,10 @@ android {
         targetSdk = 35
         versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull()
             ?: System.getenv("APP_VERSION_CODE")?.toIntOrNull()
-            ?: 12
+            ?: 13
         versionName = (project.findProperty("versionName") as String?)
             ?: System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() }
-            ?: "1.7.0"
+            ?: "1.8.0"
 
         // The libraries bring their texts in 80 languages and the app is only in Spanish.
         resourceConfigurations += "es"
