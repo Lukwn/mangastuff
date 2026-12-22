@@ -86,11 +86,11 @@ export function CoverGridSkeleton({ label }: { label: string }) {
   );
 }
 
-export function ShelfSkeleton() {
+export function ShelfSkeleton({ itemClass = SHELF_ITEM }: { itemClass?: string }) {
   return (
     <div className="bleed flex gap-3 overflow-hidden sm:gap-4" aria-busy="true">
       {Array.from({ length: 10 }, (_, index) => (
-        <div key={index} className={SHELF_ITEM}>
+        <div key={index} className={itemClass}>
           <CoverSkeleton />
         </div>
       ))}

@@ -9,12 +9,14 @@ interface BrowseMangaCardProps {
   manga: SourceManga;
   /** Instead of opening the manga. */
   onSelect?: ((manga: SourceManga) => void) | undefined;
+  /** Line under the title. */
+  note?: string;
 }
 
 const CARD_CLASS = 'group block w-full text-left';
 
 /** Catalog / search result: cover, title and an "in library" marker. */
-export const BrowseMangaCard = memo(function BrowseMangaCard({ manga, onSelect }: BrowseMangaCardProps) {
+export const BrowseMangaCard = memo(function BrowseMangaCard({ manga, onSelect, note }: BrowseMangaCardProps) {
   const content: ReactNode = (
     <>
       <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl}>
@@ -28,6 +30,7 @@ export const BrowseMangaCard = memo(function BrowseMangaCard({ manga, onSelect }
       <h3 className="mt-2.5 line-clamp-2 text-[0.8125rem] leading-snug font-semibold text-soft transition-colors group-hover:text-fg sm:text-sm" title={manga.title}>
         {manga.title}
       </h3>
+      {note && <p className="mt-0.5 truncate text-xs text-muted">{note}</p>}
     </>
   );
   return onSelect ? (

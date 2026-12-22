@@ -4,16 +4,18 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Disclosure, FilterChip } from '../../components/controls';
 import { EmptyState, ErrorBanner, LoadingText, ShelfSkeleton, Spinner } from '../../components/feedback';
 import { Icon } from '../../components/icon';
-import { PageHeader } from '../../components/page-header';
+import { PageHeader, SectionTitle } from '../../components/page-header';
 import { Shelf } from '../../components/shelf';
 import { SHELF_ITEM, TEXT_LINK, buttonClass } from '../../components/styles';
 import type { SourceItemFragment } from '../../graphql/generated/graphql';
 import { mangaQueryOptions } from '../manga/manga-queries';
 import { MigrateDialog } from '../migration/migrate-dialog';
+import { BestMatches } from './best-matches';
 import { BrowseMangaCard } from './browse-manga-card';
 import { type SourceManga, type SourcePage, sourceSearchPreviewQueryOptions, sourcesQueryOptions } from './browse-queries';
 import { useBrowseSettings } from './browse-settings';
 import { SearchForm } from './search-form';
+import { bestMatches, sortByRelevance } from './search-matches';
 import { SourceIcon } from './source-icon';
 import { groupSourcesByLanguage, languageLabel, onePerSite, pickLanguage } from './source-utils';
 
@@ -221,7 +223,10 @@ function SearchResultsList({ sources, query, migrateId, onSelect }: SearchResult
       isError: result?.isError ?? false,
       data: result?.data && {
         ...result.data,
-        mangas: result.data.mangas.filter((manga) => manga.id !== migrateId),
+        mangas: sortByRelevance(
+          result.data.mangas.filter((manga) => manga.id !== migrateId),
+          query,
+        ),
       },
       refetch: () => {
         void result?.refetch();
@@ -233,31 +238,47 @@ function SearchResultsList({ sources, query, migrateId, onSelect }: SearchResult
   const pending = entries.filter((entry) => entry.isPending);
   const emptyOrError = entries.filter((entry) => !entry.isPending && (entry.isError || (entry.data?.mangas.length ?? 0) === 0));
 
+  // With a single source its own row, already sorted by similarity, says the same.
+  const matches =
+    sources.length > 1
+      ? bestMatches(
+          entries.flatMap(({ source, data }) => (data ? [{ source, mangas: data.mangas }] : [])),
+          query,
+        )
+      : [];
+  const showMatches = sources.length > 1 && (matches.length > 0 || pending.length > 0);
+
   return (
-    <div className="space-y-8">
-      {withHits.map((entry) => (
-        <SourceResultRow
-          key={entry.source.id}
-          entry={entry}
-          query={query}
-          migrating={migrateId !== null}
-          onSelect={onSelect}
-        />
-      ))}
+    <div className="space-y-12 pt-3 sm:pt-5">
+      {showMatches && <BestMatches matches={matches} searching={pending.length > 0} onSelect={onSelect} />}
 
-      {pending.map((entry) => (
-        <SourceResultRow key={entry.source.id} entry={entry} query={query} />
-      ))}
+      <div className="space-y-8">
+        {showMatches && (withHits.length > 0 || pending.length > 0) && <SectionTitle>Por fuente</SectionTitle>}
 
-      {emptyOrError.length > 0 && (
-        <Disclosure title="Sin resultados o con error" count={emptyOrError.length}>
-          <div className="space-y-4">
-            {emptyOrError.map((entry) => (
-              <SourceResultRow key={entry.source.id} entry={entry} query={query} compact />
-            ))}
-          </div>
-        </Disclosure>
-      )}
+        {withHits.map((entry) => (
+          <SourceResultRow
+            key={entry.source.id}
+            entry={entry}
+            query={query}
+            migrating={migrateId !== null}
+            onSelect={onSelect}
+          />
+        ))}
+
+        {pending.map((entry) => (
+          <SourceResultRow key={entry.source.id} entry={entry} query={query} />
+        ))}
+
+        {emptyOrError.length > 0 && (
+          <Disclosure title="Sin resultados o con error" count={emptyOrError.length}>
+            <div className="space-y-4">
+              {emptyOrError.map((entry) => (
+                <SourceResultRow key={entry.source.id} entry={entry} query={query} compact />
+              ))}
+            </div>
+          </Disclosure>
+        )}
+      </div>
     </div>
   );
 }
