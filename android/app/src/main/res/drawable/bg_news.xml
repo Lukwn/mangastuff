@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A yellow row of «Nuevo», with its line above. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33000000">
+    <item android:drawable="@color/obi" />
+    <item android:gravity="top|fill_horizontal" android:height="2dp" android:left="@dimen/gutter" android:right="@dimen/gutter">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/bg_app" />
+        </shape>
+    </item>
+</ripple>

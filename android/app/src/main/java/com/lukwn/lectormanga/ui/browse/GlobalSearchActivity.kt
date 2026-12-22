@@ -9,21 +9,22 @@ import android.view.ViewGroup
 import android.widget.Button
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.MangaCard
+import com.lukwn.lectormanga.data.network.SourceItem
 import com.lukwn.lectormanga.databinding.ActivityGlobalSearchBinding
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
-import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.common.onSearch
-import com.lukwn.lectormanga.ui.common.setUpCoverGrid
+import com.lukwn.lectormanga.ui.home.HomeAdapter
+import com.lukwn.lectormanga.ui.home.HomeRow
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -34,7 +35,10 @@ class GlobalSearchActivity : FragmentActivity() {
     private lateinit var binding: ActivityGlobalSearchBinding
     private val container get() = (application as LectorMangaApp).container
 
-    private lateinit var adapter: MangaCardAdapter
+    private lateinit var adapter: HomeAdapter
+    /** The best matches on screen, by the key of their card. */
+    private var matches: Map<String, MangaMatch> = emptyMap()
+    private var lastQuery = ""
     private var searchJob: Job? = null
     private var onlyPinned = false
 
@@ -50,11 +54,8 @@ class GlobalSearchActivity : FragmentActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
 
-        adapter = MangaCardAdapter { card ->
-            val id = card.key.toIntOrNull() ?: return@MangaCardAdapter
-            startActivity(MangaDetailActivity.createIntent(this, id, card.title, card.coverUrl))
-        }
-        binding.recycler.setUpCoverGrid(adapter)
+        binding.recycler.layoutManager = LinearLayoutManager(this)
+        binding.recycler.itemAnimator = null
 
         val initialQuery = intent.getStringExtra(EXTRA_QUERY).orEmpty()
         val altTitles = intent.getStringArrayListExtra(EXTRA_ALT_TITLES).orEmpty()
@@ -121,11 +122,15 @@ class GlobalSearchActivity : FragmentActivity() {
 
     private fun runSearch(query: String) {
         searchJob?.cancel()
+        lastQuery = query
+        // A new list, so the shelves do not come back scrolled as in the previous search.
+        adapter = newAdapter()
+        binding.recycler.adapter = adapter
+        matches = emptyMap()
         searchJob = lifecycleScope.launch {
             binding.statusText.text = "Buscando fuentes…"
-            adapter.submitList(emptyList())
 
-            val allSources = runCatching { container.suwayomiApi.sources() }.getOrNull().orEmpty()
+            val allSources = orNull { container.suwayomiApi.sources() }.orEmpty()
             val pinned = container.prefs.pinnedSourceIds
             val langs = container.prefs.selectedLanguages
             val targets = if (onlyPinned && pinned.isNotEmpty()) {
@@ -143,51 +148,124 @@ class GlobalSearchActivity : FragmentActivity() {
             }
 
             val sem = Semaphore(4)
-            val aggregated = ArrayList<Pair<String, MangaCard>>()
-            var done = 0
+            // By source id, once it has answered; empty if it failed.
+            val found = HashMap<String, List<MangaCard>>()
+            var total = 0
             binding.statusText.text = "Buscando en ${targets.size} fuentes…"
+            render(query, targets, found)
 
             coroutineScope {
-                targets.map { src ->
-                    async {
+                targets.forEach { src ->
+                    launch {
                         sem.withPermit {
-                            val res = runCatching {
-                                container.suwayomiApi.fetchSourceManga(src.id, "SEARCH", 1, query)
-                            }.getOrNull()
-                            done++
-                            if (res != null && res.mangas.isNotEmpty()) {
-                                synchronized(aggregated) {
-                                    res.mangas.take(12).forEach { aggregated.add(src.displayName to it) }
-                                }
-                                runOnUiThread {
-                                    binding.statusText.text = "Buscando… ($done/${targets.size}) · ${aggregated.size} resultados"
-                                    adapter.submitList(
-                                        aggregated.map { (srcName, m) ->
-                                            UiMangaCard(
-                                                key = m.id.toString(),
-                                                title = m.title,
-                                                subtitle = srcName,
-                                                coverUrl = container.suwayomiApi.resolveUrl(m.thumbnailUrl),
-                                                secondaryBadge = if (m.inLibrary) "En bibl." else null,
-                                            )
-                                        },
-                                    )
-                                }
-                            } else {
-                                runOnUiThread {
-                                    binding.statusText.text = "Buscando… ($done/${targets.size}) · ${aggregated.size} resultados"
-                                }
-                            }
+                            val res = orNull { container.suwayomiApi.fetchSourceManga(src.id, "SEARCH", 1, query) }
+                            val mangas = res?.mangas.orEmpty()
+                            found[src.id] = sortByRelevance(mangas, query)
+                            total += mangas.size
+                            binding.statusText.text = "Buscando… (${found.size}/${targets.size}) · $total resultados"
+                            render(query, targets, found)
                         }
                     }
-                }.awaitAll()
+                }
             }
 
-            binding.statusText.text = "Listo · ${aggregated.size} resultados en ${targets.size} fuentes"
+            binding.statusText.text = "Listo · $total resultados en ${targets.size} fuentes"
         }
     }
 
+    /** Null on failure; a cancelled search stops here instead of going on. */
+    private suspend fun <T> orNull(request: suspend () -> T): T? =
+        try {
+            request()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+
+    private fun render(query: String, targets: List<SourceItem>, found: Map<String, List<MangaCard>>) {
+        val withHits = targets.filter { !found[it.id].isNullOrEmpty() }
+        // With a single source its own shelf, already sorted by similarity, says the same.
+        val best = if (targets.size > 1) bestMatches(withHits.map { it to found.getValue(it.id) }, query) else emptyList()
+        matches = best.associateBy { MATCH_KEY + it.key }
+
+        val rows = buildList {
+            if (best.isNotEmpty()) {
+                add(HomeRow.Title(getString(R.string.search_best_matches)))
+                add(HomeRow.Shelf("matches", best.map(::matchCard), inLibrary = false))
+                add(HomeRow.Title(getString(R.string.search_by_source)))
+            }
+            withHits.forEach { source ->
+                add(
+                    HomeRow.Title(
+                        source.displayName,
+                        HomeRow.Action.OpenSource(source),
+                        HomeRow.Title.Size.SMALL,
+                        id = source.id,
+                    ),
+                )
+                val cards = found.getValue(source.id).distinctBy { it.id }.take(MAX_PER_SOURCE)
+                add(HomeRow.Shelf("source:${source.id}", cards.map(::mangaCard), inLibrary = false))
+            }
+            if (found.size < targets.size) {
+                add(HomeRow.Loading)
+            } else {
+                val without = targets.filter { it !in withHits }
+                if (without.isNotEmpty()) {
+                    add(HomeRow.Message(getString(R.string.search_without_results, without.joinToString { it.displayName })))
+                }
+            }
+        }
+
+        val atTop = !binding.recycler.canScrollVertically(-1)
+        adapter.submitList(rows) {
+            // The list keeps in place what was on screen, so what arrives above would not be seen.
+            if (atTop) (binding.recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
+        }
+    }
+
+    private fun mangaCard(manga: MangaCard) = UiMangaCard(
+        key = manga.id.toString(),
+        title = manga.title,
+        coverUrl = container.suwayomiApi.resolveUrl(manga.thumbnailUrl),
+        secondaryBadge = if (manga.inLibrary) "En bibl." else null,
+    )
+
+    private fun matchCard(match: MangaMatch): UiMangaCard {
+        val (manga, source) = match.entries.first()
+        return mangaCard(manga).copy(
+            key = MATCH_KEY + match.key,
+            title = match.title,
+            subtitle = if (match.sourceCount > 1) {
+                getString(R.string.search_in_sources, match.sourceCount)
+            } else {
+                source.displayName
+            },
+        )
+    }
+
+    private fun newAdapter() = HomeAdapter(onOpen = { card, _ -> openCard(card) }, onAction = ::runAction)
+
+    private fun openCard(card: UiMangaCard) {
+        val match = matches[card.key]
+        if (match != null && match.entries.size > 1) {
+            MatchSourcesSheet.show(supportFragmentManager, match)
+            return
+        }
+        val id = match?.entries?.first()?.manga?.id ?: card.key.toIntOrNull() ?: return
+        startActivity(MangaDetailActivity.createIntent(this, id, card.title, card.coverUrl))
+    }
+
+    private fun runAction(action: HomeRow.Action) {
+        val source = (action as? HomeRow.Action.OpenSource)?.source ?: return
+        startActivity(
+            SourceCatalogActivity.createIntent(this, source.id, source.displayName, source.supportsLatest, lastQuery),
+        )
+    }
+
     companion object {
+        private const val MATCH_KEY = "match:"
+        private const val MAX_PER_SOURCE = 20
         private const val EXTRA_QUERY = "query"
         private const val EXTRA_ALT_TITLES = "alt_titles"
 

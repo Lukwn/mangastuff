@@ -259,6 +259,8 @@ class HomeFragment : Fragment() {
                 browseSort = action.sort
                 loadDiscover()
             }
+            // Only the search results have it.
+            is HomeRow.Action.OpenSource -> Unit
         }
     }
 
@@ -277,7 +279,7 @@ class HomeFragment : Fragment() {
                     addBrowse()
                 } else {
                     addLibrary(hero)
-                    add(HomeRow.Title(getString(R.string.home_discover), HomeRow.Action.Filters, big = true))
+                    add(HomeRow.Title(getString(R.string.home_discover), HomeRow.Action.Filters, HomeRow.Title.Size.BIG))
                     add(HomeRow.Origins(selectedOrigin))
                     addShelves()
                 }
@@ -317,9 +319,18 @@ class HomeFragment : Fragment() {
             val rest = halfRead().filter { it.id.toString() != hero?.card?.key }
             if (rest.isNotEmpty()) add(HomeRow.Shelf("continue", rest.map(::toUiCard), inLibrary = true))
         }
+        addNews()
         if (downloaded.isNotEmpty()) {
             add(HomeRow.Title(getString(R.string.home_downloaded)))
             add(HomeRow.Shelf("downloaded", downloaded.map(::toUiCard), inLibrary = true))
+        }
+    }
+
+    private fun MutableList<HomeRow>.addNews() {
+        val news = HomeNews.of(library, System.currentTimeMillis()) ?: return
+        add(HomeRow.NewsHeader(news.summary))
+        news.items.forEachIndexed { index, item ->
+            add(HomeRow.NewsItem(toUiCard(item.manga), item.number, item.whenText, index == news.items.lastIndex))
         }
     }
 
@@ -385,7 +396,7 @@ class HomeFragment : Fragment() {
             "SCORE" -> R.string.home_top_rated
             else -> R.string.home_results
         }
-        add(HomeRow.Title(getString(title), HomeRow.Action.CloseBrowse, big = true))
+        add(HomeRow.Title(getString(title), HomeRow.Action.CloseBrowse, HomeRow.Title.Size.BIG))
         add(HomeRow.Origins(selectedOrigin))
         val hidden = container.recommendations.hidden.value
         browseItems.values.filter { it.id !in hidden }.forEach {

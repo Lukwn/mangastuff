@@ -44,6 +44,10 @@ class FakeSuwayomi {
     val sources = CopyOnWriteArrayList<Pair<String, String>>()
     val searchedSources = CopyOnWriteArrayList<String>()
 
+    /** Titles each source finds, by source id. */
+    val searchResults: MutableMap<String, List<String>> = java.util.concurrent.ConcurrentHashMap()
+    private val resultIds = java.util.concurrent.atomic.AtomicInteger(1000)
+
     /** Called with the chapter id each time a page image is requested. */
     var onPageRequest: (Int) -> Unit = {}
 
@@ -127,11 +131,18 @@ class FakeSuwayomi {
                     sources.map { (name, lang) -> sourceJson("$name-$lang", name, lang) },
             )
             "FetchSourceManga" -> {
-                searchedSources += vars.getValue("source").jsonPrimitive.content
+                val source = vars.getValue("source").jsonPrimitive.content
+                searchedSources += source
+                val found = searchResults[source].orEmpty().map { title ->
+                    buildJsonObject {
+                        put("id", resultIds.incrementAndGet())
+                        put("title", title)
+                    }
+                }
                 buildJsonObject {
                     put(
                         "fetchSourceManga",
-                        buildJsonObject { put("hasNextPage", false); put("mangas", JsonArray(emptyList())) },
+                        buildJsonObject { put("hasNextPage", false); put("mangas", JsonArray(found)) },
                     )
                 }
             }

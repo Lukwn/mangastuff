@@ -1,16 +1,23 @@
 package com.lukwn.lectormanga
 
+import android.app.Activity
 import android.view.ContextThemeWrapper
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import com.lukwn.lectormanga.ui.auth.LoginActivity
 import com.lukwn.lectormanga.ui.browse.BrowseFragment
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
+import com.lukwn.lectormanga.ui.browse.MatchSourcesSheet
+import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.home.HomeAdapter
+import com.lukwn.lectormanga.ui.home.HomeRow
 import com.lukwn.lectormanga.ui.downloads.DownloadsFragment
 import com.lukwn.lectormanga.ui.library.LibraryFragment
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
@@ -28,6 +35,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -159,16 +167,82 @@ class ScreensTest {
             .buildActivity(GlobalSearchActivity::class.java, GlobalSearchActivity.createIntent(app, "one piece"))
             .setup().get()
         val status = activity.findViewById<TextView>(R.id.status_text)
-        val deadline = System.currentTimeMillis() + 10_000
-        while (!status.text.startsWith("Listo") && System.currentTimeMillis() < deadline) {
-            shadowOf(activity.mainLooper).idle()
-            Thread.sleep(10)
-        }
+        waitFor(activity) { status.text.startsWith("Listo") }
 
         assertEquals(setOf("0", "MangaDex-es", "TuManga-es"), suwayomi.searchedSources.toSet())
         assertEquals(3, suwayomi.searchedSources.size)
         val language = activity.findViewById<TextView>(R.id.chip_language)
         assertEquals(View.VISIBLE, language.visibility)
         assertEquals("Idioma: Español", language.text)
+    }
+
+    /** Lets the main looper work until [done], or gives up. */
+    private fun waitFor(activity: Activity, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!done() && System.currentTimeMillis() < deadline) {
+            shadowOf(activity.mainLooper).idle()
+            Thread.sleep(10)
+        }
+        assertTrue(done())
+    }
+
+    @Test
+    @Config(sdk = [26, 34])
+    fun aTitleInTwoSourcesAsksWhereToOpenIt() {
+        suwayomi.sources += "Uno" to "es"
+        suwayomi.sources += "Dos" to "es"
+        suwayomi.searchResults["Uno-es"] = listOf("Real", "Other")
+        suwayomi.searchResults["Dos-es"] = listOf("REAL!")
+
+        val activity = Robolectric
+            .buildActivity(GlobalSearchActivity::class.java, GlobalSearchActivity.createIntent(app, "real"))
+            .setup().get()
+        val list = activity.findViewById<RecyclerView>(R.id.recycler)
+        val adapter = list.adapter as HomeAdapter
+        fun matches() = adapter.currentList.filterIsInstance<HomeRow.Shelf>().firstOrNull { it.key == "matches" }
+        waitFor(activity) {
+            activity.findViewById<TextView>(R.id.status_text).text.startsWith("Listo") &&
+                adapter.currentList.none { it is HomeRow.Loading } && matches() != null
+        }
+
+        assertEquals(listOf("En 2 fuentes"), matches()!!.cards.map { it.subtitle })
+
+        val position = adapter.currentList.indexOfFirst { it.key == "matches" }
+        fun shelf() = list.findViewHolderForAdapterPosition(position)?.itemView as RecyclerView?
+        waitFor(activity) { (shelf()?.childCount ?: 0) > 0 }
+        shelf()!!.getChildAt(0).performClick()
+        shadowOf(activity.mainLooper).idle()
+
+        val sheet = activity.supportFragmentManager.fragments.filterIsInstance<MatchSourcesSheet>().single()
+        assertEquals(2, sheet.requireView().findViewById<ViewGroup>(R.id.entries).childCount)
+    }
+
+    /** Bound by hand: the whole home would ask AniList for its shelves. */
+    @Test
+    @Config(sdk = [26, 34])
+    fun theNewsOfHomeOpen() {
+        val activity = Robolectric.buildActivity(FragmentActivity::class.java)
+            .also { it.get().setTheme(R.style.Theme_LectorManga) }
+            .setup().get()
+        var opened: String? = null
+        val adapter = HomeAdapter(onOpen = { card, inLibrary -> if (inLibrary) opened = card.key }, onAction = {})
+        val list = RecyclerView(activity).apply {
+            layoutManager = LinearLayoutManager(activity)
+            this.adapter = adapter
+        }
+        activity.setContentView(list)
+        adapter.submitList(
+            listOf(
+                HomeRow.NewsHeader("Un capítulo esta semana."),
+                HomeRow.NewsItem(UiMangaCard("7", "Vagabond"), "12.5", "ayer", last = true),
+            ),
+        )
+        waitFor(activity) { list.childCount == 2 }
+
+        val row = list.getChildAt(1)
+        assertEquals("12.5", row.findViewById<TextView>(R.id.number).text)
+        assertEquals("ayer", row.findViewById<TextView>(R.id.when_text).text)
+        row.performClick()
+        assertEquals("7", opened)
     }
 }

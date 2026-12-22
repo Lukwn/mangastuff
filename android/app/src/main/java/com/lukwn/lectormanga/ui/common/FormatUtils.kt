@@ -2,6 +2,9 @@ package com.lukwn.lectormanga.ui.common
 
 import java.text.Normalizer
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 
@@ -39,6 +42,23 @@ object FormatUtils {
     fun chapterNumber(number: Double): String {
         val rounded = Math.round(number * 100) / 100.0
         return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
+    }
+
+    /** «hoy», «ayer», «hace 5 días»… by calendar days; the web does the same in `relative-day.ts`. */
+    fun relativeDay(millis: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+        fun day(time: Long) = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+        val days = ChronoUnit.DAYS.between(day(millis), day(now))
+        // Halves are rounded down, as the web does.
+        val months = (days + 14) / 30
+        val years = (days + 182) / 365
+        return when {
+            days <= 0 -> "hoy"
+            days == 1L -> "ayer"
+            days == 2L -> "anteayer"
+            days < 30 -> "hace $days días"
+            days < 365 -> if (months == 1L) "el mes pasado" else "hace $months meses"
+            else -> if (years == 1L) "el año pasado" else "hace $years años"
+        }
     }
 
     fun formatUploadDateMs(millis: Long): String {

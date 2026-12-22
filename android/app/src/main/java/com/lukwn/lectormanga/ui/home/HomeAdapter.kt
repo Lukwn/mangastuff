@@ -10,6 +10,9 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.network.SourceItem
+import com.lukwn.lectormanga.databinding.ItemHomeNewsBinding
+import com.lukwn.lectormanga.databinding.ItemHomeNewsHeaderBinding
 import com.lukwn.lectormanga.databinding.ItemHomeHeroBinding
 import com.lukwn.lectormanga.databinding.ItemHomeTitleBinding
 import com.lukwn.lectormanga.databinding.ItemMangaCardBinding
@@ -36,8 +39,25 @@ sealed interface HomeRow {
         override val key = "hero"
     }
 
-    data class Title(val text: String, val action: Action? = null, val big: Boolean = false) : HomeRow {
-        override val key = "title:$text"
+    data class Title(
+        val text: String,
+        val action: Action? = null,
+        val size: Size = Size.NORMAL,
+        /** Tells apart two titles with the same text. */
+        val id: String? = null,
+    ) : HomeRow {
+        override val key = "title:${id ?: text}"
+
+        enum class Size(val sp: Float) { SMALL(22f), NORMAL(34f), BIG(64f) }
+    }
+
+    data class NewsHeader(val summary: String) : HomeRow {
+        override val key = "news"
+    }
+
+    /** A manga of «Nuevo»; the [last] one closes the yellow block. */
+    data class NewsItem(val card: UiMangaCard, val number: String, val whenText: String, val last: Boolean) : HomeRow {
+        override val key = "news:${card.key}"
     }
 
     data class Shelf(override val key: String, val cards: List<UiMangaCard>, val inLibrary: Boolean) : HomeRow
@@ -66,17 +86,18 @@ sealed interface HomeRow {
         data object ShowHidden : Action
         data object Retry : Action
         data class SeeAll(val sort: String) : Action
+        data class OpenSource(val source: SourceItem) : Action
     }
 }
 
 /**
- * The whole home screen as one list: only what is on screen exists, however many shelves or
- * results there are, and the cards that scroll out are used again by the next shelf.
+ * The whole home screen (and the global search) as one list: only what is on screen exists, however
+ * many shelves or results there are, and the cards that scroll out are used again by the next shelf.
  */
 class HomeAdapter(
-    private val onSearch: () -> Unit,
-    private val onOrigin: (String) -> Unit,
-    private val onContinue: (HomeRow.Hero) -> Unit,
+    private val onSearch: () -> Unit = {},
+    private val onOrigin: (String) -> Unit = {},
+    private val onContinue: (HomeRow.Hero) -> Unit = {},
     private val onOpen: (card: UiMangaCard, inLibrary: Boolean) -> Unit,
     private val onAction: (HomeRow.Action) -> Unit,
 ) : ListAdapter<HomeRow, RecyclerView.ViewHolder>(DIFF) {
@@ -93,6 +114,8 @@ class HomeAdapter(
         is HomeRow.Loading -> R.layout.item_home_loading
         is HomeRow.Message -> R.layout.item_home_message
         is HomeRow.Result -> R.layout.item_manga_card
+        is HomeRow.NewsHeader -> R.layout.item_home_news_header
+        is HomeRow.NewsItem -> R.layout.item_home_news
     }
 
     fun isFullWidth(position: Int): Boolean = getItemViewType(position) != R.layout.item_manga_card
@@ -109,6 +132,8 @@ class HomeAdapter(
             R.layout.item_home_shelf -> ShelfVH(view as RecyclerView)
             R.layout.item_home_origins -> OriginsVH(view as FlowGroup)
             R.layout.item_manga_card -> MangaCardAdapter.VH(ItemMangaCardBinding.bind(view))
+            R.layout.item_home_news_header -> NewsHeaderVH(ItemHomeNewsHeaderBinding.bind(view))
+            R.layout.item_home_news -> NewsVH(ItemHomeNewsBinding.bind(view))
             else -> PlainVH(view)
         }
     }
@@ -128,6 +153,8 @@ class HomeAdapter(
                 (holder as MangaCardAdapter.VH).bind(row.card)
                 holder.itemView.setOnClickListener { onOpen(row.card, false) }
             }
+            is HomeRow.NewsHeader -> (holder as NewsHeaderVH).b.summary.text = row.summary
+            is HomeRow.NewsItem -> (holder as NewsVH).bind(row)
             HomeRow.Search, HomeRow.Loading -> Unit
         }
     }
@@ -151,10 +178,25 @@ class HomeAdapter(
         }
     }
 
+    private class NewsHeaderVH(val b: ItemHomeNewsHeaderBinding) : RecyclerView.ViewHolder(b.root)
+
+    private inner class NewsVH(private val b: ItemHomeNewsBinding) : RecyclerView.ViewHolder(b.root) {
+        fun bind(row: HomeRow.NewsItem) {
+            b.number.text = row.number
+            b.number.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (row.number.length > 4) 38f else 52f)
+            b.title.text = row.card.title
+            b.whenText.text = row.whenText
+            val root = b.root
+            val bottom = ((if (row.last) 40 else 12) * root.resources.displayMetrics.density).toInt()
+            root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, bottom)
+            root.setOnClickListener { onOpen(row.card, true) }
+        }
+    }
+
     private inner class TitleVH(private val b: ItemHomeTitleBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(row: HomeRow.Title) {
             b.title.text = row.text
-            b.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (row.big) 64f else 34f)
+            b.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, row.size.sp)
             b.action.visibility = if (row.action == null) View.GONE else View.VISIBLE
             val action = row.action ?: return
             b.action.setText(
@@ -164,7 +206,7 @@ class HomeAdapter(
                     HomeRow.Action.CloseBrowse -> R.string.home_browse_close
                     HomeRow.Action.ShowHidden -> R.string.home_hidden_restore_action
                     HomeRow.Action.Retry -> R.string.action_retry
-                    is HomeRow.Action.SeeAll -> R.string.home_see_all
+                    is HomeRow.Action.SeeAll, is HomeRow.Action.OpenSource -> R.string.home_see_all
                 },
             )
             b.action.setOnClickListener { onAction(action) }
@@ -193,7 +235,9 @@ class HomeAdapter(
             val sameShelf = row?.key == next.key
             row = next
             if (sameShelf) {
-                cards.submitList(next.cards)
+                // A card that arrives before the first one would be left out of sight.
+                val atStart = !list.canScrollHorizontally(-1)
+                cards.submitList(next.cards) { if (atStart) list.scrollToPosition(0) }
                 return
             }
             // Without this the cards of the previous shelf would be compared with these.

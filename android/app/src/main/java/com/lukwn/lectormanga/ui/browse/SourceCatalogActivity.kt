@@ -93,7 +93,13 @@ class SourceCatalogActivity : FragmentActivity() {
         }
         binding.searchInput.onSearch { submitSearch() }
 
-        loadPage(1, append = false)
+        val initialQuery = intent.getStringExtra(EXTRA_QUERY).orEmpty()
+        if (initialQuery.isNotBlank()) {
+            binding.searchInput.setText(initialQuery)
+            submitSearch()
+        } else {
+            loadPage(1, append = false)
+        }
     }
 
     private fun loadPage(targetPage: Int, append: Boolean) {
@@ -265,12 +271,21 @@ class SourceCatalogActivity : FragmentActivity() {
         private const val EXTRA_SOURCE_ID = "source_id"
         private const val EXTRA_SOURCE_NAME = "source_name"
         private const val EXTRA_SUPPORTS_LATEST = "supports_latest"
+        private const val EXTRA_QUERY = "query"
 
-        fun createIntent(context: Context, sourceId: String, name: String, supportsLatest: Boolean): Intent =
+        /** With a [query], the catalogue opens already searching it. */
+        fun createIntent(
+            context: Context,
+            sourceId: String,
+            name: String,
+            supportsLatest: Boolean,
+            query: String = "",
+        ): Intent =
             Intent(context, SourceCatalogActivity::class.java).apply {
                 putExtra(EXTRA_SOURCE_ID, sourceId)
                 putExtra(EXTRA_SOURCE_NAME, name)
                 putExtra(EXTRA_SUPPORTS_LATEST, supportsLatest)
+                putExtra(EXTRA_QUERY, query)
             }
     }
 }
