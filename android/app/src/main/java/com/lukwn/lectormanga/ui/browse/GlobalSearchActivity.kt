@@ -206,6 +206,10 @@ class GlobalSearchActivity : FragmentActivity() {
         // With a single source its own shelf, already sorted by similarity, says the same.
         val best = if (targets.size > 1) bestMatches(withHits.map { it to found.getValue(it.id) }, query) else emptyList()
         matches = best.associateBy { MATCH_KEY + it.key }
+        (supportFragmentManager.findFragmentByTag(MatchSourcesSheet.TAG) as? MatchSourcesSheet)?.let { sheet ->
+            // A title can fall out of the best ones: its sheet still has to count who is missing.
+            sheet.update(matches[MATCH_KEY + sheet.matchKey], pending)
+        }
 
         val rows = buildList {
             if (targets.size > 1 && (best.isNotEmpty() || pending > 0)) {

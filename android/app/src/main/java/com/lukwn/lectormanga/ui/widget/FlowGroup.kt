@@ -33,6 +33,13 @@ class FlowGroup @JvmOverloads constructor(
         }
     }
 
+    /** Nothing checked: then any chip, also the last one, counts as chosen again. */
+    fun clearCheck() {
+        val previous = checkedId
+        checkedId = View.NO_ID
+        if (previous != View.NO_ID) findViewById<RadioButton>(previous)?.isChecked = false
+    }
+
     override fun onViewAdded(child: View) {
         super.onViewAdded(child)
         if (child !is RadioButton) return

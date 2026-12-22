@@ -20,6 +20,10 @@ class MatchSourcesSheet : SheetFragment() {
     // Not kept across recreation (e.g. rotating the screen): the sheet just closes.
     private var match: MangaMatch? = null
     private var pending = 0
+    /** Ids of the mangas that already have a row. */
+    private val shown = HashSet<Int>()
+
+    val matchKey: String? get() = match?.key
 
     private var _binding: SheetMatchSourcesBinding? = null
     private val binding get() = _binding!!
@@ -30,11 +34,26 @@ class MatchSourcesSheet : SheetFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val match = match ?: return dismissAllowingStateLoss()
+        if (match == null) return dismissAllowingStateLoss()
+        shown.clear()
+        render()
+    }
+
+    /** Sources keep answering while the sheet is open. */
+    fun update(match: MangaMatch?, pending: Int) {
+        if (match != null) this.match = match
+        this.pending = pending
+        if (_binding != null) render()
+    }
+
+    private fun render() {
+        val match = match ?: return
         val api = (requireActivity().application as LectorMangaApp).container.suwayomiApi
 
         binding.title.text = match.title
+        // Rows on screen never move under the finger: new ones go below.
         match.entries.forEach { (manga, source) ->
+            if (!shown.add(manga.id)) return@forEach
             val row = ItemHistoryRowBinding.inflate(layoutInflater, binding.entries, false)
             val coverUrl = api.resolveUrl(manga.thumbnailUrl)
             row.title.text = source.name
@@ -52,8 +71,8 @@ class MatchSourcesSheet : SheetFragment() {
         }
         if (pending > 0) {
             binding.pending.text = resources.getQuantityString(R.plurals.search_pending_sources, pending, pending)
-            binding.pending.visibility = View.VISIBLE
         }
+        binding.pending.visibility = if (pending > 0) View.VISIBLE else View.GONE
     }
 
     override fun onDestroyView() {
@@ -62,6 +81,8 @@ class MatchSourcesSheet : SheetFragment() {
     }
 
     companion object {
+        const val TAG = "match_sources"
+
         /** [pending]: sources that have not answered yet. */
         fun show(fragmentManager: FragmentManager, match: MangaMatch, pending: Int) {
             MatchSourcesSheet()
@@ -69,7 +90,7 @@ class MatchSourcesSheet : SheetFragment() {
                     it.match = match
                     it.pending = pending
                 }
-                .show(fragmentManager, "match_sources")
+                .show(fragmentManager, TAG)
         }
     }
 }

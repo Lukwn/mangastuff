@@ -26,6 +26,8 @@ import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.common.onSearch
 import com.lukwn.lectormanga.ui.common.setUpCoverGrid
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class SourceCatalogActivity : FragmentActivity() {
@@ -38,7 +40,7 @@ class SourceCatalogActivity : FragmentActivity() {
     private var query: String = ""
     private var page: Int = 1
     private var hasNextPage: Boolean = false
-    private var isLoading: Boolean = false
+    private var loading: Job? = null
     private val items = ArrayList<MangaCard>()
     private val seenIds = HashSet<Int>()
     private var activeFilters: List<FilterChange> = emptyList()
@@ -70,7 +72,7 @@ class SourceCatalogActivity : FragmentActivity() {
 
         binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
-                if (!isLoading && hasNextPage && lm.findLastVisibleItemPosition() >= items.size - 6) {
+                if (hasNextPage && lm.findLastVisibleItemPosition() >= items.size - 6) {
                     loadPage(page + 1, append = true)
                 }
             }
@@ -103,25 +105,27 @@ class SourceCatalogActivity : FragmentActivity() {
     }
 
     private fun loadPage(targetPage: Int, append: Boolean) {
-        if (isLoading) return
-        isLoading = true
-        if (!append) {
+        if (append) {
+            if (loading?.isActive == true) return
+        } else {
+            // What was on its way is not wanted any more.
+            loading?.cancel()
+            showMode()
             binding.progress.visibility = View.VISIBLE
             binding.emptyText.visibility = View.GONE
             items.clear()
             seenIds.clear()
             adapter.submitList(emptyList())
         }
-        lifecycleScope.launch {
-            runCatching {
-                container.suwayomiApi.fetchSourceManga(
+        loading = lifecycleScope.launch {
+            try {
+                val res = container.suwayomiApi.fetchSourceManga(
                     sourceId = sourceId,
                     type = mode,
                     page = targetPage,
                     query = query.takeIf { it.isNotBlank() },
                     filters = if (mode == "SEARCH") activeFilters else emptyList(),
                 )
-            }.onSuccess { res ->
                 page = targetPage
                 hasNextPage = res.hasNextPage
                 res.mangas.forEach { m ->
@@ -141,14 +145,25 @@ class SourceCatalogActivity : FragmentActivity() {
                     binding.emptyText.visibility = View.VISIBLE
                     binding.emptyText.text = "Sin resultados"
                 }
-            }.onFailure { err ->
+            } catch (e: CancellationException) {
+                // The load that replaced this one owns the progress bar now.
+                throw e
+            } catch (err: Exception) {
                 if (items.isEmpty()) {
                     binding.emptyText.visibility = View.VISIBLE
                     binding.emptyText.text = err.message ?: "Error al cargar la fuente."
                 }
             }
             binding.progress.visibility = View.GONE
-            isLoading = false
+        }
+    }
+
+    /** Search results are neither of the two catalogues. */
+    private fun showMode() {
+        when (mode) {
+            "SEARCH" -> binding.modeChips.clearCheck()
+            "LATEST" -> binding.modeChips.check(R.id.chip_latest)
+            else -> binding.modeChips.check(R.id.chip_popular)
         }
     }
 
