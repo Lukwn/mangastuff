@@ -61,6 +61,47 @@ export function availableLanguages(sources: readonly SourceItemFragment[]): stri
     .sort((a, b) => languageLabel(a).localeCompare(languageLabel(b)));
 }
 
+/** The first language of `wanted` that is on offer; a regional one also accepts its base. */
+export function pickLanguage(offered: readonly string[], wanted: readonly string[]): string | undefined {
+  const base = (lang: string) => lang.toLowerCase().split('-')[0];
+  for (const lang of wanted) {
+    const match =
+      offered.find((item) => item.toLowerCase() === lang.toLowerCase()) ??
+      offered.find((item) => item.toLowerCase() === base(lang)) ??
+      offered.find((item) => base(item) === base(lang));
+    if (match) return match;
+  }
+  return offered[0];
+}
+
+/**
+ * An extension may install the same site once per language (MangaDex: 62), and all of them
+ * find the same manga: keeps one of each, in the first language of `wanted` that it has.
+ * `languages` are those there was a choice of.
+ */
+export function onePerSite(
+  sources: readonly SourceItemFragment[],
+  wanted: readonly string[],
+): { sources: SourceItemFragment[]; languages: string[] } {
+  // The icon belongs to the extension: two of them may have sources with the same name.
+  const sites = new Map<string, SourceItemFragment[]>();
+  for (const source of sources) {
+    const key = `${source.iconUrl} ${source.name}`;
+    sites.set(key, [...(sites.get(key) ?? []), source]);
+  }
+  const languages = new Set<string>();
+  const chosen = [...sites.values()].map((site) => {
+    const offered = site.map((source) => source.lang);
+    if (site.length > 1) for (const lang of offered) languages.add(lang);
+    const lang = pickLanguage(offered, wanted);
+    return site.find((source) => source.lang === lang)!;
+  });
+  return {
+    sources: chosen,
+    languages: [...languages].sort((a, b) => languageLabel(a).localeCompare(languageLabel(b))),
+  };
+}
+
 /** Catalog result lists may repeat a manga across pages: keep the first occurrence. */
 export function dedupeById<T extends { id: number }>(items: readonly T[]): T[] {
   const seen = new Set<number>();

@@ -9,11 +9,14 @@ interface BrowseSettingsState {
   lastSourceId: string | null;
   pinnedSourceIds: string[];
   globalSearchScope: GlobalSearchScope;
+  /** For sites with a source per language; null = that of the browser. */
+  searchLanguage: string | null;
   toggleLanguage: (lang: string, allLanguages: readonly string[]) => void;
   showAllLanguages: () => void;
   setLastSourceId: (sourceId: string) => void;
   togglePinnedSource: (sourceId: string) => void;
   setGlobalSearchScope: (scope: GlobalSearchScope) => void;
+  setSearchLanguage: (lang: string) => void;
 }
 
 export const useBrowseSettings = create<BrowseSettingsState>()(
@@ -23,6 +26,7 @@ export const useBrowseSettings = create<BrowseSettingsState>()(
       lastSourceId: null,
       pinnedSourceIds: [],
       globalSearchScope: 'all',
+      searchLanguage: null,
       toggleLanguage: (lang, allLanguages) =>
         set((state) => {
           // From "all", picking a language shows only that one.
@@ -46,6 +50,7 @@ export const useBrowseSettings = create<BrowseSettingsState>()(
           };
         }),
       setGlobalSearchScope: (globalSearchScope) => set({ globalSearchScope }),
+      setSearchLanguage: (searchLanguage) => set({ searchLanguage }),
     }),
     {
       name: 'lector.browse-settings',

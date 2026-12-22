@@ -15,7 +15,7 @@ import { type SourceManga, type SourcePage, sourceSearchPreviewQueryOptions, sou
 import { useBrowseSettings } from './browse-settings';
 import { SearchForm } from './search-form';
 import { SourceIcon } from './source-icon';
-import { groupSourcesByLanguage, languageLabel } from './source-utils';
+import { groupSourcesByLanguage, languageLabel, onePerSite, pickLanguage } from './source-utils';
 
 function readAltTitles(state: unknown): string[] {
   if (typeof state !== 'object' || state === null || !('altTitles' in state)) return [];
@@ -25,7 +25,7 @@ function readAltTitles(state: unknown): string[] {
 }
 
 /**
- * Searches every installed source (or only pinned ones) at once. Hits float to the top
+ * Searches every installed site (or only pinned sources) at once. Hits float to the top
  * while empty/errored sources fold cleanly into a collapsible section at the bottom.
  * With `?migrar=<mangaId>`, choosing a result moves that manga's progress to it.
  */
@@ -46,9 +46,20 @@ export function GlobalSearchPage() {
   const globalSearchScope = useBrowseSettings((state) => state.globalSearchScope);
   const setGlobalSearchScope = useBrowseSettings((state) => state.setGlobalSearchScope);
 
-  const allLanguageSources = useMemo(
-    () => groupSourcesByLanguage(sources.data ?? [], languages).flatMap((group) => group.sources),
-    [sources.data, languages],
+  const searchLanguage = useBrowseSettings((state) => state.searchLanguage);
+  const setSearchLanguage = useBrowseSettings((state) => state.setSearchLanguage);
+
+  const wantedLanguages = useMemo(
+    () => [...(searchLanguage ? [searchLanguage] : []), ...navigator.languages, 'en', 'all'],
+    [searchLanguage],
+  );
+  const { sources: allSites, languages: siteLanguages } = useMemo(
+    () =>
+      onePerSite(
+        groupSourcesByLanguage(sources.data ?? [], languages).flatMap((group) => group.sources),
+        wantedLanguages,
+      ),
+    [sources.data, languages, wantedLanguages],
   );
   const pinnedSources = useMemo(() => {
     const pinnedSet = new Set(pinnedSourceIds);
@@ -58,7 +69,7 @@ export function GlobalSearchPage() {
   }, [sources.data, pinnedSourceIds]);
 
   const activeScope = pinnedSources.length > 0 ? globalSearchScope : 'all';
-  const searched = activeScope === 'pinned' ? pinnedSources : allLanguageSources;
+  const searched = activeScope === 'pinned' ? pinnedSources : allSites;
 
   return (
     <section className="space-y-6">
@@ -98,9 +109,26 @@ export function GlobalSearchPage() {
               Solo fijadas ({pinnedSources.length})
             </FilterChip>
             <FilterChip active={activeScope === 'all'} onClick={() => setGlobalSearchScope('all')}>
-              Todas ({allLanguageSources.length})
+              Todas ({allSites.length})
             </FilterChip>
           </div>
+        )}
+
+        {activeScope === 'all' && siteLanguages.length > 1 && (
+          <label className="flex w-fit items-center gap-3 text-sm font-medium text-muted">
+            Idioma
+            <select
+              value={pickLanguage(siteLanguages, wantedLanguages)}
+              onChange={(event) => setSearchLanguage(event.target.value)}
+              className="field select w-auto max-w-60"
+            >
+              {siteLanguages.map((lang) => (
+                <option key={lang} value={lang}>
+                  {languageLabel(lang)}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
 
         {altTitles.length > 1 && (
