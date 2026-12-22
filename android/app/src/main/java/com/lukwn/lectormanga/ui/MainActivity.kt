@@ -12,6 +12,7 @@ import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.databinding.ActivityMainBinding
 import com.lukwn.lectormanga.ui.auth.LoginActivity
 import com.lukwn.lectormanga.ui.browse.BrowseFragment
+import com.lukwn.lectormanga.ui.common.UpdateDialogHelper
 import com.lukwn.lectormanga.ui.downloads.DownloadsFragment
 import com.lukwn.lectormanga.ui.home.HomeFragment
 import com.lukwn.lectormanga.ui.library.LibraryFragment
@@ -64,6 +65,30 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+
+        maybeCheckForUpdatesSilently()
+    }
+
+    private fun maybeCheckForUpdatesSilently() {
+        val prefs = container.prefs
+        if (prefs.offlineMode) return
+        val now = System.currentTimeMillis()
+        if (now - prefs.lastUpdateCheckMs < AUTO_UPDATE_INTERVAL_MS) return
+
+        lifecycleScope.launch {
+            val release = runCatching { container.appUpdater.checkLatestRelease() }.getOrNull() ?: return@launch
+            prefs.lastUpdateCheckMs = System.currentTimeMillis()
+            if (container.appUpdater.isUpdateAvailable(release) && prefs.dismissedUpdateTag != release.tagName) {
+                UpdateDialogHelper.showUpdateDialog(
+                    activity = this@MainActivity,
+                    scope = lifecycleScope,
+                    updater = container.appUpdater,
+                    prefs = prefs,
+                    release = release,
+                    allowDismissTag = true,
+                )
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -98,5 +123,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val KEY_TAB = "active_tab"
+        private const val AUTO_UPDATE_INTERVAL_MS = 6L * 60L * 60L * 1000L
     }
 }

@@ -9,6 +9,7 @@ import com.lukwn.lectormanga.data.network.SuwayomiGraphQlClient
 import com.lukwn.lectormanga.data.network.SuwayomiHttpClient
 import com.lukwn.lectormanga.data.prefs.AppPrefs
 import com.lukwn.lectormanga.data.storage.SafStorageManager
+import com.lukwn.lectormanga.data.update.AppUpdater
 
 class AppContainer(context: Context) {
     val prefs = AppPrefs(context)
@@ -19,4 +20,5 @@ class AppContainer(context: Context) {
     val aniListApi = AniListApi(httpClient.plainClient)
     val safStorage = SafStorageManager(context, prefs)
     val downloadManager = LocalDownloadManager(context, db, safStorage)
+    val appUpdater = AppUpdater(context, httpClient.plainClient)
 }

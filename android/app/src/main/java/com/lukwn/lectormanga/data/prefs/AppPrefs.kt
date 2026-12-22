@@ -113,6 +113,18 @@ class AppPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_MANGA_HIDE_READ, value).apply()
         }
 
+    var lastUpdateCheckMs: Long
+        get() = prefs.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_LAST_UPDATE_CHECK_MS, value).apply()
+        }
+
+    var dismissedUpdateTag: String?
+        get() = prefs.getString(KEY_DISMISSED_UPDATE_TAG, null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            prefs.edit().putString(KEY_DISMISSED_UPDATE_TAG, value).apply()
+        }
+
     var readerSettings: ReaderSettingsState
         get() {
             val raw = prefs.getString(KEY_READER_SETTINGS, null) ?: return ReaderSettingsState()
@@ -197,6 +209,8 @@ class AppPrefs(context: Context) {
         private const val KEY_MANGA_NEWEST_FIRST = "manga_newest_first"
         private const val KEY_MANGA_HIDE_READ = "manga_hide_read"
         private const val KEY_READER_SETTINGS = "reader_settings"
+        private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
+        private const val KEY_DISMISSED_UPDATE_TAG = "dismissed_update_tag"
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

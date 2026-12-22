@@ -19,6 +19,7 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.databinding.FragmentSettingsBinding
 import com.lukwn.lectormanga.ui.auth.LoginActivity
+import com.lukwn.lectormanga.ui.common.UpdateDialogHelper
 import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
 import java.io.File
 import kotlinx.coroutines.launch
@@ -76,6 +77,8 @@ class SettingsFragment : Fragment() {
                 .show(childFragmentManager, "reader_defaults")
         }
 
+        binding.btnCheckUpdate.setOnClickListener { checkForUpdates() }
+
         binding.btnClearCache.setOnClickListener {
             Coil.imageLoader(requireContext()).memoryCache?.clear()
             Coil.imageLoader(requireContext()).diskCache?.clear()
@@ -102,7 +105,51 @@ class SettingsFragment : Fragment() {
         val user = container.prefs.username ?: "Sin sesión"
         val mode = if (container.prefs.offlineMode) " (modo sin conexión)" else ""
         binding.serverInfoText.text = "${container.prefs.serverUrl}\nUsuario: $user$mode"
-        binding.versionText.text = "App v${BuildConfig.VERSION_NAME}"
+        binding.versionText.text = "App v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+    }
+
+    private fun checkForUpdates() {
+        val btn = binding.btnCheckUpdate
+        btn.isEnabled = false
+        btn.text = "Comprobando…"
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching { container.appUpdater.checkLatestRelease() }
+                .onSuccess { release ->
+                    if (_binding == null) return@onSuccess
+                    container.prefs.lastUpdateCheckMs = System.currentTimeMillis()
+                    when {
+                        release == null -> {
+                            Toast.makeText(requireContext(), R.string.update_none_published, Toast.LENGTH_SHORT).show()
+                        }
+                        container.appUpdater.isUpdateAvailable(release) -> {
+                            UpdateDialogHelper.showUpdateDialog(
+                                activity = requireActivity(),
+                                scope = viewLifecycleOwner.lifecycleScope,
+                                updater = container.appUpdater,
+                                prefs = container.prefs,
+                                release = release,
+                                allowDismissTag = false,
+                            )
+                        }
+                        else -> {
+                            Toast.makeText(
+                                requireContext(),
+                                "${getString(R.string.update_up_to_date)} (v${BuildConfig.VERSION_NAME})",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                }
+                .onFailure { err ->
+                    if (_binding != null) {
+                        Toast.makeText(requireContext(), "No se pudo comprobar: ${err.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            if (_binding != null) {
+                btn.isEnabled = true
+                btn.setText(R.string.settings_check_update)
+            }
+        }
     }
 
     private fun showChangePasswordDialog() {

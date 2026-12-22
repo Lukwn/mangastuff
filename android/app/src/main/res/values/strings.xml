@@ -99,6 +99,17 @@
     <string name="settings_reader">Lector (por defecto)</string>
     <string name="settings_cache">Caché e información</string>
     <string name="settings_clear_cache">Limpiar caché temporal</string>
+    <string name="settings_check_update">Buscar actualización</string>
+    <string name="update_available_title">Actualización disponible</string>
+    <string name="update_download_install">Descargar e instalar</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_skip_version">Ignorar</string>
+    <string name="update_downloading_title">Descargando actualización</string>
+    <string name="update_up_to_date">Ya tienes la última versión</string>
+    <string name="update_none_published">Aún no hay versiones publicadas en GitHub Releases</string>
+    <string name="update_permission_title">Permiso para instalar</string>
+    <string name="update_permission_message">Para actualizar desde la app, activa «Permitir desde esta fuente» para Lector Manga y vuelve a pulsar «Descargar e instalar».</string>
+    <string name="update_open_settings">Abrir ajustes</string>
     <string name="settings_version">Versión de la app</string>
     <string name="settings_server_version">Suwayomi-Server</string>
 

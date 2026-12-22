@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,20 +15,29 @@ android {
         applicationId = "com.lukwn.lectormanga"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull()
+            ?: System.getenv("APP_VERSION_CODE")?.toIntOrNull()
+            ?: 2
+        versionName = (project.findProperty("versionName") as String?)
+            ?: System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() }
+            ?: "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
-        val keystorePath = System.getenv("KEYSTORE_PATH")
+        val localPropsFile = rootProject.file("keystore.properties")
+        val localProps = Properties().apply {
+            if (localPropsFile.exists()) localPropsFile.inputStream().use(::load)
+        }
+        val keystorePath = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+            ?: localProps.getProperty("storeFile")?.takeIf { it.isNotBlank() }
         if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
             create("release") {
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: localProps.getProperty("storePassword")
+                keyAlias = System.getenv("KEY_ALIAS") ?: localProps.getProperty("keyAlias")
+                keyPassword = System.getenv("KEY_PASSWORD") ?: localProps.getProperty("keyPassword")
             }
         }
     }
