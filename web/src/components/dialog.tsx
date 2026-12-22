@@ -1,5 +1,4 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react';
-import { liquidGlass } from '../lib/liquid-glass';
 import { Icon } from './icon';
 import { iconButtonClass } from './styles';
 
@@ -41,7 +40,6 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-    return liquidGlass(dialog);
   }, []);
 
   return (
@@ -55,13 +53,13 @@ export function Dialog({
         if (event.target === ref.current && !locked) onClose(); // backdrop click
       }}
       aria-labelledby={titleId}
-      className="sheet glass glass-thick"
+      className="sheet"
       style={width ? ({ '--sheet-width': width } as React.CSSProperties) : undefined}
     >
       <div className="relative flex max-h-[inherit] flex-col">
         {!hero && (
-          <div className="px-5 pt-5 pr-16 pb-4">
-            <h2 id={titleId} className="title text-[2.5rem] text-balance">
+          <div className="px-5 pt-6 pr-18 pb-5 sm:px-7">
+            <h2 id={titleId} className="title text-[3.25rem] text-balance">
               {title}
             </h2>
             {description && <p className="mt-2 text-sm text-muted">{description}</p>}
@@ -72,15 +70,15 @@ export function Dialog({
           onClick={onClose}
           disabled={locked}
           aria-label="Cerrar"
-          className={iconButtonClass(hero ? 'glass' : 'ghost', 'absolute top-3 right-3 z-10 size-10 rounded-full')}
+          className={iconButtonClass(hero ? 'ink' : 'ghost', 'absolute top-0 right-0 z-10 size-14')}
         >
           <Icon name="close" />
         </button>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {hero?.(titleId)}
-          <div className="px-5 pb-5">{children}</div>
+          <div className="px-5 pb-6 sm:px-7">{children}</div>
         </div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        {footer && <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3 sm:px-7">{footer}</div>}
       </div>
     </dialog>
   );

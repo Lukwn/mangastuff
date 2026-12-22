@@ -111,7 +111,7 @@ function Badge({
     danger: 'bg-danger/12 text-danger',
   }[tone];
   return (
-    <span title={title} className={`rounded-md px-1.5 text-[0.6875rem] leading-4.5 font-semibold ${colors}`}>
+    <span title={title} className={`px-1.5 text-[0.6875rem] leading-4.5 font-semibold ${colors}`}>
       {children}
     </span>
   );

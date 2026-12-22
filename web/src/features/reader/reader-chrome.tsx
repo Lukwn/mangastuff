@@ -2,7 +2,6 @@ import { type PointerEvent, useMemo } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../components/icon';
 import { iconButtonClass } from '../../components/styles';
-import { liquidGlass } from '../../lib/liquid-glass';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import { rangeFill } from './range-fill';
 import { ReaderSettingsPanel } from './reader-settings-panel';
@@ -32,15 +31,11 @@ interface ReaderChromeProps {
 
 const BAR = 'pointer-events-none fixed inset-x-0 z-20 text-white';
 
-/**
- * Pane of the controls, darker than elsewhere: under it there is usually white paper. Each
- * one fades by itself, because glass shows nothing inside a parent that is not opaque.
- */
-const PANE =
-  'glass relative rounded-full [--glass-blur:9px] [--glass-tint:rgb(12_12_12/0.62)] transition-[opacity,translate] duration-350 ease-out';
-
-const paneClass = (visible: boolean, away: string) =>
-  `${PANE} ${visible ? 'pointer-events-auto' : `pointer-events-none opacity-0 ${away}`}`;
+/** Blocks of ink cut out of the page: two at the top corners and a strip along the bottom. */
+const blockClass = (visible: boolean, away: string) =>
+  `bg-ground transition-[opacity,translate] duration-300 ease-out ${
+    visible ? 'pointer-events-auto' : `pointer-events-none opacity-0 ${away}`
+  }`;
 
 /** Pointer use of a control drops its focus, so Space / arrows go back to the reader. */
 const blurAfterPointer = (event: PointerEvent<HTMLElement>) => event.currentTarget.blur();
@@ -63,7 +58,7 @@ export function ReaderChrome({
   onSelectChapter,
   onInteract,
 }: ReaderChromeProps) {
-  const top = paneClass(visible, '-translate-y-full');
+  const top = `${blockClass(visible, '-translate-y-full')} h-[calc(4.25rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)]`;
   const pageLabel =
     pageCount === 0
       ? '—'
@@ -79,38 +74,35 @@ export function ReaderChrome({
 
   return (
     <>
-      <header
-        className={`${BAR} top-0`}
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
-        onPointerDown={onInteract}
-      >
-        <div className="flex items-center justify-between gap-2 px-2 pt-2 sm:gap-3 sm:px-4 sm:pt-4">
-          <Link
-            ref={liquidGlass}
-            to={`/manga/${mangaId}`}
-            aria-label="Volver a la ficha"
-            className={`flex size-13 shrink-0 items-center justify-center hover:text-obi ${top}`}
-          >
-            <Icon name="back" />
-          </Link>
-          <div ref={liquidGlass} className={`min-w-0 px-5 py-2 text-center ${top}`}>
-            <p className="truncate px-1 text-[0.9375rem] leading-tight font-bold">{mangaTitle}</p>
-            <select
-              aria-label="Capítulo"
-              value={chapter.id}
-              onChange={(event) => {
-                const target = orderedChapters.find((item) => item.id === Number(event.target.value));
-                if (target && target.id !== chapter.id) onSelectChapter(target);
-              }}
-              className="select max-w-full truncate bg-transparent bg-position-[right_0.25rem_center] py-0.5 pr-6 pl-1 text-[0.8125rem] text-soft hover:text-white"
+      <header className={`${BAR} top-0`} onPointerDown={onInteract}>
+        <div className="flex justify-between">
+          <div className={`flex min-w-0 items-center pr-5 max-sm:flex-1 sm:pr-8 ${top}`}>
+            <Link
+              to={`/manga/${mangaId}`}
+              aria-label="Volver a la ficha"
+              className="flex h-full w-14 shrink-0 items-center justify-center hover:text-obi sm:w-17"
             >
-              {orderedChapters.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                  {item.isRead && item.id !== chapter.id ? ' ✓' : ''}
-                </option>
-              ))}
-            </select>
+              <Icon name="back" />
+            </Link>
+            <div className="min-w-0">
+              <p className="title truncate pt-1 text-[1.625rem] leading-none sm:text-[1.75rem]">{mangaTitle}</p>
+              <select
+                aria-label="Capítulo"
+                value={chapter.id}
+                onChange={(event) => {
+                  const target = orderedChapters.find((item) => item.id === Number(event.target.value));
+                  if (target && target.id !== chapter.id) onSelectChapter(target);
+                }}
+                className="select max-w-full truncate bg-transparent bg-position-[right_0.25rem_center] py-0.5 pr-6 text-[0.8125rem] text-soft hover:text-white"
+              >
+                {orderedChapters.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                    {item.isRead && item.id !== chapter.id ? ' ✓' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <button
             type="button"
@@ -123,32 +115,23 @@ export function ReaderChrome({
               // turning the page. Keyboard activation (detail 0) keeps it.
               if (event.detail > 0) event.currentTarget.blur();
             }}
-            ref={liquidGlass}
-            className={`flex size-13 shrink-0 items-center justify-center hover:text-obi ${top}`}
+            className={`flex w-14 shrink-0 items-center justify-center hover:text-obi sm:w-17 ${top}`}
           >
             <Icon name={settingsOpen ? 'close' : 'tune'} />
           </button>
         </div>
         {settingsOpen && (
-          <div
-            ref={liquidGlass}
-            className="glass glass-thick pointer-events-auto absolute inset-x-2 [--glass-tint:rgb(16_16_16/0.84)] top-[calc(4.25rem+env(safe-area-inset-top))] rounded-[1.75rem] transition-[opacity,scale] duration-350 ease-spring sm:top-20 sm:right-4 sm:left-auto sm:w-96 sm:origin-top-right starting:scale-90 starting:opacity-0"
-          >
-            <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain rounded-[inherit] p-5">
+          <div className="pointer-events-auto absolute top-full right-0 w-full bg-ground transition-[opacity,translate] duration-200 ease-out sm:w-104 starting:-translate-y-3 starting:opacity-0">
+            <div className="max-h-[calc(100dvh-8.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain p-5 sm:p-6">
               <ReaderSettingsPanel mangaId={mangaId} />
             </div>
           </div>
         )}
       </header>
 
-      <footer
-        className={`${BAR} bottom-0 px-2 sm:px-4`}
-        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
-        onPointerDown={onInteract}
-      >
+      <footer className={`${BAR} bottom-0`} onPointerDown={onInteract}>
         <div
-          ref={liquidGlass}
-          className={`mx-auto flex max-w-3xl items-center gap-2 p-1.5 sm:gap-3 ${paneClass(visible, 'translate-y-full')} ${rtl ? 'flex-row-reverse' : ''}`}
+          className={`flex h-[calc(4.25rem+env(safe-area-inset-bottom))] items-center gap-2 px-2 pb-[env(safe-area-inset-bottom)] sm:gap-5 sm:px-4 ${blockClass(visible, 'translate-y-full')} ${rtl ? 'flex-row-reverse' : ''}`}
         >
           <ChapterLink mangaId={mangaId} chapter={previous} label="Anterior" icon={rtl ? 'right' : 'left'} />
           <div className={`flex min-w-0 flex-1 items-center gap-3 sm:gap-4 ${rtl ? 'flex-row-reverse' : ''}`}>
@@ -165,7 +148,7 @@ export function ReaderChrome({
               className="range min-w-0 flex-1"
               style={rangeFill(currentPage, 0, pageCount - 1, rtl)}
             />
-            <span className="shrink-0 text-sm font-semibold tabular-nums" data-testid="page-indicator">
+            <span className="title shrink-0 text-2xl tabular-nums" data-testid="page-indicator">
               {pageLabel}
             </span>
           </div>
@@ -188,7 +171,7 @@ function ChapterLink({
   /** The side it is on, which depends on the reading direction. */
   icon: 'left' | 'right';
 }) {
-  const className = iconButtonClass('ghost', `h-11 min-w-11 text-white hover:bg-white/14 gap-1 text-sm sm:px-4 ${icon === 'right' ? 'flex-row-reverse' : ''}`);
+  const className = iconButtonClass('ghost', `h-11 min-w-11 text-white hover:bg-transparent hover:text-obi gap-1 text-sm sm:px-4 ${icon === 'right' ? 'flex-row-reverse' : ''}`);
   const content = (
     <>
       <Icon name={icon} />

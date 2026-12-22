@@ -57,7 +57,7 @@ function StoreRow({ store }: { store: ExtensionStoreItemFragment }) {
 
   return (
     <li data-testid="store-row" className="flex items-center gap-3 py-1.5">
-      <span className="shrink-0 rounded-md bg-raised px-2 py-1 text-xs font-bold text-soft">{store.badgeLabel}</span>
+      <span className="shrink-0 bg-raised px-2 py-1 text-xs font-bold text-soft">{store.badgeLabel}</span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">
           {store.contactWebsite ? (

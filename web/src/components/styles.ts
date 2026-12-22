@@ -1,6 +1,6 @@
 // Class lists shared by <button>, <Link> and <a>, which cannot share a component.
 
-export type ButtonVariant = 'primary' | 'secondary' | 'glass' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ink' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BASE =
@@ -10,7 +10,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-fg text-ground hover:bg-obi',
   secondary: 'bg-raised text-soft hover:bg-hover hover:text-fg',
   /** Over artwork. */
-  glass: 'glass-control text-white hover:bg-white/25',
+  ink: 'bg-ground text-fg hover:bg-obi hover:text-ground',
   ghost: 'text-muted hover:bg-raised hover:text-fg',
   danger: 'bg-danger/12 text-danger hover:bg-danger/22',
 };

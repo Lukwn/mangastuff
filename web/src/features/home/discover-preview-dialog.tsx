@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Dialog } from '../../components/dialog';
 import { ErrorText } from '../../components/feedback';
 import { Icon } from '../../components/icon';
-import { MangaCover } from '../../components/manga-cover';
+import { InkTitle } from '../../components/ink-title';
 import { TEXT_LINK, buttonClass, chipClass } from '../../components/styles';
 import type { LibraryManga } from '../library/library-utils';
 import type { DiscoverMedia } from './anilist-client';
@@ -66,27 +66,21 @@ export function DiscoverPreviewDialog({
       width="42rem"
       onClose={onClose}
       hero={(titleId) => (
-        <div className="relative isolate flex min-h-52 items-end px-5 pt-20 pb-5 sm:min-h-64">
-          <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
+        <div className="pb-6">
+          <div className="h-56 bg-raised sm:h-72">
             <img
-              src={media.bannerImage ?? media.coverImage.large ?? ''}
+              src={media.bannerImage ?? media.coverImage.extraLarge ?? media.coverImage.large ?? ''}
               alt=""
-              className={`h-full w-full object-cover ${media.bannerImage ? '' : 'scale-125 opacity-60 blur-2xl'}`}
+              className={`h-full w-full object-cover ${media.bannerImage ? '' : 'object-[50%_25%]'}`}
             />
-            <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/55 to-black/10" />
           </div>
-          <div className="flex w-full items-end gap-4 sm:gap-5">
-            <MangaCover
-              title={title}
-              thumbnailUrl={media.coverImage.extraLarge ?? media.coverImage.large}
-              alt={`Portada de ${title}`}
-              eager
-              className="w-26 shrink-0 sm:w-32"
-            />
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <h2 id={titleId} className="title line-clamp-3 pb-[0.12em] text-5xl text-balance sm:text-6xl">
+          <div className="relative ps-(--edge-start) pe-(--edge-end)">
+            <div className="-mt-16 sm:-mt-20">
+              <InkTitle as="h2" id={titleId} className="[--title-h:12rem] [--title-max:6rem] sm:[--title-h:15rem] sm:[--title-max:8.5rem]">
                 {title}
-              </h2>
+              </InkTitle>
+            </div>
+            <div className="mt-1 space-y-1.5">
               {secondaryTitle && (
                 <p className="truncate text-sm text-soft" title={secondaryTitle}>
                   {secondaryTitle}
@@ -99,7 +93,7 @@ export function DiscoverPreviewDialog({
                     {media.averageScore}%
                   </span>
                 )}
-                {metadata.join(' · ')}
+                {metadata.join(', ')}
               </p>
               {libraryMatch && (
                 <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-ok">
@@ -218,7 +212,7 @@ export function DiscoverPreviewDialog({
         {onSelectMedia && similar.length > 0 && (
           <div className="space-y-2">
             <h3 className="text-sm font-bold">Similares</h3>
-            <ul className="no-scrollbar -mx-5 flex gap-3 overflow-x-auto px-5 pt-1 pb-1">
+            <ul className="no-scrollbar bleed flex gap-3 overflow-x-auto pt-1 pb-1">
               {similar.map((rec) => (
                 <li key={rec.id} className="w-24 shrink-0 sm:w-28">
                   <DiscoverCard media={rec} showOriginBadge={false} inLibrary={false} onSelect={onSelectMedia} />

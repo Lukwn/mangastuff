@@ -54,8 +54,8 @@ function Arrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => void 
       tabIndex={-1}
       aria-hidden="true"
       onClick={onClick}
-      className={`glass-control absolute top-[calc(50%-3.25rem)] z-10 hidden size-12 items-center justify-center rounded-full text-white opacity-0 transition-[opacity,background-color,scale] duration-200 group-hover/shelf:opacity-100 hover:bg-white/25 active:scale-90 pointer-fine:flex ${
-        side === 'left' ? '-left-4' : '-right-4'
+      className={`absolute top-[calc(50%-3.25rem)] z-10 hidden h-20 w-12 items-center justify-center bg-ground text-fg opacity-0 transition-[opacity,background-color,color] duration-150 group-hover/shelf:opacity-100 hover:bg-obi hover:text-ground pointer-fine:flex ${
+        side === 'left' ? '-left-(--edge-start)' : '-right-(--edge-end)'
       }`}
     >
       <Icon name={side} className="size-6" />

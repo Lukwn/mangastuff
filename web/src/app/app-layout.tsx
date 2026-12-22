@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
-import { Dialog } from '../components/dialog';
+import { NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { AccountDialog } from '../features/auth/account-dialog';
 import { downloadStatusQueryOptions } from '../features/downloads/download-queries';
 import { SearchOverlay } from '../features/search/search-overlay';
@@ -10,6 +9,7 @@ import { AboutServerDocument } from '../graphql/generated/graphql';
 import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
 import { queryKeys } from '../lib/query-keys';
+import { IndexButton, IndexLink, IndexPanel } from './index-panel';
 
 interface NavItem {
   to: string;
@@ -89,40 +89,33 @@ export function AppLayout() {
 
       {search !== null && <SearchOverlay initial={search} onClose={() => setSearch(null)} />}
       {menuOpen && (
-        <Dialog title="Más" onClose={() => setMenuOpen(false)}>
-          <ul>
-            {[DOWNLOADS, ...OTHER_ITEMS].map((item) => (
-              <li key={item.to} className={`border-t border-line ${item === DOWNLOADS ? 'sm:hidden' : ''}`}>
-                <Link to={item.to} onClick={() => setMenuOpen(false)} className={MENU_ROW}>
-                  {item.label}
-                  {item === DOWNLOADS && queueCount > 0 && <Badge>{queueCount}</Badge>}
-                </Link>
-              </li>
-            ))}
-            {hasSession && (
-              <li className="border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setAccountOpen(true);
-                  }}
-                  className={MENU_ROW}
-                >
-                  Mi cuenta
-                </button>
-              </li>
-            )}
-          </ul>
-          {serverLabel && <p className="border-t border-line pt-4 text-xs text-faint">{serverLabel}</p>}
-        </Dialog>
+        <IndexPanel note={serverLabel} onClose={() => setMenuOpen(false)}>
+          {[DOWNLOADS, ...OTHER_ITEMS].map((item) => (
+            <li key={item.to} className={item === DOWNLOADS ? 'sm:hidden' : ''}>
+              <IndexLink to={item.to} onClick={() => setMenuOpen(false)}>
+                {item.label}
+                {item === DOWNLOADS && queueCount > 0 && <Badge>{queueCount}</Badge>}
+              </IndexLink>
+            </li>
+          ))}
+          {hasSession && (
+            <li>
+              <IndexButton
+                onClick={() => {
+                  setMenuOpen(false);
+                  setAccountOpen(true);
+                }}
+              >
+                Mi cuenta
+              </IndexButton>
+            </li>
+          )}
+        </IndexPanel>
       )}
       {accountOpen && <AccountDialog onClose={() => setAccountOpen(false)} />}
     </div>
   );
 }
-
-const MENU_ROW = 'flex h-14 w-full items-center gap-3 text-left text-lg font-bold transition-colors hover:text-obi';
 
 function itemClass(active: boolean): string {
   return `title relative flex min-w-0 items-center justify-center gap-2 border-y-4 border-transparent text-[1.375rem] transition-colors duration-150 sm:text-[1.75rem] ${

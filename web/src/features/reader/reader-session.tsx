@@ -242,7 +242,7 @@ export function ReaderSession({
       {!chrome.visible && showPageNumber && pages.length > 0 && (
         <span
           aria-hidden="true"
-          className="pointer-events-none fixed right-3 bottom-3 z-10 rounded-full bg-black/75 px-3 py-1 text-xs font-semibold tabular-nums text-soft"
+          className="pointer-events-none title fixed right-0 bottom-0 z-10 bg-ground px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-xl tabular-nums text-fg"
         >
           {floatingPageLabel}
         </span>
@@ -251,7 +251,7 @@ export function ReaderSession({
         <p
           key={modeToast.id}
           role="status"
-          className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 glass rounded-full px-5 py-2.5 text-sm font-semibold text-fg [--glass-tint:rgb(12_12_12/0.62)]"
+          className="pointer-events-none title fixed top-1/2 left-1/2 z-30 -translate-1/2 bg-ground px-7 py-5 text-center text-6xl text-fg"
         >
           {READING_MODE_LABELS[modeToast.mode]}
         </p>

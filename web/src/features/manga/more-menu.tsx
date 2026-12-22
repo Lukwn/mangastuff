@@ -1,7 +1,6 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/icon';
 import { iconButtonClass } from '../../components/styles';
-import { liquidGlass } from '../../lib/liquid-glass';
 
 /** What is not done every day, behind three dots. `children` gets how to close it. */
 export function MoreMenu({ children }: { children: (close: () => void) => ReactNode }) {
@@ -30,11 +29,6 @@ export function MoreMenu({ children }: { children: (close: () => void) => ReactN
     };
   }, [open]);
 
-  const glassMenu = useCallback((element: HTMLDivElement | null) => {
-    menuRef.current = element;
-    return liquidGlass(element);
-  }, []);
-
   return (
     <div ref={ref} className="relative">
       <button
@@ -50,10 +44,10 @@ export function MoreMenu({ children }: { children: (close: () => void) => ReactN
       </button>
       {open && (
         <div
-          ref={glassMenu}
-          className="glass glass-thick absolute top-full right-0 z-15 mt-2 w-68 scroll-mb-28 rounded-3xl py-2.5 md:right-auto md:left-0"
+          ref={menuRef}
+          className="absolute top-full right-0 z-15 mt-2 w-72 scroll-mb-24 bg-fg py-2 text-ground md:right-auto md:left-0"
         >
-          <ul className="relative">{children(() => setOpen(false))}</ul>
+          <ul>{children(() => setOpen(false))}</ul>
         </div>
       )}
     </div>
@@ -61,4 +55,4 @@ export function MoreMenu({ children }: { children: (close: () => void) => ReactN
 }
 
 export const MENU_ITEM =
-  'flex min-h-11 w-full items-center px-6 text-left font-semibold transition-colors hover:bg-white/12 disabled:opacity-50';
+  'flex min-h-11 w-full items-center px-5 text-left font-semibold hover:bg-obi focus-visible:-outline-offset-2 focus-visible:outline-ground disabled:opacity-50';

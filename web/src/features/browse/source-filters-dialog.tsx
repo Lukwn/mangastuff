@@ -172,7 +172,7 @@ function LeafFilterControl({
         >
           <span
             aria-hidden="true"
-            className={`flex size-5 shrink-0 items-center justify-center rounded-md border-[1.5px] ${look.className}`}
+            className={`flex size-5 shrink-0 items-center justify-center border-[1.5px] ${look.className}`}
           >
             {look.icon && <Icon name={look.icon} className="size-3.5" />}
           </span>

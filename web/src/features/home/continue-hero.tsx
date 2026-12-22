@@ -46,7 +46,7 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
         </div>
       </Link>
 
-      <Link to={`/manga/${manga.id}`} tabIndex={-1} className="relative -mt-16 block w-full md:mt-0 md:w-[78%]">
+      <Link to={`/manga/${manga.id}`} tabIndex={-1} className="relative -mt-16 block w-full md:mt-0 md:w-[calc(100%+var(--edge-end)-44vw)]">
         <InkTitle as="h2" className="[--title-h:15rem] [--title-max:8.5rem] md:[--title-h:min(24rem,44svh)] md:[--title-max:min(19rem,34svh)]">
           {manga.title}
         </InkTitle>
