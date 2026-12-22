@@ -17,7 +17,12 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-class GraphQlException(message: String, val isUnauthorized: Boolean = false) : IOException(message)
+class GraphQlException(
+    message: String,
+    val isUnauthorized: Boolean = false,
+    /** Set when the answer was not a usable GraphQL response. */
+    val httpCode: Int? = null,
+) : IOException(message)
 
 class SuwayomiGraphQlClient(
     private val prefs: AppPrefs,
@@ -82,21 +87,21 @@ class SuwayomiGraphQlClient(
             .header("Accept", "application/graphql-response+json, application/json")
             .build()
 
-        http.plainClient.newCall(request).execute().use { res ->
+        http.serverClient.newCall(request).execute().use { res ->
             val text = res.body?.string().orEmpty()
             if (res.code == 401 || res.code == 403) {
                 throw GraphQlException("Credenciales incorrectas.", isUnauthorized = true)
             }
             // Rate limit on login attempts (see infra/caddy/Caddyfile).
             if (res.code == 429) {
-                throw GraphQlException("Demasiados intentos. Espera unos minutos y vuelve a probar.")
+                throw GraphQlException("Demasiados intentos. Espera unos minutos y vuelve a probar.", httpCode = res.code)
             }
             val root = runCatching { json.decodeFromString(JsonObject.serializer(), text) }.getOrNull()
-                ?: throw GraphQlException("Respuesta inválida del servidor (HTTP ${res.code}).")
+                ?: throw GraphQlException("Respuesta inválida del servidor (HTTP ${res.code}).", httpCode = res.code)
             if (!res.isSuccessful) {
                 val msg = extractErrorMessages(root).firstOrNull()?.let { SuwayomiAuth.conciseErrorMessage(it) }
                     ?: "Error del servidor (HTTP ${res.code})."
-                throw GraphQlException(msg)
+                throw GraphQlException(msg, httpCode = res.code)
             }
             return root
         }
@@ -109,7 +114,7 @@ class SuwayomiGraphQlClient(
             .header("Accept", "application/graphql-response+json, application/json")
             .build()
 
-        http.authClient.newCall(request).execute().use { res ->
+        http.authServerClient.newCall(request).execute().use { res ->
             val text = res.body?.string().orEmpty()
             if (res.code == 401 || res.code == 403) {
                 return RawAttempt(null, isUnauthorized = true, httpCode = res.code)

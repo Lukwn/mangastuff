@@ -65,8 +65,6 @@ class LoginActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                // Verify reachability on public aboutServer first.
-                runCatching { container.suwayomiApi.aboutServer(baseUrlOverride = serverUrl) }
                 val tokens = container.suwayomiApi.login(username, password, baseUrlOverride = serverUrl)
                 if (tokens.accessToken.isBlank() || tokens.refreshToken.isBlank()) {
                     throw IllegalStateException("El servidor no devolvió tokens de sesión.")

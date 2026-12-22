@@ -2,11 +2,13 @@ package com.lukwn.lectormanga.data.network
 
 import com.lukwn.lectormanga.data.prefs.AppPrefs
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class SuwayomiApi(
     private val prefs: AppPrefs,
@@ -29,7 +31,33 @@ class SuwayomiApi(
         ).aboutServer
     }
 
+    /**
+     * Fails unless there is a Suwayomi at [baseUrl]. A mistyped address can belong to someone
+     * else, so this runs before any password is sent.
+     */
+    private suspend fun requireSuwayomi(baseUrl: String) {
+        val name = try {
+            aboutServer(baseUrlOverride = baseUrl).name
+        } catch (e: GraphQlException) {
+            val code = e.httpCode
+            // Our own server while it restarts (Caddy answers 502), or its rate limit.
+            if (code != null && code >= 500) {
+                throw GraphQlException("El servidor no está disponible (HTTP $code). Vuelve a probar en unos minutos.", httpCode = code)
+            }
+            if (code == 429) throw e
+            null
+        } catch (_: SerializationException) {
+            null
+        }
+        if (name?.contains("suwayomi", ignoreCase = true) != true) {
+            val host = baseUrl.toHttpUrlOrNull()?.host ?: baseUrl
+            throw GraphQlException("«$host» no es un servidor de Lector Manga. Revisa la URL: no se ha enviado tu contraseña.")
+        }
+    }
+
+    /** Checks the server first: the password only leaves the device if it is a Suwayomi. */
     suspend fun login(username: String, password: String, baseUrlOverride: String? = null): LoginPayload {
+        requireSuwayomi(baseUrlOverride?.let { AppPrefs.normalizeServerUrl(it) } ?: prefs.serverUrl)
         @Serializable
         data class Resp(val login: LoginPayload)
         val vars = buildJsonObject {

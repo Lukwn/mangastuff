@@ -42,6 +42,12 @@ class SuwayomiHttpClient(
         .build()
 
     /**
+     * [plainClient] for the user's server. Its requests carry the password or the refresh
+     * token, and a redirect (307/308) would hand them to whatever host it points to.
+     */
+    val serverClient: OkHttpClient = plainClient.newBuilder().withoutRedirects().build()
+
+    /**
      * Authenticated client attaching `Authorization: Bearer <token>` on every request to the
      * user's server (never to other hosts, e.g. AniList covers) and performing single-flight token refresh on HTTP 401 (for images & downloads).
      */
@@ -80,6 +86,9 @@ class SuwayomiHttpClient(
         )
         .build()
 
+    /** [authClient] for GraphQL: like [serverClient], it never follows a redirect. */
+    val authServerClient: OkHttpClient = authClient.newBuilder().withoutRedirects().build()
+
     suspend fun ensureFreshAccessToken(): String? {
         val current = prefs.accessToken
         if (!current.isNullOrBlank() && !SuwayomiAuth.isTokenStale(current)) {
@@ -93,7 +102,7 @@ class SuwayomiHttpClient(
     }
 
     /**
-     * Single-flight refresh using `plainClient`. Transient network errors preserve the
+     * Single-flight refresh using `serverClient`. Transient network errors preserve the
      * stored refresh token so offline reading isn't wiped out.
      */
     suspend fun refreshAccessToken(): String? = refreshMutex.withLock {
@@ -122,7 +131,7 @@ class SuwayomiHttpClient(
             .build()
 
         val response = try {
-            plainClient.newCall(request).execute()
+            serverClient.newCall(request).execute()
         } catch (_: IOException) {
             return@withLock null
         }
@@ -154,6 +163,8 @@ class SuwayomiHttpClient(
             nextToken
         }
     }
+
+    private fun OkHttpClient.Builder.withoutRedirects() = followRedirects(false).followSslRedirects(false)
 
     private fun responseCount(response: Response): Int {
         var count = 1

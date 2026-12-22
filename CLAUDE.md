@@ -162,7 +162,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - `lastReadAt` solo cambia en Suwayomi al enviar `lastPageRead`, no al enviar solo `isRead`.
 - **Descargas:** un capítulo que falla no detiene la cola. Cada `.cbz` nuevo lleva `lector-manga.json`.
 - **Recuperar descargas** (`LocalLibraryImporter`): el id del capítulo del nombre del archivo se busca en el servidor; si el servidor se ha reinstalado, se busca por título y nombre; sin conexión, se usan los metadatos del propio `.cbz`. Se lanza al elegir carpeta, la primera vez que se abre Descargas con una carpeta sin revisar, y a mano. Nunca borrar registros porque la carpeta no esté accesible (microSD quitada).
-- **Red:** el token solo se envía al servidor configurado, nunca a otros hosts (portadas de AniList, GitHub). Sin URL por defecto; `http://` solo en *debug*.
+- **Red:** el token solo se envía al servidor configurado, nunca a otros hosts (portadas de AniList, GitHub). Sin URL por defecto; `http://` solo en *debug*. `login()` comprueba antes con `aboutServer` que la dirección es un Suwayomi (una URL mal escrita puede ser de otra persona) y las peticiones GraphQL no siguen redirecciones (`serverClient` / `authServerClient`).
 - Las queries van como texto en `data/network/`: tras cambiarlas o subir `SUWAYOMI_TAG`, ejecutar `pnpm check:android-graphql`.
 - **Publicar:** subir `versionCode` y `versionName`. Un push a `main` con una versión nueva **publica una Release pública**.
 

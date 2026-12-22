@@ -68,6 +68,12 @@ class FakeSuwayomi {
         val operation = Regex("""(?:query|mutation)\s+(\w+)""").find(body.getValue("query").jsonPrimitive.content)!!.groupValues[1]
         operations += operation
         val data: JsonObject = when (operation) {
+            "AboutServer" -> buildJsonObject {
+                put("aboutServer", buildJsonObject { put("name", "Suwayomi-Server"); put("version", "v2") })
+            }
+            "Login" -> buildJsonObject {
+                put("login", buildJsonObject { put("accessToken", "access"); put("refreshToken", "refresh") })
+            }
             "ChaptersByIds" -> {
                 val ids = vars.getValue("ids").jsonArray.map { it.jsonPrimitive.int }
                 nodes("chapters", ids.mapNotNull { chapters[it] }.map(::chapterJson))
