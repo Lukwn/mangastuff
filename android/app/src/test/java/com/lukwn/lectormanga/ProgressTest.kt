@@ -6,7 +6,9 @@ import com.lukwn.lectormanga.data.progress.ProgressMerge
 import com.lukwn.lectormanga.data.progress.ProgressPush
 import com.lukwn.lectormanga.data.progress.ReadState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChapterProgressTrackerTest {
@@ -35,6 +37,17 @@ class ChapterProgressTrackerTest {
         tracker.onPage(2, pageCount = 20)
         tracker.takeUnsaved()
         assertNull(tracker.takeUnsaved())
+    }
+
+    @Test
+    fun onlyThePageThatFinishesAChapterSaysSo() {
+        assertFalse(tracker.onPage(19, pageCount = 20))
+        tracker.begin(chapterId = 1, page = 0, isRead = false)
+        assertFalse(tracker.onPage(5, pageCount = 20))
+        assertTrue(tracker.onPage(19, pageCount = 20))
+        assertFalse(tracker.onPage(19, pageCount = 20))
+        tracker.begin(chapterId = 2, page = 0, isRead = true)
+        assertFalse(tracker.onPage(19, pageCount = 20))
     }
 
     /** Regression: leaving while the next chapter loaded marked it as read without opening it. */

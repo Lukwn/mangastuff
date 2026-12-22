@@ -145,6 +145,19 @@ class AppPrefs(context: Context) {
             prefs.edit().putLong(KEY_NEW_CHAPTERS_SINCE, value).apply()
         }
 
+    /** Unread chapters queued on opening one, 0 for none. */
+    var downloadAhead: Int
+        get() = prefs.getInt(KEY_DOWNLOAD_AHEAD, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_DOWNLOAD_AHEAD, value).apply()
+        }
+
+    var deleteReadDownloads: Boolean
+        get() = prefs.getBoolean(KEY_DELETE_READ_DOWNLOADS, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_DELETE_READ_DOWNLOADS, value).apply()
+        }
+
     var notificationPermissionAsked: Boolean
         get() = prefs.getBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, false)
         set(value) {
@@ -251,6 +264,8 @@ class AppPrefs(context: Context) {
         private const val KEY_NOTIFY_NEW_CHAPTERS = "notify_new_chapters"
         private const val KEY_NEW_CHAPTERS_SINCE = "new_chapters_since"
         private const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
+        private const val KEY_DOWNLOAD_AHEAD = "download_ahead"
+        private const val KEY_DELETE_READ_DOWNLOADS = "delete_read_downloads"
         private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
         private const val KEY_DISMISSED_UPDATE_TAG = "dismissed_update_tag"
 

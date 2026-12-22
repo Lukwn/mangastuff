@@ -68,6 +68,37 @@
 
         <TextView
             style="@style/Title.Section"
+            android:text="@string/settings_reading_downloads" />
+
+        <TextView
+            android:id="@+id/btn_download_ahead"
+            style="@style/SettingsRow" />
+
+        <TextView
+            style="@style/Text"
+            android:paddingHorizontal="@dimen/gutter"
+            android:paddingBottom="12dp"
+            android:text="@string/settings_download_ahead_info" />
+
+        <Switch
+            android:id="@+id/switch_delete_read"
+            style="@style/Switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_row"
+            android:minHeight="52dp"
+            android:paddingHorizontal="@dimen/gutter"
+            android:text="@string/settings_delete_read"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/Text"
+            android:paddingHorizontal="@dimen/gutter"
+            android:paddingBottom="12dp"
+            android:text="@string/settings_delete_read_info" />
+
+        <TextView
+            style="@style/Title.Section"
             android:text="@string/settings_server" />
 
         <TextView

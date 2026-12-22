@@ -22,9 +22,12 @@ class ChapterProgressTracker {
         saved = null
     }
 
-    fun onPage(page: Int, pageCount: Int) {
-        val state = current ?: return
-        current = state.copy(page = page, isRead = state.isRead || page >= pageCount - 1)
+    /** True only when this page is what turned the chapter into a read one. */
+    fun onPage(page: Int, pageCount: Int): Boolean {
+        val state = current ?: return false
+        val isRead = state.isRead || page >= pageCount - 1
+        current = state.copy(page = page, isRead = isRead)
+        return isRead && !state.isRead
     }
 
     /** Returns the state to save, or null if there is nothing new since the last call. */

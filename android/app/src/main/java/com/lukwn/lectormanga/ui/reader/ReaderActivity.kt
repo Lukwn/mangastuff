@@ -53,6 +53,8 @@ class ReaderActivity : FragmentActivity() {
     private var mangaTitle: String = ""
     private var chapterId: Int = 0
     private var chapters: List<ChapterNavEntry> = emptyList() // oldest -> newest
+    /** Null when the list could only come from the downloads. */
+    private var serverChapters: List<Chapter>? = null
     private var activeSource: ReaderPageSource? = null
     private var activeMode: ReaderMode = ReaderMode.CASCADE
     private var cascadeView: CascadeReaderView? = null
@@ -131,6 +133,7 @@ class ReaderActivity : FragmentActivity() {
         lifecycleScope.launch {
             val remoteList = fetchChapterList()
             val localList = container.db.localLibraryDao().getChaptersForManga(mangaId)
+            serverChapters = remoteList?.takeIf { it.isNotEmpty() }
 
             val entries = if (!remoteList.isNullOrEmpty()) {
                 remoteList.sortedBy { it.sourceOrder }.map {
@@ -237,6 +240,7 @@ class ReaderActivity : FragmentActivity() {
                     else -> 0
                 }
                 progress.begin(targetChapterId, currentPage, state.isRead)
+                serverChapters?.let { container.readingDownloads.onChapterOpened(mangaId, targetChapterId, it) }
 
                 val origin = getString(if (source.isLocal) R.string.local_badge else R.string.online_badge)
                 binding.hudChapterName.text = listOfNotNull(navEntry?.name, origin).joinToString(" · ")
@@ -362,7 +366,10 @@ class ReaderActivity : FragmentActivity() {
             binding.pageScrubber.progress = page.coerceIn(0, binding.pageScrubber.max)
         }
 
-        progress.onPage(page, totalPages)
+        if (progress.onPage(page, totalPages)) {
+            serverChapters = serverChapters?.map { if (it.id == chapterId) it.copy(isRead = true) else it }
+            container.readingDownloads.onChapterFinished(chapterId, chapters.map { it.id })
+        }
         scheduleProgressSave()
 
         if (!nextChapterPrefetched && totalPages > 4 && page >= totalPages - 4) {

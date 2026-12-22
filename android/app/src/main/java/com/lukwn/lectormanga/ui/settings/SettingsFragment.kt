@@ -97,6 +97,12 @@ class SettingsFragment : Fragment() {
             }
         }
 
+        binding.btnDownloadAhead.setOnClickListener { showDownloadAheadDialog() }
+        binding.switchDeleteRead.isChecked = container.prefs.deleteReadDownloads
+        binding.switchDeleteRead.setOnCheckedChangeListener { _, checked ->
+            container.prefs.deleteReadDownloads = checked
+        }
+
         binding.btnChangePassword.setOnClickListener { showChangePasswordDialog() }
         binding.btnLogout.setOnClickListener {
             container.prefs.clearAuth()
@@ -144,7 +150,31 @@ class SettingsFragment : Fragment() {
         )
     }
 
+    private fun showDownloadAheadDialog() {
+        Dialogs.builder(requireContext())
+            .setTitle(R.string.settings_download_ahead_title)
+            .setSingleChoiceItems(
+                DOWNLOAD_AHEAD.map(::downloadAheadName).toTypedArray(),
+                DOWNLOAD_AHEAD.indexOf(container.prefs.downloadAhead),
+            ) { dialog, which ->
+                container.prefs.downloadAhead = DOWNLOAD_AHEAD[which]
+                dialog.dismiss()
+                showDownloadAhead()
+            }
+            .setNegativeButton(R.string.action_close, null)
+            .show()
+    }
+
+    private fun showDownloadAhead() {
+        binding.btnDownloadAhead.text =
+            getString(R.string.settings_download_ahead, downloadAheadName(container.prefs.downloadAhead))
+    }
+
+    private fun downloadAheadName(count: Int): String =
+        if (count == 0) getString(R.string.settings_download_ahead_off) else count.toString()
+
     private fun refreshLabels() {
+        showDownloadAhead()
         val label = container.safStorage.getTreeLabel()
         binding.folderText.text = if (container.safStorage.hasValidDownloadFolder() && !label.isNullOrBlank()) {
             label
@@ -250,5 +280,9 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private companion object {
+        val DOWNLOAD_AHEAD = listOf(0, 1, 3, 5, 10)
     }
 }
