@@ -1,6 +1,7 @@
 package com.lukwn.lectormanga.data.download
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -9,8 +10,10 @@ import androidx.work.WorkManager
 import com.lukwn.lectormanga.data.db.AppDatabase
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.network.Chapter
+import com.lukwn.lectormanga.data.prefs.AppPrefs
 import com.lukwn.lectormanga.data.storage.SafStorageManager
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,16 +21,18 @@ class LocalDownloadManager(
     private val context: Context,
     private val db: AppDatabase,
     private val safStorage: SafStorageManager,
+    private val prefs: AppPrefs,
 ) {
     private val workManager get() = WorkManager.getInstance(context)
 
+    /** How many were added: those already downloaded or in the queue are skipped. */
     suspend fun enqueueChapters(
         mangaId: Int,
         mangaTitle: String,
         mangaThumbnailUrl: String?,
         chapters: List<Chapter>,
-    ) = withContext(Dispatchers.IO) {
-        if (chapters.isEmpty()) return@withContext
+    ): Int = withContext(Dispatchers.IO) {
+        if (chapters.isEmpty()) return@withContext 0
         // Adding again a chapter that is already in the queue would restart its download.
         val existingLocalIds = db.localLibraryDao().getChaptersForManga(mangaId).map { it.id }.toSet() +
             db.downloadDao().getActiveChapterIds()
@@ -47,9 +52,10 @@ class LocalDownloadManager(
                     status = DownloadTaskEntity.STATUS_QUEUED,
                 )
             }
-        if (tasks.isEmpty()) return@withContext
+        if (tasks.isEmpty()) return@withContext 0
         db.downloadDao().upsertAll(tasks)
         startWorker()
+        tasks.size
     }
 
     suspend fun cancelChapter(chapterId: Int) = withContext(Dispatchers.IO) {
@@ -123,11 +129,19 @@ class LocalDownloadManager(
         if (db.downloadDao().getActiveChapterIds().isNotEmpty()) startWorker()
     }
 
-    private fun startWorker() {
+    /** Puts the new choice of network in force on what is already queued. */
+    suspend fun networkSettingChanged() {
+        if (db.downloadDao().getActiveChapterIds().isNotEmpty()) startWorker(ExistingWorkPolicy.REPLACE)
+    }
+
+    // Not KEEP: a worker that has just found the queue empty would ignore new chapters.
+    private fun startWorker(policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) {
+        val network = if (prefs.downloadWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
         val req = OneTimeWorkRequestBuilder<ChapterDownloadWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+            // Losing the network often must not leave the queue waiting for hours.
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
             .build()
-        // Not KEEP: a worker that has just found the queue empty would ignore new chapters.
-        workManager.enqueueUniqueWork(ChapterDownloadWorker.WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+        workManager.enqueueUniqueWork(ChapterDownloadWorker.WORK_NAME, policy, req)
     }
 }

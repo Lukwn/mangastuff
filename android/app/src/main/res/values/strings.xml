@@ -151,6 +151,33 @@
     <string name="manga_queued">En cola</string>
     <string name="manga_only_local">Solo locales</string>
     <string name="manga_download_menu">Descargar</string>
+    <string name="manga_download_unread">Sin leer</string>
+    <string name="manga_download_next_5">Siguientes 5 sin leer</string>
+    <string name="manga_download_next_10">Siguientes 10 sin leer</string>
+    <string name="manga_download_all">Todos</string>
+    <string name="manga_delete_local">Borrar descargas locales</string>
+    <plurals name="manga_device_queued">
+        <item quantity="one">%d capítulo añadido a la cola</item>
+        <item quantity="other">%d capítulos añadidos a la cola</item>
+    </plurals>
+    <plurals name="manga_device_waiting_wifi">
+        <item quantity="one">%d capítulo en cola: se descargará con Wi-Fi</item>
+        <item quantity="other">%d capítulos en cola: se descargarán con Wi-Fi</item>
+    </plurals>
+    <string name="manga_server_downloaded">En el servidor</string>
+    <string name="manga_server_queued">Servidor: en cola</string>
+    <string name="manga_server_progress">Servidor: %1$d %%</string>
+    <string name="manga_server_error">Servidor: error</string>
+    <string name="manga_server_download">Descargar en el servidor</string>
+    <string name="manga_server_retry">Reintentar en el servidor</string>
+    <string name="manga_server_cancel">Cancelar la descarga en el servidor</string>
+    <string name="manga_server_menu">En el servidor…</string>
+    <string name="manga_server_failed">No se pudo pedir la descarga al servidor: %1$s</string>
+    <string name="manga_server_cancel_failed">No se pudo cancelar la descarga en el servidor</string>
+    <plurals name="manga_server_queued_count">
+        <item quantity="one">%d capítulo en la cola del servidor</item>
+        <item quantity="other">%d capítulos en la cola del servidor</item>
+    </plurals>
     <string name="manga_search_other_sources">Buscar en otras fuentes</string>
     <string name="manga_fetching_chapters">Obteniendo capítulos…</string>
     <string name="manga_no_chapters">No hay capítulos disponibles</string>
@@ -175,6 +202,7 @@
         <item quantity="one">%1$d archivo incompleto o no reconocido</item>
         <item quantity="other">%1$d archivos incompletos o no reconocidos</item>
     </plurals>
+    <string name="downloads_waiting_wifi">Esperando Wi-Fi</string>
     <string name="downloads_queue">Cola de descargas</string>
     <string name="downloads_clear_queue">Vaciar</string>
     <string name="downloads_queue_empty">No hay descargas en curso</string>
@@ -194,9 +222,11 @@
     <string name="settings_download_ahead">Descargar los siguientes capítulos: %1$s</string>
     <string name="settings_download_ahead_title">Descargar los siguientes capítulos</string>
     <string name="settings_download_ahead_off">No</string>
-    <string name="settings_download_ahead_info">Al abrir un capítulo de un manga de tu biblioteca, pone en cola los siguientes sin leer. Solo con Wi-Fi.</string>
+    <string name="settings_download_ahead_info">Al abrir un capítulo de un manga de tu biblioteca, pone en cola los siguientes sin leer.</string>
     <string name="settings_delete_read">Borrar los capítulos leídos</string>
     <string name="settings_delete_read_info">Al terminar un capítulo se borra del dispositivo el anterior. Los que tienen marcador se conservan.</string>
+    <string name="settings_wifi_only">Descargar solo con Wi-Fi</string>
+    <string name="settings_wifi_only_info">Si se pierde el Wi-Fi, las descargas a este dispositivo esperan a que vuelva.</string>
     <string name="settings_server">Servidor y cuenta</string>
     <string name="settings_change_password">Cambiar contraseña</string>
     <string name="settings_logout">Cerrar sesión</string>

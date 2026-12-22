@@ -42,7 +42,9 @@
 - **Ultraligera (~1,4 MB release):** Kotlin + Android Views (`ViewBinding`, controles del sistema y unos pocos propios; sin Material, AppCompat, Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
 - **Lectura 100 % sin conexión en `.cbz`:** descarga capítulos individuales o en lote en formato `.cbz` (`STORED`, sin pérdida de calidad) en cualquier carpeta del almacenamiento interno o **tarjeta microSD** mediante *Storage Access Framework (SAF)*, leyendo páginas por acceso aleatorio (`SeekableZipReader`) sin descomprimir el archivo completo.
 - **Lista de capítulos rápida:** reciclado nativo con `ConcatAdapter` + `ListAdapter` (`DiffUtil` en segundo plano), filtro rápido, filtro *Solo locales* y actualización optimista.
-- **Descargas al leer (opcional):** al abrir un capítulo pone en cola los siguientes sin leer (solo con Wi-Fi) y puede borrar los ya leídos.
+- **Descargas al leer (opcional):** al abrir un capítulo pone en cola los siguientes sin leer y puede borrar los ya leídos.
+- **Descargar solo con Wi-Fi:** activado por defecto. Si se pierde el Wi-Fi a mitad, las descargas al dispositivo esperan y siguen solas cuando vuelve.
+- **Descargas en el servidor:** la ficha indica qué capítulos están ya en el servidor y permite pedirle que descargue más.
 - **Inicio, recomendaciones e historial:** *Nuevo* con los últimos capítulos de tu biblioteca, *Para ti* y *Porque lees…* a partir de lo que lees, *Similares* en la ficha, *No me interesa* e historial de lectura con el mes en viñetas.
 - **Búsqueda global:** *Mejores coincidencias* reúne el mismo título de varias fuentes y deja elegir en cuál abrirlo.
 - **Avisos de capítulos nuevos:** consulta al servidor cada pocas horas y avisa de lo que ha encontrado en tu biblioteca (se puede desactivar en *Ajustes*).

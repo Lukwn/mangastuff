@@ -324,6 +324,59 @@ class SuwayomiApi(
         ).fetchMangaAndChapters
     }
 
+    suspend fun serverDownloads(): List<ServerDownload> {
+        @Serializable
+        data class Resp(val downloadStatus: ServerQueue)
+        return client.execute(
+            query = "query DownloadStatus { downloadStatus { $SERVER_QUEUE_FIELDS } }",
+            deserializer = Resp.serializer(),
+        ).downloadStatus.queue
+    }
+
+    /** Starts the server's queue too, and retries the chapters that had failed. */
+    suspend fun enqueueServerDownloads(ids: List<Int>): List<ServerDownload> {
+        @Serializable
+        data class Payload(val downloadStatus: ServerQueue)
+        @Serializable
+        data class Resp(val enqueueChapterDownloads: Payload)
+        return client.execute(
+            query = """
+                mutation EnqueueChapterDownloads(${'$'}ids: [Int!]!) {
+                    enqueueChapterDownloads(input: { ids: ${'$'}ids }) {
+                        downloadStatus { $SERVER_QUEUE_FIELDS }
+                    }
+                }
+            """.trimIndent(),
+            variables = idsVariables(ids),
+            deserializer = Resp.serializer(),
+        ).enqueueChapterDownloads.downloadStatus.queue
+    }
+
+    suspend fun dequeueServerDownloads(ids: List<Int>): List<ServerDownload> {
+        @Serializable
+        data class Payload(val downloadStatus: ServerQueue)
+        @Serializable
+        data class Resp(val dequeueChapterDownloads: Payload)
+        return client.execute(
+            query = """
+                mutation DequeueChapterDownloads(${'$'}ids: [Int!]!) {
+                    dequeueChapterDownloads(input: { ids: ${'$'}ids }) {
+                        downloadStatus { $SERVER_QUEUE_FIELDS }
+                    }
+                }
+            """.trimIndent(),
+            variables = idsVariables(ids),
+            deserializer = Resp.serializer(),
+        ).dequeueChapterDownloads.downloadStatus.queue
+    }
+
+    private fun idsVariables(ids: List<Int>): JsonObject = buildJsonObject {
+        put("ids", buildJsonArray { ids.forEach { add(JsonPrimitive(it)) } })
+    }
+
+    @Serializable
+    private data class ServerQueue(val queue: List<ServerDownload> = emptyList())
+
     suspend fun fetchChapterPages(chapterId: Int): FetchChapterPagesResult {
         @Serializable
         data class Resp(val fetchChapterPages: FetchChapterPagesResult)
@@ -689,6 +742,8 @@ class SuwayomiApi(
             firstUnreadChapter { id name lastPageRead chapterNumber }
             lastReadChapter { id name lastPageRead }
         """
+
+        private const val SERVER_QUEUE_FIELDS = """queue { state progress chapter { id mangaId } }"""
 
         private const val CHAPTER_FIELDS = """
             id mangaId name chapterNumber sourceOrder scanlator uploadDate

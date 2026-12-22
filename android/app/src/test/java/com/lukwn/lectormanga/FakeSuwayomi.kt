@@ -32,7 +32,20 @@ class FakeSuwayomi {
         var lastReadAtSeconds: Long = 0L,
         val fetchedAtSeconds: Long = 0L,
         var isBookmarked: Boolean = false,
+        @Volatile var isDownloaded: Boolean = false,
     )
+
+    class FakeDownload(@Volatile var state: String = "QUEUED", @Volatile var progress: Double = 0.0)
+
+    /** The server's queue of downloads, by chapter id. */
+    val serverQueue = java.util.concurrent.ConcurrentHashMap<Int, FakeDownload>()
+
+    /** The request to download answers with an error, having queued the chapters or not. */
+    @Volatile
+    var enqueueTimesOut = false
+
+    @Volatile
+    var enqueueFails = false
 
     val mangas = LinkedHashMap<Int, String>()
     val chapters = LinkedHashMap<Int, FakeChapter>()
@@ -109,6 +122,20 @@ class FakeSuwayomi {
             }
             "Manga" -> buildJsonObject { put("manga", mangaJson(vars.getValue("id").jsonPrimitive.int)) }
             "LibraryMangas" -> nodes("mangas", mangas.keys.map(::mangaJson))
+            "DownloadStatus" -> buildJsonObject { put("downloadStatus", downloadStatusJson()) }
+            "EnqueueChapterDownloads" -> {
+                if (!enqueueFails) ids(vars).forEach { serverQueue[it] = FakeDownload() }
+                if (enqueueFails || enqueueTimesOut) return errorResponse("Timed out waiting for the download queue")
+                buildJsonObject {
+                    put("enqueueChapterDownloads", buildJsonObject { put("downloadStatus", downloadStatusJson()) })
+                }
+            }
+            "DequeueChapterDownloads" -> {
+                ids(vars).forEach { serverQueue.remove(it) }
+                buildJsonObject {
+                    put("dequeueChapterDownloads", buildJsonObject { put("downloadStatus", downloadStatusJson()) })
+                }
+            }
             "FetchChapterPages" -> {
                 val chapter = chapters.getValue(vars.getValue("chapterId").jsonPrimitive.int)
                 buildJsonObject {
@@ -208,6 +235,35 @@ class FakeSuwayomi {
         return MockResponse().setBody(buildJsonObject { put("data", data) }.toString())
     }
 
+    private fun ids(vars: JsonObject) = vars.getValue("ids").jsonArray.map { it.jsonPrimitive.int }
+
+    private fun errorResponse(message: String) = MockResponse().setBody(
+        buildJsonObject { put("errors", buildJsonArray { add(buildJsonObject { put("message", message) }) }) }.toString(),
+    )
+
+    private fun downloadStatusJson() = buildJsonObject {
+        put(
+            "queue",
+            buildJsonArray {
+                serverQueue.entries.sortedBy { it.key }.forEach { (id, download) ->
+                    add(
+                        buildJsonObject {
+                            put("state", download.state)
+                            put("progress", download.progress)
+                            put(
+                                "chapter",
+                                buildJsonObject {
+                                    put("id", id)
+                                    put("mangaId", chapters.getValue(id).mangaId)
+                                },
+                            )
+                        },
+                    )
+                }
+            },
+        )
+    }
+
     private fun nodes(field: String, items: List<JsonElement>) = buildJsonObject {
         put(field, buildJsonObject { put("nodes", JsonArray(items)) })
     }
@@ -215,6 +271,9 @@ class FakeSuwayomi {
     private fun mangaJson(id: Int) = buildJsonObject {
         put("id", id)
         put("title", mangas.getValue(id))
+        // Fresh: the page does not need to ask the source for anything.
+        put("initialized", true)
+        put("chaptersLastFetchedAt", (System.currentTimeMillis() / 1000L).toString())
         put("inLibrary", id !in notInLibrary)
         put("inLibraryAt", (inLibraryAt[id] ?: 0L).toString())
         put("meta", JsonArray(mangaMetas[id].orEmpty().map { metaJson(it.key, it.value) }))
@@ -251,6 +310,7 @@ class FakeSuwayomi {
         put("sourceOrder", ch.id)
         put("lastPageRead", ch.lastPageRead)
         put("isRead", ch.isRead)
+        put("isDownloaded", ch.isDownloaded)
         put("lastReadAt", ch.lastReadAtSeconds.toString())
     }
 }

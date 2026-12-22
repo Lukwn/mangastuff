@@ -158,6 +158,13 @@ class AppPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_DELETE_READ_DOWNLOADS, value).apply()
         }
 
+    /** Downloads to this device wait for an unmetered network. */
+    var downloadWifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_DOWNLOAD_WIFI_ONLY, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_DOWNLOAD_WIFI_ONLY, value).apply()
+        }
+
     var notificationPermissionAsked: Boolean
         get() = prefs.getBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, false)
         set(value) {
@@ -266,6 +273,7 @@ class AppPrefs(context: Context) {
         private const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
         private const val KEY_DOWNLOAD_AHEAD = "download_ahead"
         private const val KEY_DELETE_READ_DOWNLOADS = "delete_read_downloads"
+        private const val KEY_DOWNLOAD_WIFI_ONLY = "download_wifi_only"
         private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
         private const val KEY_DISMISSED_UPDATE_TAG = "dismissed_update_tag"
 

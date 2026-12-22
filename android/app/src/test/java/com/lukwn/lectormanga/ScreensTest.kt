@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.RadioButton
+import android.widget.Switch
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
@@ -133,6 +134,13 @@ class ScreensTest {
         assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.btn_next_chapter).visibility)
         holder.itemView.findViewById<View>(R.id.next_block).performClick()
         assertEquals(1, opened)
+    }
+
+    @Test
+    @Config(sdk = [26, 34])
+    fun settingsStartWithDownloadsOnlyOverWifi() {
+        val settings = open(SettingsFragment())
+        assertTrue(settings.findViewById<Switch>(R.id.switch_wifi_only).isChecked)
     }
 
     @Test

@@ -84,6 +84,12 @@ class SettingsFragment : Fragment() {
             }
         }
 
+        binding.switchWifiOnly.isChecked = container.prefs.downloadWifiOnly
+        binding.switchWifiOnly.setOnCheckedChangeListener { _, checked ->
+            container.prefs.downloadWifiOnly = checked
+            container.appScope.launch { container.downloadManager.networkSettingChanged() }
+        }
+
         binding.switchNewChapters.setOnCheckedChangeListener { _, checked ->
             if (checked == isNotifying()) return@setOnCheckedChangeListener
             container.prefs.notifyNewChapters = checked

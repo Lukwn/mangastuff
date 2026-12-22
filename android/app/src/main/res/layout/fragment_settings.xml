@@ -66,6 +66,23 @@
             style="@style/SettingsRow"
             android:text="@string/settings_verify_files" />
 
+        <Switch
+            android:id="@+id/switch_wifi_only"
+            style="@style/Switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_row"
+            android:minHeight="52dp"
+            android:paddingHorizontal="@dimen/gutter"
+            android:text="@string/settings_wifi_only"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/Text"
+            android:paddingHorizontal="@dimen/gutter"
+            android:paddingBottom="12dp"
+            android:text="@string/settings_wifi_only_info" />
+
         <TextView
             style="@style/Title.Section"
             android:text="@string/settings_reading_downloads" />

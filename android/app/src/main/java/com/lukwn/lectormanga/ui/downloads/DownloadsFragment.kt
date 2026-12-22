@@ -107,8 +107,12 @@ class DownloadsFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    container.db.downloadDao().observeAll().collect { tasks ->
-                        queueAdapter.submitList(tasks)
+                    val wifiOnly = container.prefs.downloadWifiOnly
+                    combine(
+                        container.db.downloadDao().observeAll(),
+                        container.downloadNetwork.metered,
+                    ) { tasks, metered -> tasks to (wifiOnly && metered) }.collect { (tasks, noWifi) ->
+                        queueAdapter.submitList(tasks.map { QueueRow(it, noWifi && it.isActive()) })
                         val empty = tasks.isEmpty()
                         binding.queueEmptyText.visibility = if (empty) View.VISIBLE else View.GONE
                         binding.btnClearQueue.visibility = if (empty) View.GONE else View.VISIBLE
@@ -171,17 +175,21 @@ class DownloadsFragment : Fragment() {
         _localTitle = null
     }
 
+    private data class QueueRow(val task: DownloadTaskEntity, val waiting: Boolean)
+
     private class QueueAdapter(
         private val onCancel: (DownloadTaskEntity) -> Unit,
-    ) : ListAdapter<DownloadTaskEntity, QueueAdapter.VH>(byId { it.chapterId }) {
+    ) : ListAdapter<QueueRow, QueueAdapter.VH>(byId { it.task.chapterId }) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
             VH(ItemDownloadTaskBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
         override fun onBindViewHolder(holder: VH, position: Int) {
-            val t = getItem(position)
+            val (t, waiting) = getItem(position)
             holder.binding.title.text = "${t.mangaTitle} — ${t.chapterName}"
-            holder.binding.subtitle.text = when (t.status) {
+            holder.binding.subtitle.text = if (waiting) {
+                holder.itemView.context.getString(R.string.downloads_waiting_wifi)
+            } else when (t.status) {
                 DownloadTaskEntity.STATUS_DOWNLOADING ->
                     if (t.totalPages > 0) "Descargando ${t.downloadedPages} / ${t.totalPages}…" else "Obteniendo páginas…"
                 DownloadTaskEntity.STATUS_QUEUED -> "En cola"
@@ -190,7 +198,7 @@ class DownloadsFragment : Fragment() {
                 else -> t.status
             }
             holder.binding.progress.visibility =
-                if (t.status == DownloadTaskEntity.STATUS_DOWNLOADING) View.VISIBLE else View.GONE
+                if (t.status == DownloadTaskEntity.STATUS_DOWNLOADING && !waiting) View.VISIBLE else View.GONE
             holder.binding.progress.max = t.totalPages.coerceAtLeast(1)
             holder.binding.progress.progress = t.downloadedPages
             holder.binding.btnCancel.setOnClickListener { onCancel(t) }
@@ -220,6 +228,9 @@ class DownloadsFragment : Fragment() {
     }
 
     private companion object {
+        fun DownloadTaskEntity.isActive() =
+            status == DownloadTaskEntity.STATUS_QUEUED || status == DownloadTaskEntity.STATUS_DOWNLOADING
+
         /** Each page downloaded changes one row: only that one is drawn again. */
         fun <T : Any> byId(id: (T) -> Int) = object : DiffUtil.ItemCallback<T>() {
             override fun areItemsTheSame(oldItem: T, newItem: T) = id(oldItem) == id(newItem)

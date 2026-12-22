@@ -30,12 +30,11 @@ class ReadingDownloads(
     private val safStorage: SafStorageManager,
     private val downloads: LocalDownloadManager,
     private val scope: CoroutineScope,
-    private val isMetered: () -> Boolean,
 ) {
     /** Queues the next chapters of a manga of the library. */
     fun onChapterOpened(mangaId: Int, chapterId: Int, chapters: List<Chapter>): Job = quietly {
         val count = prefs.downloadAhead
-        if (count <= 0 || prefs.offlineMode || isMetered() || !safStorage.hasValidDownloadFolder()) return@quietly
+        if (count <= 0 || prefs.offlineMode || !safStorage.hasValidDownloadFolder()) return@quietly
         val present = db.localLibraryDao().getChaptersForManga(mangaId).mapTo(HashSet()) { it.id }
         present += db.downloadDao().getActiveChapterIds()
         val missing = chaptersAhead(chapters, chapterId, count).filter { it.id !in present }

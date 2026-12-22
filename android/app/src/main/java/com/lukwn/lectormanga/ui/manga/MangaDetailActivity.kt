@@ -30,6 +30,7 @@ import com.lukwn.lectormanga.data.discover.LibraryIndex
 import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaDetail
+import com.lukwn.lectormanga.data.network.ServerDownload
 import com.lukwn.lectormanga.databinding.ActivityMangaDetailBinding
 import com.lukwn.lectormanga.databinding.ItemChapterRowBinding
 import com.lukwn.lectormanga.databinding.ItemMangaDetailHeaderBinding
@@ -45,10 +46,14 @@ import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.home.DiscoverPreviewSheet
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -73,6 +78,10 @@ class MangaDetailActivity : FragmentActivity() {
     private var similarJob: Job? = null
     private var similar: List<DiscoverMedia> = emptyList()
     private var library: LibraryIndex? = null
+    /** This manga's entries in the server's queue, by chapter id. */
+    private var serverQueue: Map<Int, ServerDownload> = emptyMap()
+    /** Changed to ask for the server's queue again. */
+    private val serverQueueRequests = MutableStateFlow(0)
 
     private var renderJob: Job? = null
     private lateinit var headerAdapter: MangaHeaderAdapter
@@ -209,6 +218,13 @@ class MangaDetailActivity : FragmentActivity() {
         }
 
         lifecycleScope.launch {
+            // Asks again on every start, and there is never more than one of these running.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                serverQueueRequests.collectLatest { followServerQueue() }
+            }
+        }
+
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 container.recommendations.hidden.collect { renderSimilar() }
             }
@@ -276,6 +292,7 @@ class MangaDetailActivity : FragmentActivity() {
                     scheduleRenderChapters()
                     if (stale) fetchRemote(force = false, silent = true)
                 }
+                askServerQueue()
             } catch (_: Throwable) {
                 offlineActive = true
                 initialLoadComplete = true
@@ -305,6 +322,7 @@ class MangaDetailActivity : FragmentActivity() {
                 bindDetail(res.manga)
                 remoteChapters = res.chapters
                 scheduleRenderChapters()
+                askServerQueue()
             }.onFailure { err ->
                 if (!silent) {
                     statusMessage = "No se pudo actualizar: ${err.message}"
@@ -312,6 +330,36 @@ class MangaDetailActivity : FragmentActivity() {
                 }
             }
             binding.swipeRefresh.isRefreshing = false
+        }
+    }
+
+    private fun isOnline(): Boolean = !offlineActive && !container.prefs.offlineMode
+
+    private fun askServerQueue() {
+        serverQueueRequests.value++
+    }
+
+    /** Asks for the server's queue, and keeps asking while chapters of this manga are in it. */
+    private suspend fun followServerQueue() {
+        var failures = 0
+        // Nothing to ask before the page has loaded, which asks again itself.
+        while (initialLoadComplete && isOnline()) {
+            try {
+                val queue = container.suwayomiApi.serverDownloads()
+                    .filter { it.chapter.mangaId == mangaId }
+                    .associateBy { it.chapter.id }
+                // Before keeping the queue: if this fails, the next round notices the change again.
+                if (hasLeftQueue(serverQueue, queue)) remoteChapters = container.progress.chapters(mangaId)
+                serverQueue = queue
+                failures = 0
+                scheduleRenderChapters()
+                if (!keepPolling(queue)) return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (++failures >= MAX_POLL_FAILURES) return
+            }
+            delay(POLL_MS)
         }
     }
 
@@ -381,7 +429,7 @@ class MangaDetailActivity : FragmentActivity() {
                     uploadDate = it.uploadDateMs.toString(),
                     isRead = it.isRead,
                     isBookmarked = it.isBookmarked,
-                    isDownloaded = true,
+                    isDownloaded = false,
                     lastPageRead = it.lastPageRead,
                     pageCount = it.pageCount,
                 )
@@ -393,6 +441,7 @@ class MangaDetailActivity : FragmentActivity() {
         val remoteSnap = remoteChapters
         val localsSnap = localChaptersMap
         val tasksSnap = taskMap
+        val serverSnap = serverQueue
         val hideRead = container.prefs.mangaHideRead
         val newest = container.prefs.mangaNewestFirst
         val onlyLocal = onlyLocalFilter
@@ -450,6 +499,7 @@ class MangaDetailActivity : FragmentActivity() {
                     if (title.isNotEmpty() && date.isNotEmpty()) metaParts.add(date)
                     ch.scanlator?.takeIf { it.isNotBlank() }?.let { metaParts.add(it) }
                     if (!isRead && lastPg > 0) metaParts.add("Pág. ${lastPg + 1}")
+                    serverMark(serverSnap[ch.id], ch.isDownloaded)?.let { metaParts.add(serverText(it)) }
                     if (local != null) metaParts.add("CBZ · ${FormatUtils.formatBytes(local.cbzSizeBytes)}")
 
                     val dlState = when {
@@ -527,6 +577,13 @@ class MangaDetailActivity : FragmentActivity() {
         }
     }
 
+    private fun serverText(mark: ServerMark): String = when (mark) {
+        ServerMark.Downloaded -> getString(R.string.manga_server_downloaded)
+        ServerMark.Queued -> getString(R.string.manga_server_queued)
+        is ServerMark.Downloading -> getString(R.string.manga_server_progress, mark.percent)
+        ServerMark.Failed -> getString(R.string.manga_server_error)
+    }
+
     private fun openPrimaryChapter() {
         val base = currentChapterListSnapshot(remoteChapters, localChaptersMap).sortedBy { it.sourceOrder }
         val target = base.firstOrNull { !(localChaptersMap[it.id]?.isRead == true || it.isRead) }
@@ -602,32 +659,86 @@ class MangaDetailActivity : FragmentActivity() {
         }
     }
 
-    private fun showBulkDownloadMenu() {
-        val options = arrayOf("Sin leer", "Siguientes 5 sin leer", "Siguientes 10 sin leer", "Todos", "Borrar descargas locales")
+    /** Without the server, or its chapter list, nothing can be asked of it. */
+    private fun canUseServer(): Boolean = isOnline() && remoteChapters.isNotEmpty()
+
+    private fun showActions(title: CharSequence, actions: List<Pair<String, () -> Unit>>) {
         Dialogs.builder(this)
-            .setTitle(R.string.manga_download_menu)
-            .setItems(options) { _, which ->
-                val asc = currentChapterListSnapshot(remoteChapters, localChaptersMap).sortedBy { it.sourceOrder }
-                val unread = asc.filter { !(localChaptersMap[it.id]?.isRead == true || it.isRead) }
-                when (which) {
-                    0 -> enqueueWithFolderCheck(unread)
-                    1 -> enqueueWithFolderCheck(unread.take(5))
-                    2 -> enqueueWithFolderCheck(unread.take(10))
-                    3 -> enqueueWithFolderCheck(asc)
-                    4 -> {
-                        lifecycleScope.launch {
-                            container.downloadManager.deleteLocalManga(mangaId)
-                            Toast.makeText(this@MangaDetailActivity, "Descargas locales borradas", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            }
+            .setTitle(title)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
             .show()
+    }
+
+    /** The bulk choices of what to download, the same for the device and the server. */
+    private fun downloadChoices(download: (List<Chapter>) -> Unit): List<Pair<String, () -> Unit>> {
+        fun all() = currentChapterListSnapshot(remoteChapters, localChaptersMap).sortedBy { it.sourceOrder }
+        fun unread() = all().filter { !(localChaptersMap[it.id]?.isRead == true || it.isRead) }
+        return listOf(
+            getString(R.string.manga_download_unread) to { download(unread()) },
+            getString(R.string.manga_download_next_5) to { download(unread().take(5)) },
+            getString(R.string.manga_download_next_10) to { download(unread().take(10)) },
+            getString(R.string.manga_download_all) to { download(all()) },
+        )
+    }
+
+    private fun showBulkDownloadMenu() {
+        val actions = downloadChoices(::enqueueWithFolderCheck).toMutableList()
+        actions += getString(R.string.manga_delete_local) to ::deleteLocalDownloads
+        if (canUseServer()) {
+            actions += getString(R.string.manga_server_menu) to {
+                showActions(getString(R.string.manga_server_download), downloadChoices(::downloadOnServer))
+            }
+        }
+        showActions(getString(R.string.manga_download_menu), actions)
+    }
+
+    private fun deleteLocalDownloads() {
+        lifecycleScope.launch {
+            container.downloadManager.deleteLocalManga(mangaId)
+            Toast.makeText(this@MangaDetailActivity, "Descargas locales borradas", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun downloadOnServer(chapters: List<Chapter>) {
+        val ids = chaptersToAskFor(chapters, serverQueue).map { it.id }
+        if (ids.isEmpty()) {
+            toastNothingToDownload()
+            return
+        }
+        lifecycleScope.launch {
+            val request = requestServerDownload(container.suwayomiApi, ids) { container.progress.chapters(mangaId) }
+            request.chapters?.let { remoteChapters = it }
+            val message = if (request.accepted > 0) {
+                resources.getQuantityString(R.plurals.manga_server_queued_count, request.accepted, request.accepted)
+            } else {
+                getString(R.string.manga_server_failed, request.error?.message.orEmpty())
+            }
+            Toast.makeText(this@MangaDetailActivity, message, Toast.LENGTH_SHORT).show()
+            scheduleRenderChapters()
+            askServerQueue()
+        }
+    }
+
+    private fun cancelOnServer(chapterId: Int) {
+        lifecycleScope.launch {
+            val cancelled = runCatching { container.suwayomiApi.dequeueServerDownloads(listOf(chapterId)) }.isSuccess ||
+                // It may have been done although the answer did not arrive.
+                runCatching { container.suwayomiApi.serverDownloads() }.getOrNull()
+                    ?.none { it.chapter.id == chapterId } == true
+            if (!cancelled) {
+                Toast.makeText(this@MangaDetailActivity, R.string.manga_server_cancel_failed, Toast.LENGTH_SHORT).show()
+            }
+            askServerQueue()
+        }
+    }
+
+    private fun toastNothingToDownload() {
+        Toast.makeText(this, "No hay capítulos pendientes para descargar", Toast.LENGTH_SHORT).show()
     }
 
     private fun enqueueWithFolderCheck(chapters: List<Chapter>) {
         if (chapters.isEmpty()) {
-            Toast.makeText(this, "No hay capítulos pendientes para descargar", Toast.LENGTH_SHORT).show()
+            toastNothingToDownload()
             return
         }
         if (!container.safStorage.hasValidDownloadFolder()) {
@@ -643,48 +754,67 @@ class MangaDetailActivity : FragmentActivity() {
             return
         }
         lifecycleScope.launch {
-            container.downloadManager.enqueueChapters(
+            val added = container.downloadManager.enqueueChapters(
                 mangaId = mangaId,
                 mangaTitle = mangaTitle,
                 mangaThumbnailUrl = detail?.thumbnailUrl ?: mangaThumbUrl,
                 chapters = chapters,
             )
-            Toast.makeText(this@MangaDetailActivity, "${chapters.size} capítulo(s) añadidos a la cola", Toast.LENGTH_SHORT).show()
+            if (added == 0) {
+                toastNothingToDownload()
+                return@launch
+            }
+            val waiting = container.prefs.downloadWifiOnly && container.downloadNetwork.isMetered()
+            val message = if (waiting) R.plurals.manga_device_waiting_wifi else R.plurals.manga_device_queued
+            Toast.makeText(
+                this@MangaDetailActivity,
+                resources.getQuantityString(message, added, added),
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
     private fun showChapterOptions(ch: Chapter) {
         val isRead = localChaptersMap[ch.id]?.isRead == true || ch.isRead
-        val items = arrayOf(
-            if (isRead) "Marcar como no leído" else "Marcar como leído",
-            "Marcar anteriores como leídos",
+        val actions = mutableListOf<Pair<String, () -> Unit>>(
+            (if (isRead) "Marcar como no leído" else "Marcar como leído") to { setRead(ch, !isRead) },
+            "Marcar anteriores como leídos" to { markPreviousRead(ch) },
         )
-        Dialogs.builder(this)
-            .setTitle(ch.name)
-            .setItems(items) { _, which ->
-                lifecycleScope.launch {
-                    if (which == 0) {
-                        val targetRead = !isRead
-                        // Optimistic in-memory update so UI reacts instantly without re-scraping the source.
-                        remoteChapters = remoteChapters.map {
-                            if (it.id == ch.id) it.copy(isRead = targetRead, lastPageRead = if (!targetRead) 0 else it.lastPageRead) else it
-                        }
-                        scheduleRenderChapters()
-                        container.progress.setRead(mangaId, listOf(ch), targetRead)
-                    } else {
-                        // Only the unread ones: the rest have nothing to sync.
-                        val previous = currentChapterListSnapshot(remoteChapters, localChaptersMap)
-                            .filter { it.sourceOrder <= ch.sourceOrder && !it.isRead }
-                        val prevIds = previous.map { it.id }.toSet()
-                        remoteChapters = remoteChapters.map {
-                            if (it.id in prevIds) it.copy(isRead = true) else it
-                        }
-                        scheduleRenderChapters()
-                        container.progress.setRead(mangaId, previous, isRead = true)
-                    }
-                }
+        if (canUseServer()) {
+            val download = serverQueue[ch.id]
+            if (download?.isActive == true) {
+                actions += getString(R.string.manga_server_cancel) to { cancelOnServer(ch.id) }
+            } else if (chaptersToAskFor(listOf(ch), serverQueue).isNotEmpty()) {
+                val label = if (download?.state == "ERROR") R.string.manga_server_retry else R.string.manga_server_download
+                actions += getString(label) to { downloadOnServer(listOf(ch)) }
             }
-            .show()
+        }
+        showActions(ch.name, actions)
+    }
+
+    private fun setRead(ch: Chapter, isRead: Boolean) {
+        lifecycleScope.launch {
+            // Optimistic in-memory update so UI reacts instantly without re-scraping the source.
+            remoteChapters = remoteChapters.map {
+                if (it.id == ch.id) it.copy(isRead = isRead, lastPageRead = if (!isRead) 0 else it.lastPageRead) else it
+            }
+            scheduleRenderChapters()
+            container.progress.setRead(mangaId, listOf(ch), isRead)
+        }
+    }
+
+    private fun markPreviousRead(ch: Chapter) {
+        lifecycleScope.launch {
+            // Only the unread ones: the rest have nothing to sync.
+            val previous = currentChapterListSnapshot(remoteChapters, localChaptersMap)
+                .filter { it.sourceOrder <= ch.sourceOrder && !it.isRead }
+            val prevIds = previous.map { it.id }.toSet()
+            remoteChapters = remoteChapters.map {
+                if (it.id in prevIds) it.copy(isRead = true) else it
+            }
+            scheduleRenderChapters()
+            container.progress.setRead(mangaId, previous, isRead = true)
+        }
     }
 
     private enum class ChapterDownloadState {
@@ -965,6 +1095,8 @@ class MangaDetailActivity : FragmentActivity() {
     }
 
     companion object {
+        private const val POLL_MS = 2_500L
+        private const val MAX_POLL_FAILURES = 5
         private const val EXTRA_MANGA_ID = "manga_id"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_THUMB_URL = "thumb_url"

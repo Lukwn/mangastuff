@@ -21,9 +21,13 @@ import java.io.IOException
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
@@ -34,7 +38,10 @@ class ChapterDownloadWorker(
 
     private val container get() = (applicationContext as LectorMangaApp).container
 
-    override suspend fun doWork(): Result {
+    // A replaced worker may still be deleting its unfinished file, which has the same name.
+    override suspend fun doWork(): Result = running.withLock { downloadQueue() }
+
+    private suspend fun downloadQueue(): Result {
         ensureNotificationChannel()
         val downloadDao = container.db.downloadDao()
         downloadDao.resetStaleDownloading()
@@ -58,6 +65,11 @@ class ChapterDownloadWorker(
                 // and goes back to the queue when WorkManager runs the worker again.
                 throw ce
             } catch (t: Throwable) {
+                if (isStopped) throw CancellationException("Worker stopped")
+                if (t is IOException && lostNetwork()) {
+                    downloadDao.updateProgress(task.chapterId, DownloadTaskEntity.STATUS_QUEUED, 0, 0, null)
+                    return Result.retry()
+                }
                 downloadDao.updateProgress(
                     task.chapterId,
                     DownloadTaskEntity.STATUS_FAILED,
@@ -68,6 +80,13 @@ class ChapterDownloadWorker(
             }
         }
         return Result.success()
+    }
+
+    /** A request can fail a moment before the system says the network is gone. */
+    private suspend fun lostNetwork(): Boolean {
+        delay(NETWORK_SETTLE_MS)
+        if (isStopped) throw CancellationException("Worker stopped")
+        return !container.downloadNetwork.canDownload(container.prefs.downloadWifiOnly)
     }
 
     private suspend fun downloadChapter(task: DownloadTaskEntity) = withContext(Dispatchers.IO) {
@@ -162,27 +181,30 @@ class ChapterDownloadWorker(
             libraryDao.upsertManga(manga.toEntity(cover))
 
             val sizeBytes = created.document.length().coerceAtLeast(0L)
-            libraryDao.upsertChapter(
-                LocalChapterEntity(
-                    id = task.chapterId,
-                    mangaId = task.mangaId,
-                    name = task.chapterName,
-                    chapterNumber = task.chapterNumber,
-                    sourceOrder = task.sourceOrder,
-                    scanlator = task.scanlator,
-                    uploadDateMs = task.uploadDateMs,
-                    pageCount = pageUrls.size,
-                    cbzUri = created.document.uri.toString(),
-                    cbzFileName = created.fileName,
-                    cbzSizeBytes = sizeBytes,
-                    downloadedAt = System.currentTimeMillis(),
-                    lastPageRead = pagesResult.chapter?.lastPageRead ?: 0,
-                    isRead = pagesResult.chapter?.isRead == true,
-                ),
-            )
+            // Stopped halfway, the file would be deleted after being recorded.
+            withContext(NonCancellable) {
+                libraryDao.upsertChapter(
+                    LocalChapterEntity(
+                        id = task.chapterId,
+                        mangaId = task.mangaId,
+                        name = task.chapterName,
+                        chapterNumber = task.chapterNumber,
+                        sourceOrder = task.sourceOrder,
+                        scanlator = task.scanlator,
+                        uploadDateMs = task.uploadDateMs,
+                        pageCount = pageUrls.size,
+                        cbzUri = created.document.uri.toString(),
+                        cbzFileName = created.fileName,
+                        cbzSizeBytes = sizeBytes,
+                        downloadedAt = System.currentTimeMillis(),
+                        lastPageRead = pagesResult.chapter?.lastPageRead ?: 0,
+                        isRead = pagesResult.chapter?.isRead == true,
+                    ),
+                )
 
-            downloadDao.delete(task.chapterId)
-            succeeded = true
+                downloadDao.delete(task.chapterId)
+                succeeded = true
+            }
         } finally {
             if (!succeeded) {
                 runCatching { created.document.delete() }
@@ -247,6 +269,8 @@ class ChapterDownloadWorker(
 
     companion object {
         const val WORK_NAME = "chapter_downloads"
+        private const val NETWORK_SETTLE_MS = 1_000L
+        private val running = Mutex()
         private const val CHANNEL_ID = "downloads"
         private const val NOTIFICATION_ID = 4201
     }

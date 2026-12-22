@@ -1,9 +1,9 @@
 package com.lukwn.lectormanga
 
 import android.content.Context
-import android.net.ConnectivityManager
 import com.lukwn.lectormanga.data.db.AppDatabase
 import com.lukwn.lectormanga.data.discover.RecommendationRepository
+import com.lukwn.lectormanga.data.download.DownloadNetwork
 import com.lukwn.lectormanga.data.download.LocalDownloadManager
 import com.lukwn.lectormanga.data.download.LocalLibraryImporter
 import com.lukwn.lectormanga.data.download.ReadingDownloads
@@ -31,15 +31,13 @@ class AppContainer(context: Context) {
     val suwayomiApi = SuwayomiApi(prefs, graphQlClient)
     val aniListApi = AniListApi(httpClient.plainClient)
     val safStorage = SafStorageManager(context, prefs)
-    val downloadManager = LocalDownloadManager(context, db, safStorage)
+    val downloadManager = LocalDownloadManager(context, db, safStorage, prefs)
+    val downloadNetwork = DownloadNetwork(context)
 
     /** Work that must outlive the screen that started it (saving progress, scanning files). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val progress = ProgressRepository(db, suwayomiApi, appScope, downloadManager::scheduleProgressSync)
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    val readingDownloads = ReadingDownloads(prefs, suwayomiApi, db, safStorage, downloadManager, appScope) {
-        connectivity.isActiveNetworkMetered
-    }
+    val readingDownloads = ReadingDownloads(prefs, suwayomiApi, db, safStorage, downloadManager, appScope)
     val covers = CoverStore(context, httpClient.authClient, suwayomiApi::resolveUrl)
     val libraryImporter = LocalLibraryImporter(db, safStorage, suwayomiApi, progress, covers, prefs, appScope)
     val recommendations =

@@ -128,6 +128,20 @@ data class Chapter(
     val pageCount: Int = -1,
 )
 
+@Serializable
+data class ServerDownloadChapter(
+    val id: Int,
+    val mangaId: Int,
+)
+
+/** An entry of the queue of chapters the server is downloading for itself. */
+@Serializable
+data class ServerDownload(
+    val state: String, // DOWNLOADING, ERROR, FINISHED or QUEUED
+    val progress: Float = 0f, // 0..1
+    val chapter: ServerDownloadChapter,
+)
+
 /** A chapter with its manga: reading history and new chapters. */
 @Serializable
 data class ChapterWithManga(

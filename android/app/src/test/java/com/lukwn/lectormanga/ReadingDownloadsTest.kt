@@ -45,14 +45,13 @@ class ReadingDownloadsTest {
     private val container get() = app.container
     private val library get() = container.db.localLibraryDao()
     private val suwayomi = FakeSuwayomi()
-    private var metered = false
     private val chapters = (1..4).map { chapter(it) }
 
     private val reading by lazy {
         ReadingDownloads(
             container.prefs, container.suwayomiApi, container.db, container.safStorage,
             container.downloadManager, container.appScope,
-        ) { metered }
+        )
     }
 
     @Before
@@ -93,10 +92,6 @@ class ReadingDownloadsTest {
         container.prefs.downloadAhead = 0
         assertEquals(emptyList<Int>(), open())
         container.prefs.downloadAhead = 2
-
-        metered = true
-        assertEquals(emptyList<Int>(), open())
-        metered = false
 
         container.prefs.offlineMode = true
         assertEquals(emptyList<Int>(), open())
