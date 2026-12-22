@@ -69,8 +69,11 @@ class LoginActivity : FragmentActivity() {
                 if (tokens.accessToken.isBlank() || tokens.refreshToken.isBlank()) {
                     throw IllegalStateException("El servidor no devolvió tokens de sesión.")
                 }
+                container.forgetPreviousAccount(username)
                 container.prefs.serverUrl = serverUrl
                 container.prefs.setTokens(tokens.accessToken, tokens.refreshToken, username)
+                // What could not be sent while the session was expired.
+                container.progress.resumeSync()
                 startActivity(Intent(this@LoginActivity, RootActivity::class.java))
                 finish()
             } catch (t: Throwable) {

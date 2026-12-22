@@ -2,6 +2,7 @@ package com.lukwn.lectormanga.data.prefs
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.lukwn.lectormanga.data.network.SuwayomiAuth
 import com.lukwn.lectormanga.ui.common.Accent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,10 @@ class AppPrefs(context: Context) {
         set(value) {
             prefs.edit().putString(KEY_USERNAME, value).apply()
         }
+
+    /** From the stored token: the server rejects it anyway, this only hides what would fail. */
+    val canDownloadOnServer: Boolean
+        get() = SuwayomiAuth.can(accessToken, "DOWNLOAD_CHAPTERS")
 
     var offlineMode: Boolean
         get() = prefs.getBoolean(KEY_OFFLINE_MODE, false)

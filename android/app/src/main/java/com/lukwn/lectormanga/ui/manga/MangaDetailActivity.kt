@@ -343,7 +343,7 @@ class MangaDetailActivity : FragmentActivity() {
     private suspend fun followServerQueue() {
         var failures = 0
         // Nothing to ask before the page has loaded, which asks again itself.
-        while (initialLoadComplete && isOnline()) {
+        while (initialLoadComplete && isOnline() && container.prefs.canDownloadOnServer) {
             try {
                 val queue = container.suwayomiApi.serverDownloads()
                     .filter { it.chapter.mangaId == mangaId }
@@ -659,8 +659,9 @@ class MangaDetailActivity : FragmentActivity() {
         }
     }
 
-    /** Without the server, or its chapter list, nothing can be asked of it. */
-    private fun canUseServer(): Boolean = isOnline() && remoteChapters.isNotEmpty()
+    /** Without the server, its chapter list or the permission, nothing can be asked of it. */
+    private fun canUseServer(): Boolean =
+        isOnline() && remoteChapters.isNotEmpty() && container.prefs.canDownloadOnServer
 
     private fun showActions(title: CharSequence, actions: List<Pair<String, () -> Unit>>) {
         Dialogs.builder(this)

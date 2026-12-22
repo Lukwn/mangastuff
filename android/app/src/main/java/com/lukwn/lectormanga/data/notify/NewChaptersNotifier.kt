@@ -41,6 +41,12 @@ class NewChaptersNotifier(
     /** The user has already opened this manga. */
     fun dismiss(mangaId: Int) = manager.cancel(TAG, mangaId)
 
+    fun dismissAll() {
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { it.tag == TAG }
+            .forEach { manager.cancel(TAG, it.id) }
+    }
+
     private fun build(news: MangaNews, cover: Bitmap?): Notification {
         val names = news.chapterNames
         val text = if (names.size == 1) {

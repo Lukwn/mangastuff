@@ -48,6 +48,12 @@ class RecommendationRepository(
     /** AniList id → title of what the user is not interested in. */
     val hidden: StateFlow<Map<Int, String>> = _hidden.asStateFlow()
 
+    /** Another account is signing in: none of this is about its library. */
+    fun clear() {
+        _hidden.value = emptyMap()
+        cacheFile.delete()
+    }
+
     suspend fun refreshHidden() {
         _hidden.value = api.globalMetas(Recommender.HIDDEN_MEDIA_PREFIX).mapNotNull { meta ->
             meta.key.removePrefix(Recommender.HIDDEN_MEDIA_PREFIX).toIntOrNull()?.let { it to hiddenTitle(meta.value) }

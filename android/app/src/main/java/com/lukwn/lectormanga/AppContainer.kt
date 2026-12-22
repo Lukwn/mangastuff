@@ -45,4 +45,17 @@ class AppContainer(context: Context) {
     val newChaptersChecker = NewChaptersChecker(suwayomiApi, prefs)
     val newChaptersNotifier = NewChaptersNotifier(context, suwayomiApi::resolveUrl) { context.getColor(prefs.accent.colorRes) }
     val appUpdater = AppUpdater(context, httpClient.plainClient)
+
+    /**
+     * Call before storing the tokens of a sign-in: when it is someone else, nothing of the
+     * previous account may show up in, or be sent to, the new one. Signing in again keeps it all.
+     */
+    suspend fun forgetPreviousAccount(newUsername: String) {
+        val previous = prefs.username ?: return
+        if (previous.equals(newUsername, ignoreCase = true)) return
+        progress.forgetAccount()
+        prefs.newChaptersSince = 0L
+        newChaptersNotifier.dismissAll()
+        recommendations.clear()
+    }
 }

@@ -66,11 +66,10 @@ class ProgressRepository(
         chapters.forEach { libraryDao.setChapterRead(it.id, isRead) }
         try {
             pushMutex.withLock {
-                api.updateChapters(
-                    ids = chapters.map { it.id },
-                    isRead = isRead,
-                    lastPageRead = if (isRead) null else 0,
-                )
+                val ids = entries.filter { isStillPending(it) }.map { it.chapterId }
+                if (ids.isNotEmpty()) {
+                    api.updateChapters(ids = ids, isRead = isRead, lastPageRead = if (isRead) null else 0)
+                }
             }
             entries.forEach { pendingDao.deleteIfOlderOrEqual(it.chapterId, it.updatedAt) }
             if (isRead) track(listOf(mangaId))
@@ -126,6 +125,19 @@ class ProgressRepository(
         return ProgressMerge.merge(server, serverMs, local)
     }
 
+    /**
+     * Drops what belongs to the signed-in account, so that it is never sent to another one.
+     * Waits for a request on its way; the ones behind it find nothing left to send.
+     */
+    suspend fun forgetAccount() = pushMutex.withLock {
+        pendingDao.clearAll()
+        recent.clear()
+        libraryDao.resetReadingState()
+    }
+
+    private suspend fun isStillPending(entry: PendingProgressEntity): Boolean =
+        pendingDao.get(entry.chapterId)?.updatedAt == entry.updatedAt
+
     /** Schedules the worker if a previous session left changes behind. */
     suspend fun resumeSync() {
         if (pendingDao.getAll().isNotEmpty()) scheduleSync()
@@ -146,6 +158,7 @@ class ProgressRepository(
         var needsRetry = false
         val finished = LinkedHashSet<Int>()
         for (item in pending) {
+            var sent = false
             val remote = server[item.chapterId]
             // A chapter the server no longer has would fail forever: drop it.
             val toSend = remote?.let {
@@ -157,9 +170,15 @@ class ProgressRepository(
             }
             try {
                 if (toSend != null) {
-                    pushMutex.withLock { api.updateChapterProgress(item.chapterId, toSend.lastPageRead, toSend.isRead) }
+                    pushMutex.withLock {
+                        // Superseded, or forgotten with its account, since the list was read.
+                        if (isStillPending(item)) {
+                            api.updateChapterProgress(item.chapterId, toSend.lastPageRead, toSend.isRead)
+                            sent = true
+                        }
+                    }
                 }
-                if (toSend?.isRead == true) finished += item.mangaId
+                if (sent && toSend?.isRead == true) finished += item.mangaId
                 pendingDao.deleteIfOlderOrEqual(item.chapterId, item.updatedAt)
             } catch (ce: CancellationException) {
                 throw ce
@@ -197,7 +216,7 @@ class ProgressRepository(
         try {
             val push = pushMutex.withLock {
                 // Superseded while waiting: the newer change sends its own state.
-                if (pendingDao.get(entry.chapterId)?.updatedAt != entry.updatedAt) return
+                if (!isStillPending(entry)) return
                 ProgressMerge.pushFor(entry).also {
                     api.updateChapterProgress(entry.chapterId, it.lastPageRead, it.isRead)
                 }

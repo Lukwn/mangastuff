@@ -26,7 +26,9 @@ import com.lukwn.lectormanga.ui.common.ImportMessages
 import com.lukwn.lectormanga.ui.common.UpdateDialogHelper
 import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
 import java.io.File
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class SettingsFragment : Fragment() {
 
@@ -117,12 +119,7 @@ class SettingsFragment : Fragment() {
         }
 
         binding.btnChangePassword.setOnClickListener { showChangePasswordDialog() }
-        binding.btnLogout.setOnClickListener {
-            container.prefs.clearAuth()
-            container.prefs.offlineMode = false
-            startActivity(Intent(requireContext(), LoginActivity::class.java))
-            requireActivity().finish()
-        }
+        binding.btnLogout.setOnClickListener { logout() }
 
         binding.btnReaderDefaults.setOnClickListener {
             ReaderSettingsSheet.newInstance(mangaId = -1)
@@ -161,6 +158,21 @@ class SettingsFragment : Fragment() {
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().packageName),
         )
+    }
+
+    private fun logout() {
+        binding.btnLogout.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            // Last chance to send it with this session. Waiting for the job, not running it here:
+            // a request on its way cannot be cancelled and would outlast the limit.
+            val sync = container.appScope.launch { container.progress.syncPending() }
+            withTimeoutOrNull(LOGOUT_SYNC_MS) { sync.join() }
+            sync.cancel()
+            container.prefs.clearAuth()
+            container.prefs.offlineMode = false
+            startActivity(Intent(requireContext(), LoginActivity::class.java))
+            requireActivity().finish()
+        }
     }
 
     private fun showDownloadAheadDialog() {
@@ -271,15 +283,21 @@ class SettingsFragment : Fragment() {
             .setPositiveButton(R.string.action_save) { _, _ ->
                 val cur = currentEt.text?.toString().orEmpty()
                 val next = newEt.text?.toString().orEmpty()
-                if (next.length < 8) {
-                    Toast.makeText(requireContext(), "La nueva contraseña debe tener al menos 8 caracteres", Toast.LENGTH_SHORT).show()
+                val invalid = when {
+                    next.length < 8 -> R.string.password_too_short
+                    // The server trims them from the administrator's one.
+                    next != next.trim() -> R.string.password_outer_spaces
+                    else -> null
+                }
+                if (invalid != null) {
+                    Toast.makeText(requireContext(), invalid, Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
+                val api = container.suwayomiApi
+                // Outside the screen: leaving between the change and the new sign-in would end the session.
+                val change = container.appScope.async { runCatching { api.changeOwnPassword(username, cur, next) } }
                 viewLifecycleOwner.lifecycleScope.launch {
-                    runCatching {
-                        container.suwayomiApi.login(username, cur)
-                        container.suwayomiApi.changePassword(next)
-                    }.onSuccess {
+                    change.await().onSuccess {
                         Toast.makeText(requireContext(), "Contraseña actualizada", Toast.LENGTH_SHORT).show()
                     }.onFailure { err ->
                         Toast.makeText(requireContext(), err.message ?: "Error al cambiar contraseña", Toast.LENGTH_LONG).show()
@@ -297,5 +315,6 @@ class SettingsFragment : Fragment() {
 
     private companion object {
         val DOWNLOAD_AHEAD = listOf(0, 1, 3, 5, 10)
+        const val LOGOUT_SYNC_MS = 5_000L
     }
 }

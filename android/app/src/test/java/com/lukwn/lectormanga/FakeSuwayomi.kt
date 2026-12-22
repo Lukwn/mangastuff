@@ -54,6 +54,13 @@ class FakeSuwayomi {
     val mangaMetas = java.util.concurrent.ConcurrentHashMap<Int, Map<String, String>>()
     val operations = CopyOnWriteArrayList<String>()
 
+    /** What signing in hands out, and the password it expects; any one when null. */
+    @Volatile
+    var accessToken = "access"
+
+    @Volatile
+    var password: String? = null
+
     /** Name and language of the installed sources, besides the local one. */
     val sources = CopyOnWriteArrayList<Pair<String, String>>()
     val searchedSources = CopyOnWriteArrayList<String>()
@@ -109,8 +116,27 @@ class FakeSuwayomi {
             "AboutServer" -> buildJsonObject {
                 put("aboutServer", buildJsonObject { put("name", "Suwayomi-Server"); put("version", "v2") })
             }
-            "Login" -> buildJsonObject {
-                put("login", buildJsonObject { put("accessToken", "access"); put("refreshToken", "refresh") })
+            "Login" -> {
+                val expected = password
+                if (expected != null && vars.getValue("password").jsonPrimitive.content != expected) {
+                    return errorResponse("Incorrect username or password")
+                }
+                buildJsonObject {
+                    put("login", buildJsonObject { put("accessToken", accessToken); put("refreshToken", "refresh") })
+                }
+            }
+            "SetPassword" -> {
+                if (vars.getValue("oldPassword").jsonPrimitive.content != password) {
+                    return errorResponse("Exception while fetching data (/setPassword) : The old password is incorrect")
+                }
+                password = vars.getValue("newPassword").jsonPrimitive.content
+                buildJsonObject { put("setPassword", buildJsonObject { put("clientMutationId", JsonNull) }) }
+            }
+            "ChangePassword" -> {
+                password = vars.getValue("password").jsonPrimitive.content
+                buildJsonObject {
+                    put("setSettings", buildJsonObject { put("settings", buildJsonObject { put("authUsername", "me") }) })
+                }
             }
             "ChaptersByIds" -> {
                 val ids = vars.getValue("ids").jsonArray.map { it.jsonPrimitive.int }

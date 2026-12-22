@@ -50,6 +50,10 @@ interface LocalLibraryDao {
     @Query("UPDATE local_chapters SET lastPageRead = :lastPageRead, isRead = :isRead, isBookmarked = :isBookmarked WHERE id = :chapterId")
     suspend fun setServerState(chapterId: Int, lastPageRead: Int, isRead: Boolean, isBookmarked: Boolean)
 
+    /** The files stay; what was read in them belongs to the account. */
+    @Query("UPDATE local_chapters SET lastPageRead = 0, isRead = 0, isBookmarked = 0")
+    suspend fun resetReadingState()
+
     @Query("SELECT COUNT(*) FROM local_chapters WHERE mangaId = :mangaId")
     suspend fun countChaptersForManga(mangaId: Int): Int
 
@@ -143,6 +147,9 @@ interface PendingProgressDao {
 
     @Query("SELECT * FROM pending_progress ORDER BY updatedAt ASC")
     suspend fun getAll(): List<PendingProgressEntity>
+
+    @Query("DELETE FROM pending_progress")
+    suspend fun clearAll()
 
     @Query("DELETE FROM pending_progress WHERE chapterId = :chapterId AND updatedAt <= :updatedAt")
     suspend fun deleteIfOlderOrEqual(chapterId: Int, updatedAt: Long)

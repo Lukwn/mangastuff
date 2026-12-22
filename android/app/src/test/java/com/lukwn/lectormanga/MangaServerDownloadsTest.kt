@@ -157,6 +157,24 @@ class MangaServerDownloadsTest {
     }
 
     @Test
+    fun withoutThePermissionThereIsNothingToAskOfTheServer() {
+        val claims = """{"sub":"2","roles":["USER"],"permissions":[]}"""
+        val payload = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toByteArray())
+        app.container.prefs.setTokens("e30.$payload.sig", "refresh", "sister")
+        suwayomi.serverQueue[2] = FakeSuwayomi.FakeDownload()
+
+        val activity = open()
+        waitFor { "En el servidor" in meta(activity, "Uno") }
+        pass(4)
+        assertFalse("Servidor" in meta(activity, "Dos"))
+        assertTrue(options(activity, "Dos").none { "servidor" in it })
+        activity.findViewById<View>(R.id.btn_download_menu).performClick()
+        assertTrue(dialogItems().none { "servidor" in it })
+        assertTrue("Todos" in dialogItems())
+        assertEquals(0, polls())
+    }
+
+    @Test
     fun offlineThereIsNothingAboutTheServer() {
         app.container.prefs.offlineMode = true
         kotlinx.coroutines.runBlocking {

@@ -89,7 +89,43 @@ class SuwayomiApi(
         ).settings
     }
 
-    suspend fun changePassword(newPassword: String) {
+    /** Changes the password of the signed-in account, keeping it signed in. */
+    suspend fun changeOwnPassword(username: String, currentPassword: String, newPassword: String) {
+        if (SuwayomiAuth.hasSettingsPassword(prefs.accessToken)) {
+            // Signing in is how the current one is checked: the settings do not ask for it.
+            // No sign-in afterwards: the session stays valid and the new one takes a moment to apply.
+            login(username, currentPassword)
+            setSettingsPassword(newPassword)
+        } else {
+            setPassword(currentPassword, newPassword)
+            // It ends every session of the account, this one included.
+            val tokens = login(username, newPassword)
+            prefs.setTokens(tokens.accessToken, tokens.refreshToken, username)
+        }
+    }
+
+    private suspend fun setPassword(oldPassword: String, newPassword: String) {
+        @Serializable
+        data class Payload(val clientMutationId: String? = null)
+        @Serializable
+        data class Resp(val setPassword: Payload)
+        client.execute(
+            query = """
+                mutation SetPassword(${'$'}oldPassword: String!, ${'$'}newPassword: String!) {
+                    setPassword(input: { oldPassword: ${'$'}oldPassword, newPassword: ${'$'}newPassword }) {
+                        clientMutationId
+                    }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject {
+                put("oldPassword", oldPassword)
+                put("newPassword", newPassword)
+            },
+            deserializer = Resp.serializer(),
+        )
+    }
+
+    private suspend fun setSettingsPassword(newPassword: String) {
         @Serializable
         data class SettingsWrapper(val authUsername: String? = null)
         @Serializable
