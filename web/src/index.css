@@ -94,14 +94,14 @@
   --slack: max(0px, (100vw - 112rem) / 2);
   --edge-start: calc(var(--slack) + var(--gutter));
   --edge-end: calc(var(--slack) + var(--gutter));
-  /* Where pages start, and where what sticks to the top stops: under the floating bar. */
+  /* Where pages start, and where what sticks to the top stops: right under the bar. */
   --page-top: calc(1.5rem + env(safe-area-inset-top));
-  --stick-top: calc(0.75rem + env(safe-area-inset-top));
+  --stick-top: env(safe-area-inset-top);
 
   @media (width >= 40rem) {
     --gutter: 2rem;
     --page-top: calc(7rem + env(safe-area-inset-top));
-    --stick-top: calc(5.25rem + env(safe-area-inset-top));
+    --stick-top: calc(4.25rem + env(safe-area-inset-top));
   }
   @media (width >= 64rem) {
     --gutter: 3.75rem;

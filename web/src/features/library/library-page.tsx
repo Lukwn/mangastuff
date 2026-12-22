@@ -6,7 +6,6 @@ import { CoverGridSkeleton, EmptyState, ErrorBanner, Spinner } from '../../compo
 import { Icon } from '../../components/icon';
 import { PageHeader } from '../../components/page-header';
 import { COVER_GRID, buttonClass, chipClass, iconButtonClass } from '../../components/styles';
-import { liquidGlass } from '../../lib/liquid-glass';
 import { queryKeys } from '../../lib/query-keys';
 import {
   categoriesQueryOptions,
@@ -190,10 +189,8 @@ export function LibraryPage() {
         <div
           role="tablist"
           aria-label="Categorías"
-          ref={liquidGlass}
-          className="glass sticky top-(--stick-top) z-10 w-fit max-w-full rounded-full"
+          className="no-scrollbar sticky top-(--stick-top) z-10 bleed flex gap-4 overflow-x-auto bg-ground pb-2"
         >
-          <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-[inherit] p-1.5">
             {tabs.map((tab) => {
               const selected = tab.id === activeTab?.id;
               return (
@@ -203,16 +200,13 @@ export function LibraryPage() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => selectTab(tab)}
-                  className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors ${
-                    selected ? 'bg-white/16 text-fg shadow-rim' : 'text-soft hover:bg-white/8 hover:text-fg'
-                  }`}
+                  className={chipClass(selected)}
                 >
                   {tab.name}
                   <span className="text-xs font-medium tabular-nums opacity-70">{tab.count}</span>
                 </button>
               );
             })}
-          </div>
         </div>
       )}
 

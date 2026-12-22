@@ -9,7 +9,6 @@ import { useTypeToSearch } from '../features/search/use-type-to-search';
 import { AboutServerDocument } from '../graphql/generated/graphql';
 import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
-import { liquidGlass } from '../lib/liquid-glass';
 import { queryKeys } from '../lib/query-keys';
 
 interface NavItem {
@@ -51,16 +50,18 @@ export function AppLayout() {
     : about.data && `${about.data.aboutServer.name} ${about.data.aboutServer.version}`;
   const inOthers = OTHER_ITEMS.some((item) => pathname.startsWith(item.to));
   const inDownloads = pathname.startsWith(DOWNLOADS.to);
+  /** These start with an illustration: the bar only takes a corner of it. */
+  const overArt = pathname === '/' || pathname.startsWith('/manga/');
 
   return (
     <div className="min-h-dvh">
       <ScrollRestoration />
 
-      {/* Words only, floating: at the top on a computer, within reach of the thumb on a phone. */}
+      {/* Words cut out of whatever is behind them, like the headlines: from the top corner on a
+          computer, along the bottom edge on a phone. */}
       <nav
         aria-label="Navegación principal"
-        ref={liquidGlass}
-        className="glass [--glass-tint:rgb(10_10_10/0.66)] fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-5 rounded-full p-1.5 sm:inset-x-auto sm:top-[calc(1rem+env(safe-area-inset-top))] sm:bottom-auto sm:left-(--edge-start) sm:flex sm:gap-0.5"
+        className={`fixed inset-x-0 bottom-0 z-20 grid h-[calc(3.75rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-line bg-ground px-2 pb-[env(safe-area-inset-bottom)] sm:top-0 sm:bottom-auto sm:flex sm:h-(--stick-top) sm:gap-7 sm:border-0 sm:ps-(--edge-start) sm:pe-7 sm:pt-[env(safe-area-inset-top)] sm:pb-0 ${overArt ? 'sm:right-auto' : ''}`}
       >
         {MAIN_ITEMS.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => itemClass(isActive)}>
@@ -77,7 +78,7 @@ export function AppLayout() {
         <button type="button" onClick={() => setMenuOpen(true)} className={itemClass(inOthers)}>
           Más
           {queueCount > 0 && !inDownloads && (
-            <span className="absolute top-1.5 right-2.5 size-2 rounded-full bg-obi sm:hidden" />
+            <span className="absolute top-2.5 right-2 size-2 bg-obi sm:hidden" />
           )}
         </button>
       </nav>
@@ -124,11 +125,11 @@ export function AppLayout() {
 const MENU_ROW = 'flex h-14 w-full items-center gap-3 text-left text-lg font-bold transition-colors hover:text-obi';
 
 function itemClass(active: boolean): string {
-  return `relative flex min-w-0 items-center justify-center gap-2 rounded-full text-[0.8125rem] font-semibold transition-colors duration-150 max-sm:h-12 sm:h-10 sm:px-4.5 sm:text-[0.9375rem] ${
-    active ? 'bg-white/18 text-fg shadow-rim' : 'text-fg/85 hover:bg-white/10 hover:text-fg'
+  return `title relative flex min-w-0 items-center justify-center gap-2 border-y-4 border-transparent text-[1.375rem] transition-colors duration-150 sm:text-[1.75rem] ${
+    active ? 'max-sm:border-t-fg sm:border-b-fg text-fg' : 'text-fg/65 hover:text-obi'
   }`;
 }
 
 function Badge({ children }: { children: ReactNode }) {
-  return <span className="bg-obi px-1.5 text-xs leading-5 font-bold text-ground tabular-nums">{children}</span>;
+  return <span className="bg-obi px-1.5 font-sans text-xs leading-5 tracking-normal font-bold text-ground tabular-nums">{children}</span>;
 }
