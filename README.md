@@ -1,78 +1,172 @@
-# lector-manga
+<p align="center">
+  <img src="web/public/icon.svg" width="112" height="112" alt="Lector Manga logo" />
+</p>
 
-Lector de manga privado y autohospedado: **Suwayomi-Server** como backend (extensiones de Mihon) + frontend propio (Vite + React + TypeScript, PWA). Convenciones del proyecto en [CLAUDE.md](CLAUDE.md).
+<h1 align="center">Lector Manga</h1>
 
-## Arranque rápido (desarrollo)
+<p align="center">
+  Lector de manga privado y autohospedado sobre <strong>Suwayomi-Server</strong>, con cliente <strong>Web/PWA</strong> y app <strong>Android nativa ultraligera</strong> pensada para tablets con pocos recursos.
+</p>
 
-Requisitos: Docker Desktop (WSL2), Node 26+, pnpm (`npm i -g pnpm`).
+<p align="center">
+  <a href="https://github.com/Lukwn/mangastuff/actions/workflows/android.yml">
+    <img src="https://github.com/Lukwn/mangastuff/actions/workflows/android.yml/badge.svg" alt="Android APK & Release" />
+  </a>
+  <a href="https://github.com/Lukwn/mangastuff/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Lukwn/mangastuff?color=6366F1&label=Release" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20(Kotlin)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+ Kotlin" />
+  <img src="https://img.shields.io/badge/Web-React%20%C2%B7%20Vite%20%C2%B7%20TS-6366F1?logo=react&logoColor=white" alt="React Vite TypeScript" />
+  <img src="https://img.shields.io/badge/Docker-AMD64%20%2F%20ARM64-2496ED?logo=docker&logoColor=white" alt="Docker AMD64 ARM64" />
+</p>
 
-```powershell
-Copy-Item infra/.env.example infra/.env
-docker compose -f infra/docker-compose.yml up -d
+<p align="center">
+  <a href="#características">Características</a> ·
+  <a href="#arquitectura">Arquitectura</a> ·
+  <a href="#app-android">App Android</a> ·
+  <a href="#desarrollo-local">Desarrollo local</a> ·
+  <a href="#producción-y-monitorización">Producción y monitorización</a>
+</p>
+
+---
+
+## Características
+
+### Lector avanzado (Android y Web)
+- **Tres modos de lectura:** cascada vertical continua (webtoon), página simple y doble página (LTR / RTL, portada sola y detección automática de páginas apaisadas).
+- **Ajustes en dos niveles:** valores globales por defecto + sobrescritura independiente por manga.
+- **Comodidad visual y control:** color de fondo (*Negro*, *Gris oscuro*, *Blanco*), atenuación nocturna (0 %–70 %), separación entre páginas en cascada, indicador de página siempre visible, desactivación de animaciones al pasar página, zonas táctiles configurables, precarga acotada y progreso sincronizado automáticamente.
+- **Extras de tablet en Android:** navegación con teclas de volumen (con opción de invertir), bloqueo de orientación (*Auto / Vertical / Horizontal*) y `SubsamplingScaleImageView` con *tiling* para evitar límites de textura GPU en tiras largas.
+
+### App Android nativa (`android/`)
+- **Ultraligera (~2,4 MB release):** Kotlin + Android Views (`ViewBinding` + Material 3, sin Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
+- **Lectura 100 % sin conexión en `.cbz`:** descarga capítulos individuales o en lote en formato `.cbz` (`STORED`, sin pérdida de calidad) en cualquier carpeta del almacenamiento interno o **tarjeta microSD** mediante *Storage Access Framework (SAF)*, leyendo páginas por acceso aleatorio (`SeekableZipReader`) sin descomprimir el archivo completo.
+- **Lista de capítulos rápida:** reciclado nativo con `ConcatAdapter` + `ListAdapter` (`DiffUtil` en segundo plano), filtro rápido, filtro *Solo locales* y actualización optimista.
+- **Interfaz adaptativa:** barra inferior en móvil y barra lateral (`NavigationRailView`) en tablets `sw600dp`.
+- **Actualizaciones desde la app:** comprobación y descarga directa desde **GitHub Releases** en *Ajustes → Buscar actualización*.
+
+### Cliente Web / PWA (`web/`)
+- **SPA + PWA instalable:** React, TypeScript, Vite y Tailwind CSS con barra superior en escritorio y navegación inferior en móvil.
+- **Inicio y Descubrir:** *Seguir leyendo*, novedades de tu biblioteca y exploración con **AniList** (filtros de origen, estado, géneros, similares y salto directo a extensiones).
+- **Biblioteca, Explorar y Extensiones:** categorías personalizadas, fuentes fijadas, filtros nativos por extensión, búsqueda global, gestión de repositorios/extensiones de Mihon y cola de descargas en servidor.
+
+---
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph Clients["Clientes"]
+        AND["App Android nativa<br/>(Kotlin · Offline CBZ)"]
+        WEB["Web / PWA<br/>(React · Vite · TS)"]
+    end
+
+    subgraph VM["Servidor Docker (AMD64 / ARM64)"]
+        CADDY["Caddy<br/>(HTTPS + SPA + /api)"]
+        SUW["Suwayomi-Server<br/>(GraphQL · Extensiones Mihon)"]
+        BYP["Byparr<br/>(Cloudflare Solver)"]
+        MON["Beszel + Dozzle<br/>(Monitorización · Tailnet only)"]
+    end
+
+    ANILIST["AniList API<br/>(Descubrir)"]
+    GH["GitHub Releases<br/>(Actualizaciones APK)"]
+
+    AND -->|HTTPS / JWT| CADDY
+    WEB -->|HTTPS / JWT| CADDY
+    CADDY -->|/api/*| SUW
+    SUW --> BYP
+    AND -.-> ANILIST
+    WEB -.-> ANILIST
+    AND -.-> GH
 ```
 
-El primer arranque de Suwayomi tarda unos minutos (descarga WebView/WebUI). Comprueba el estado con:
+## Estructura del repositorio
 
-```powershell
-docker compose -f infra/docker-compose.yml ps
-```
+| Carpeta | Descripción |
+| :--- | :--- |
+| [`android/`](android/) | Cliente Android nativo en Kotlin (`minSdk 26`, `targetSdk 35`) con lector propio, Room y descargas `.cbz` vía SAF. |
+| [`web/`](web/) | Frontend Web/PWA en React + TypeScript + Vite + GraphQL Codegen. |
+| [`infra/`](infra/) | Docker Compose de desarrollo, producción (`Caddy + Suwayomi + Byparr`), monitorización (`Beszel + Dozzle`) y scripts de backup. |
+| [`docs/`](docs/) | Guías de operación y despliegue ([`docs/despliegue.md`](docs/despliegue.md)). |
+| [`scripts/`](scripts/) | Utilidades de desarrollo (p. ej. generador de mangas locales de prueba). |
 
-- API GraphQL: http://localhost:4567/api/graphql
-- WebUI integrada de Suwayomi: http://localhost:4567 (útil para depurar; los repos y extensiones se gestionan desde la pantalla Extensiones de la app)
+---
 
-Frontend:
+## App Android
 
-```powershell
-pnpm --dir web install
-```
+### Instalación rápida
+1. Descarga `lector-manga-release.apk` desde la última versión en [**GitHub Releases**](https://github.com/Lukwn/mangastuff/releases/latest) e instálalo en tu móvil o tablet.
+2. Inicia sesión con la URL y credenciales de tu servidor Suwayomi (o entra en **Modo sin conexión** si ya tienes `.cbz` locales).
+3. En **Descargas → Seleccionar carpeta**, elige una carpeta en memoria interna o tarjeta microSD para guardar capítulos offline.
+4. Para futuras versiones, usa **Ajustes → Buscar actualización** dentro de la propia app.
 
-```powershell
-pnpm --dir web dev
-```
-
-La app queda en http://localhost:5173 y Vite redirige `/api` a Suwayomi.
-
-Para tener algo que leer sin instalar extensiones, genera los mangas de prueba en la fuente local:
-
-```powershell
-node scripts/seed-test-manga.mjs
-```
-
-Los puertos solo escuchan en `127.0.0.1`. Byparr (solver de Cloudflare) no se publica: solo Suwayomi lo usa por la red interna de Compose.
-
-## Producción
-
-Despliegue en la VM ARM64 con Tailscale: [docs/despliegue.md](docs/despliegue.md).
-
-## Estado
-
-- [x] Fase 1 · Arquitectura, `CLAUDE.md`, compose de desarrollo
-- [x] Fase 1 · Introspección del esquema GraphQL (Suwayomi v2.4.2373) y codegen (`web/`)
-- [x] Frontend · Scaffold (Vite + React + Tailwind + PWA, router, cliente GraphQL)
-- [x] Lector · Modo cascada vertical (precarga acotada, progreso sincronizado, capítulo siguiente instantáneo)
-- [x] Lector · Página simple LTR/RTL (tecla M para cambiar de modo, modo y dirección por manga)
-- [x] Lector · Doble página (LTR/RTL, portada sola, páginas apaisadas solas), zonas táctiles configurables
-- [x] Lector · Ajustes por defecto + por manga, *scrubber*, selector de capítulo, Esc, transición al capítulo anterior
-- [x] Inicio / Descubrir · «Seguir leyendo» y novedades de tu biblioteca (filtrable por categoría) + AniList con filtros de origen/estado/géneros, modo catálogo paginado, similares y salto a extensiones
-- [x] Biblioteca · Pestañas por categoría, búsqueda, filtro "Sin leer", orden persistente, "continuar leyendo"
-- [x] Ficha de manga · Detalles, capítulos con acciones de leído/marcador, biblioteca y categorías, actualización desde la fuente
-- [x] Biblioteca · Gestión de categorías (crear, renombrar, borrar, reordenar) y actualización de la biblioteca
-- [x] Explorar · Fuentes fijadas, buscador de fuentes, filtros nativos por extensión, catálogo infinito y búsqueda global (solo fijadas / todas, aciertos primero)
-- [x] Extensiones · Repositorios, instalar / actualizar / desinstalar, filtros de idioma y +18
-- [x] Descargas en servidor · Cola `/downloads`, descarga por capítulo y en lote, formato `.cbz` (calidad original)
-- [x] Producción · Compose prod (SPA compilada en una imagen Caddy + proxy `/api`), `tailscale serve`, copias de seguridad: guía en [docs/despliegue.md](docs/despliegue.md)
-- [x] App Android ligera (`android/`) · Cliente nativo Kotlin (Views + Room + Coil + SubsamplingScaleImageView) pensado para tablets con 2 GB de RAM (SM-T580 / LineageOS 19.1), lector en cascada/simple/doble y descargas locales en `.cbz` en una carpeta elegible (interna o microSD vía SAF)
-
-## App Android (`android/`)
-
-Cliente nativo ultraligero que consume `https://mangastuff.duckdns.org` (sin necesidad de Tailscale) y AniList. Permite elegir cualquier carpeta local o tarjeta microSD mediante Storage Access Framework (SAF) para guardar capítulos en `.cbz` (`STORED`, sin pérdida de calidad) y leerlos 100 % sin conexión.
-
-- **Compilación automática:** `.github/workflows/android.yml` genera `lector-manga-release-apk` y `lector-manga-debug-apk` en GitHub Actions en cada push que toque `android/`.
-- **Compilación local (JDK 17 + Android SDK 35):**
+### Compilación local
+Requisitos: **JDK 17+** (o el JBR de Android Studio) y **Android SDK 35**.
 
 ```powershell
 cd android
-.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease
+.\gradlew.bat --no-daemon testDebugUnitTest assembleDebug assembleRelease
 ```
 
-Los APK quedan en `android/app/build/outputs/apk/release/app-release.apk` y `debug/app-debug.apk`.
+Los APK se generan en:
+- `android/app/build/outputs/apk/release/app-release.apk`
+- `android/app/build/outputs/apk/debug/app-debug.apk`
+
+#### Firma de Release (local y GitHub Actions)
+- **En local:** crea `android/keystore.properties` (ignorado por Git) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`.
+- **En CI ([`.github/workflows/android.yml`](.github/workflows/android.yml)):** define los *Repository secrets* `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` y `KEY_PASSWORD`. Cada push a `main` que toque `android/` ejecuta los tests, compila ambos APK y publica/actualiza automáticamente la Release `v<versionName>`.
+
+---
+
+## Desarrollo local
+
+Requisitos: **Docker** (con Compose), **Node 22+ / 26+** y **pnpm**.
+
+1. **Levantar backend (Suwayomi + Byparr):**
+   ```powershell
+   Copy-Item infra/.env.example infra/.env
+   docker compose -f infra/docker-compose.yml up -d
+   docker compose -f infra/docker-compose.yml ps
+   ```
+   - GraphQL API: `http://localhost:4567/api/graphql`
+   - WebUI integrada de Suwayomi (solo depuración): `http://localhost:4567`
+
+2. **Arrancar el frontend Web:**
+   ```powershell
+   pnpm --dir web install
+   pnpm --dir web dev
+   ```
+   Disponible en `http://localhost:5173` (Vite redirige `/api` automáticamente a Suwayomi).
+
+3. *(Opcional)* Generar mangas de prueba en la fuente local sin instalar extensiones:
+   ```powershell
+   node scripts/seed-test-manga.mjs
+   ```
+
+> Todos los puertos de desarrollo escuchan únicamente en `127.0.0.1`. `Byparr` no expone puertos al host: solo Suwayomi se comunica con él en la red interna de Compose.
+
+---
+
+## Producción y monitorización
+
+Consulta la guía completa paso a paso en **[`docs/despliegue.md`](docs/despliegue.md)** (pensada para una VM Linux ARM64/AMD64 con Docker, Caddy HTTPS y Tailscale).
+
+### Stack de producción
+```bash
+touch infra/.env
+docker compose -f infra/docker-compose.prod.yml up -d --build
+```
+
+### Monitorización ligera (Beszel + Dozzle)
+[`infra/docker-compose.monitoring.yml`](infra/docker-compose.monitoring.yml) añade **Beszel** (métricas de sistema, contenedores Docker y alertas por socket Unix) y **Dozzle** (logs de Docker en vivo) con un consumo total aproximado de **~25 MB de RAM**, enlazados solo a `127.0.0.1`:
+
+```bash
+cp infra/.env.monitoring.example infra/.env.monitoring
+docker compose -f infra/docker-compose.monitoring.yml --env-file infra/.env.monitoring up -d
+```
+
+Acceso privado sin abrir puertos públicos mediante `tailscale serve` (`--https=8443` / `--https=8444`) o túnel SSH (`ssh -L 8090:127.0.0.1:8090 -L 8091:127.0.0.1:8091 <vm>`).
+
+---
+
+<sub>Convenciones internas y guía de arquitectura en <a href="CLAUDE.md"><code>CLAUDE.md</code></a>.</sub>
