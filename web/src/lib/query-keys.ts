@@ -9,9 +9,13 @@ export const queryKeys = {
   downloadStatus: ['downloadStatus'] as const,
   downloadSettings: ['downloadSettings'] as const,
   discoverHome: (origin: string, genresKey: string) => ['discoverHome', origin, genresKey] as const,
-  discoverBrowse: (origin: string, genresKey: string, status: string, sort: string) =>
-    ['discoverBrowse', origin, genresKey, status, sort] as const,
+  discoverBrowse: (origin: string, genresKey: string, tagsKey: string, status: string, sort: string) =>
+    ['discoverBrowse', origin, genresKey, tagsKey, status, sort] as const,
   mediaRecommendations: (mediaId: number) => ['mediaRecommendations', mediaId] as const,
+  /** Recommendations computed from the mangas that weigh most (`seedsKey`). */
+  personalRecommendations: (seedsKey: string) => ['personalRecommendations', seedsKey] as const,
+  aniListId: (mangaId: number) => ['aniListId', mangaId] as const,
+  hiddenMedia: ['hiddenMedia'] as const,
   /** Root of cached manga details, for invalidating after bulk/library changes. */
   mangaRoot: ['manga'] as const,
   manga: (mangaId: number) => ['manga', mangaId] as const,

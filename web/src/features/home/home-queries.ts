@@ -37,6 +37,7 @@ export function discoverHomeQueryOptions({ origin, genres, enabled }: DiscoverHo
 interface DiscoverBrowseQueryParams {
   origin: DiscoverOrigin;
   genres: readonly string[];
+  tags: readonly string[];
   status: DiscoverStatus;
   sort: DiscoverSort;
   enabled: boolean;
@@ -45,18 +46,21 @@ interface DiscoverBrowseQueryParams {
 export function discoverBrowseQueryOptions({
   origin,
   genres,
+  tags,
   status,
   sort,
   enabled,
 }: DiscoverBrowseQueryParams) {
   const genresKey = [...genres].sort().join(',');
+  const tagsKey = [...tags].sort().join(',');
   return infiniteQueryOptions({
-    queryKey: queryKeys.discoverBrowse(origin, genresKey, status, sort),
+    queryKey: queryKeys.discoverBrowse(origin, genresKey, tagsKey, status, sort),
     queryFn: ({ pageParam, signal }) =>
       fetchDiscoverBrowse({
         page: pageParam,
         origin,
         genres,
+        tags,
         status,
         sort,
         minStartDate: recentStartDateInt(),

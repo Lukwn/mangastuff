@@ -12,6 +12,7 @@ import {
   preferredTitle,
   searchTitles,
 } from './home-utils';
+import { hideVariables, useHiddenMedia, useSetHidden } from './recommendation-queries';
 
 interface DiscoverPreviewDialogProps {
   media: DiscoverMedia;
@@ -32,6 +33,9 @@ export function DiscoverPreviewDialog({
 }: DiscoverPreviewDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const hidden = useHiddenMedia();
+  const setHidden = useSetHidden();
+  const isHidden = hidden.data?.has(media.id) ?? false;
   const recommendations = useQuery(mediaRecommendationsQueryOptions(media.id, true));
 
   useEffect(() => {
@@ -40,6 +44,7 @@ export function DiscoverPreviewDialog({
     if (!dialog.open) dialog.showModal();
   }, []);
 
+  const similar = (recommendations.data ?? []).filter((item) => !hidden.data?.has(item.id));
   const title = preferredTitle(media);
   const secondaryTitle =
     media.title.romaji && media.title.romaji.toLowerCase() !== title.toLowerCase()
@@ -164,7 +169,24 @@ export function DiscoverPreviewDialog({
                 Buscar en mis extensiones
               </Link>
             )}
+            {!libraryMatch && (
+              <button
+                type="button"
+                aria-pressed={isHidden}
+                disabled={hidden.isPending}
+                onClick={() => setHidden.mutate(hideVariables(media, !isHidden))}
+                className="rounded-md border border-neutral-800 px-3 py-2 text-sm text-neutral-300 hover:bg-neutral-900 hover:text-white disabled:opacity-50"
+              >
+                {isHidden ? 'Oculto · Deshacer' : 'No me interesa'}
+              </button>
+            )}
           </div>
+
+          {setHidden.isError && (
+            <p role="alert" className="text-sm text-red-400">
+              No se pudo guardar: {setHidden.error.message}
+            </p>
+          )}
 
           {altTitles.length > 1 && (
             <div className="space-y-1.5">
@@ -219,11 +241,11 @@ export function DiscoverPreviewDialog({
             </div>
           )}
 
-          {onSelectMedia && (recommendations.data?.length ?? 0) > 0 && (
+          {onSelectMedia && similar.length > 0 && (
             <div className="space-y-2 border-t border-neutral-900 pt-3">
               <p className="text-xs font-medium tracking-wide text-neutral-500 uppercase">Similares</p>
               <ul className="no-scrollbar -mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1">
-                {recommendations.data?.map((rec) => {
+                {similar.map((rec) => {
                   const recTitle = preferredTitle(rec);
                   return (
                     <li key={rec.id} className="w-20 shrink-0">

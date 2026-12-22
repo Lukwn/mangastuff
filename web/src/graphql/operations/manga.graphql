@@ -12,6 +12,10 @@ fragment MangaDetail on MangaType {
   initialized
   lastFetchedAt
   chaptersLastFetchedAt
+  meta {
+    key
+    value
+  }
   source {
     id
     displayName

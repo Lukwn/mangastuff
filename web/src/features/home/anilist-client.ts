@@ -1,5 +1,7 @@
 // Public AniList GraphQL client for discovery shelves (no auth, CORS-enabled).
 
+import { type MediaRecommendation, bestTitleMatch, cleanTitle } from './recommender';
+
 const ANILIST_ENDPOINT = 'https://graphql.anilist.co';
 
 export type DiscoverOrigin = 'ALL' | 'JP' | 'KR' | 'CN';
@@ -52,15 +54,44 @@ interface AniListPage {
   media: DiscoverMedia[];
 }
 
-interface AniListResponse {
-  data?: {
-    trending?: AniListPage;
-    newReleases?: AniListPage;
-    popularReleasing?: AniListPage;
-    topRated?: AniListPage;
-    recommended?: AniListPage;
-  } | null;
-  errors?: Array<{ message?: string }>;
+/** Runs a query against AniList. Any GraphQL error counts as a failure. */
+async function anilistRequest<TData>(
+  query: string,
+  variables: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<TData> {
+  const response = await fetch(ANILIST_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ query, variables }),
+    signal,
+  });
+
+  if (response.status === 429) {
+    throw new Error('AniList ha limitado las peticiones temporalmente. Inténtalo en unos segundos.');
+  }
+
+  let body: { data?: TData | null; errors?: Array<{ message?: string }> };
+  try {
+    body = (await response.json()) as typeof body;
+  } catch {
+    throw new Error(`Error al consultar AniList (HTTP ${response.status}).`);
+  }
+
+  if (body.errors?.length) {
+    const message = body.errors
+      .map((error) => error.message)
+      .filter((text): text is string => Boolean(text))
+      .join('; ');
+    throw new Error(message || 'Error al consultar AniList.');
+  }
+  if (!response.ok || !body.data) {
+    throw new Error(`Error al consultar AniList (HTTP ${response.status}).`);
+  }
+  return body.data;
 }
 
 const MEDIA_FIELDS = `
@@ -188,55 +219,21 @@ export async function fetchDiscoverHome({
     variables.genres = [...genres];
   }
 
-  const response = await fetch(ANILIST_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ query: DISCOVER_HOME_QUERY, variables }),
-    signal,
-  });
-
-  if (response.status === 429) {
-    throw new Error('AniList ha limitado las peticiones temporalmente. Inténtalo en unos segundos.');
-  }
-
-  let body: AniListResponse;
-  try {
-    body = (await response.json()) as AniListResponse;
-  } catch {
-    throw new Error(`Error al consultar AniList (HTTP ${response.status}).`);
-  }
-
-  if (body.errors?.length) {
-    const message = body.errors
-      .map((error) => error.message)
-      .filter((text): text is string => Boolean(text))
-      .join('; ');
-    throw new Error(message || 'Error al consultar AniList.');
-  }
-  if (!response.ok || !body.data) {
-    throw new Error(`Error al consultar AniList (HTTP ${response.status}).`);
-  }
+  const data = await anilistRequest<{
+    trending?: AniListPage;
+    newReleases?: AniListPage;
+    popularReleasing?: AniListPage;
+    topRated?: AniListPage;
+    recommended?: AniListPage;
+  }>(DISCOVER_HOME_QUERY, variables, signal);
 
   return {
-    trending: body.data.trending?.media ?? [],
-    newReleases: body.data.newReleases?.media ?? [],
-    popularReleasing: body.data.popularReleasing?.media ?? [],
-    topRated: body.data.topRated?.media ?? [],
-    recommended: body.data.recommended?.media ?? [],
+    trending: data.trending?.media ?? [],
+    newReleases: data.newReleases?.media ?? [],
+    popularReleasing: data.popularReleasing?.media ?? [],
+    topRated: data.topRated?.media ?? [],
+    recommended: data.recommended?.media ?? [],
   };
-}
-
-interface AniListBrowseResponse {
-  data?: {
-    browse?: {
-      pageInfo?: { hasNextPage?: boolean };
-      media?: DiscoverMedia[];
-    };
-  } | null;
-  errors?: Array<{ message?: string }>;
 }
 
 const DISCOVER_BROWSE_QUERY = `
@@ -246,6 +243,8 @@ query DiscoverBrowse(
   $genres: [String]
   $status: MediaStatus
   $statusIn: [MediaStatus]
+  $tags: [String]
+  $minTagRank: Int
   $minStartDate: FuzzyDateInt
   $sort: [MediaSort]
 ) {
@@ -258,6 +257,8 @@ query DiscoverBrowse(
       format_in: [MANGA, ONE_SHOT]
       countryOfOrigin: $country
       genre_in: $genres
+      tag_in: $tags
+      minimumTagRank: $minTagRank
       status: $status
       status_in: $statusIn
       startDate_greater: $minStartDate
@@ -274,6 +275,7 @@ export interface FetchDiscoverBrowseParams {
   page: number;
   origin: DiscoverOrigin;
   genres: readonly string[];
+  tags: readonly string[];
   status: DiscoverStatus;
   sort: DiscoverSort;
   minStartDate: number;
@@ -287,11 +289,15 @@ const SORT_MAP: Record<DiscoverSort, string[]> = {
   NEW: ['POPULARITY_DESC'],
 };
 
-/** Paginated AniList catalog with origin, genre, status and sort filters. */
+/** A tag must describe the manga, not just appear in it (AniList ranks them 0–100). */
+const MIN_TAG_RANK = 60;
+
+/** Paginated AniList catalog with origin, genre, tag, status and sort filters. */
 export async function fetchDiscoverBrowse({
   page,
   origin,
   genres,
+  tags,
   status,
   sort,
   minStartDate,
@@ -304,6 +310,10 @@ export async function fetchDiscoverBrowse({
   };
   if (origin !== 'ALL') variables.country = origin;
   if (genres.length > 0) variables.genres = [...genres];
+  if (tags.length > 0) {
+    variables.tags = [...tags];
+    variables.minTagRank = MIN_TAG_RANK;
+  }
   if (status !== 'ALL') {
     variables.status = status;
   } else if (sort === 'NEW') {
@@ -313,67 +323,24 @@ export async function fetchDiscoverBrowse({
     variables.minStartDate = minStartDate;
   }
 
-  const response = await fetch(ANILIST_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ query: DISCOVER_BROWSE_QUERY, variables }),
-    signal,
-  });
-
-  if (response.status === 429) {
-    throw new Error('AniList ha limitado las peticiones temporalmente. Inténtalo en unos segundos.');
-  }
-
-  let body: AniListBrowseResponse;
-  try {
-    body = (await response.json()) as AniListBrowseResponse;
-  } catch {
-    throw new Error(`Error al consultar AniList (HTTP ${response.status}).`);
-  }
-
-  if (body.errors?.length) {
-    const message = body.errors
-      .map((error) => error.message)
-      .filter((text): text is string => Boolean(text))
-      .join('; ');
-    throw new Error(message || 'Error al consultar AniList.');
-  }
-  if (!response.ok || !body.data?.browse) {
-    throw new Error(`Error al consultar AniList (HTTP ${response.status}).`);
-  }
+  const { browse } = await anilistRequest<{
+    browse?: { pageInfo?: { hasNextPage?: boolean }; media?: DiscoverMedia[] };
+  }>(DISCOVER_BROWSE_QUERY, variables, signal);
 
   return {
-    items: body.data.browse.media ?? [],
-    hasNextPage: Boolean(body.data.browse.pageInfo?.hasNextPage),
+    items: browse?.media ?? [],
+    hasNextPage: Boolean(browse?.pageInfo?.hasNextPage),
   };
-}
-
-interface RecommendedMedia extends DiscoverMedia {
-  isAdult?: boolean | null;
-}
-
-interface AniListRecommendationsResponse {
-  data?: {
-    media?: {
-      recommendations?: {
-        nodes?: Array<{
-          mediaRecommendation?: RecommendedMedia | null;
-        } | null>;
-      };
-    } | null;
-  } | null;
-  errors?: Array<{ message?: string }>;
 }
 
 const MEDIA_RECOMMENDATIONS_QUERY = `
 query MediaRecommendations($id: Int!) {
   media: Media(id: $id, type: MANGA) {
-    recommendations(page: 1, perPage: 10, sort: [RATING_DESC]) {
+    recommendations(page: 1, perPage: 25, sort: [RATING_DESC]) {
       nodes {
+        rating
         mediaRecommendation {
+          type
           isAdult
           ${MEDIA_FIELDS}
         }
@@ -383,34 +350,117 @@ query MediaRecommendations($id: Int!) {
 }
 `;
 
-/** Fetches similar manga/manhwa recommendations for a given AniList entry. */
-export async function fetchMediaRecommendations(mediaId: number, signal?: AbortSignal): Promise<DiscoverMedia[]> {
-  const response = await fetch(ANILIST_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ query: MEDIA_RECOMMENDATIONS_QUERY, variables: { id: mediaId } }),
-    signal,
-  });
+interface RecommendationNode<TMedia> {
+  rating?: number | null;
+  mediaRecommendation?: (TMedia & { type?: string; isAdult?: boolean | null; format?: string | null }) | null;
+}
 
-  if (!response.ok) return [];
-  let body: AniListRecommendationsResponse;
-  try {
-    body = (await response.json()) as AniListRecommendationsResponse;
-  } catch {
-    return [];
-  }
-  if (body.errors?.length) return [];
-
+/** Recommended mangas of a node list: no anime, novels, adult entries or repeated ones. */
+function recommendedMangas<TMedia extends { id: number }>(
+  nodes: readonly (RecommendationNode<TMedia> | null)[] | undefined,
+): { media: TMedia; rating: number }[] {
   const seen = new Set<number>();
-  const results: DiscoverMedia[] = [];
-  for (const node of body.data?.media?.recommendations?.nodes ?? []) {
-    const item = node?.mediaRecommendation;
-    if (!item || item.isAdult || item.format === 'NOVEL' || seen.has(item.id)) continue;
-    seen.add(item.id);
-    results.push(item);
+  const result: { media: TMedia; rating: number }[] = [];
+  for (const node of nodes ?? []) {
+    const media = node?.mediaRecommendation;
+    if (!media || media.type !== 'MANGA' || media.isAdult || media.format === 'NOVEL') continue;
+    if (seen.has(media.id)) continue;
+    seen.add(media.id);
+    result.push({ media, rating: node.rating ?? 0 });
   }
-  return results;
+  return result;
+}
+
+/** Mangas AniList readers recommend after the given one, most voted first. */
+export async function fetchMediaRecommendations(mediaId: number, signal?: AbortSignal): Promise<DiscoverMedia[]> {
+  const { media } = await anilistRequest<{
+    media?: { recommendations?: { nodes?: (RecommendationNode<DiscoverMedia> | null)[] } } | null;
+  }>(MEDIA_RECOMMENDATIONS_QUERY, { id: mediaId }, signal);
+  return recommendedMangas(media?.recommendations?.nodes).map((item) => item.media);
+}
+
+const RECOMMENDATION_GRAPH_QUERY = `
+query RecommendationGraph($ids: [Int]) {
+  page: Page(page: 1, perPage: 25) {
+    media(id_in: $ids, type: MANGA) {
+      id
+      recommendations(page: 1, perPage: 25, sort: [RATING_DESC]) {
+        nodes {
+          rating
+          mediaRecommendation {
+            id
+            type
+            format
+            isAdult
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+/** Ids and votes of what is recommended after each of `ids` (up to 25), in one request. */
+export async function fetchRecommendationGraph(
+  ids: readonly number[],
+  signal?: AbortSignal,
+): Promise<Map<number, MediaRecommendation[]>> {
+  const { page } = await anilistRequest<{
+    page?: {
+      media?: { id: number; recommendations?: { nodes?: (RecommendationNode<{ id: number }> | null)[] } }[];
+    };
+  }>(RECOMMENDATION_GRAPH_QUERY, { ids: [...ids] }, signal);
+  return new Map(
+    (page?.media ?? []).map((media) => [
+      media.id,
+      recommendedMangas(media.recommendations?.nodes).map((item) => ({ id: item.media.id, rating: item.rating })),
+    ]),
+  );
+}
+
+const MEDIA_BY_ID_QUERY = `
+query MediaById($ids: [Int]) {
+  page: Page(page: 1, perPage: 50) {
+    media(id_in: $ids, type: MANGA, isAdult: false) {
+      ${MEDIA_FIELDS}
+    }
+  }
+}
+`;
+
+/** Up to 50 entries by id, in no particular order. */
+export async function fetchMediaByIds(ids: readonly number[], signal?: AbortSignal): Promise<DiscoverMedia[]> {
+  if (ids.length === 0) return [];
+  const { page } = await anilistRequest<{ page?: AniListPage }>(MEDIA_BY_ID_QUERY, { ids: [...ids] }, signal);
+  return page?.media ?? [];
+}
+
+/**
+ * Which AniList entry each title is, or null if none fits. All titles travel in one
+ * request, but AniList counts each search against its limit of 30 per minute.
+ */
+export async function matchTitles(titles: readonly string[], signal?: AbortSignal): Promise<(number | null)[]> {
+  if (titles.length === 0) return [];
+  const variables: Record<string, string> = {};
+  const parameters: string[] = [];
+  const searches: string[] = [];
+  titles.forEach((title, index) => {
+    variables[`q${index}`] = cleanTitle(title);
+    parameters.push(`$q${index}: String`);
+    searches.push(`
+  s${index}: Page(page: 1, perPage: 5) {
+    media(search: $q${index}, type: MANGA, format_in: [MANGA, ONE_SHOT]) {
+      id
+      title {
+        romaji
+        english
+        native
+      }
+      synonyms
+    }
+  }`);
+  });
+  const query = `query MatchTitles(${parameters.join(', ')}) {${searches.join('')}\n}`;
+  const data = await anilistRequest<Record<string, AniListPage | undefined>>(query, variables, signal);
+  return titles.map((title, index) => bestTitleMatch(title, data[`s${index}`]?.media ?? []));
 }

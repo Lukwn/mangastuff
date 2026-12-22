@@ -5,6 +5,7 @@ import { ChapterList } from './chapter-list';
 import { fetchNeed, needsInitialFetch, readTarget } from './chapter-utils';
 import { MangaHeader } from './manga-header';
 import { mangaChaptersQueryOptions, mangaQueryOptions, useFetchMangaAndChapters } from './manga-queries';
+import { SimilarMangas } from './similar-mangas';
 
 export function MangaPage() {
   const params = useParams();
@@ -96,6 +97,8 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
           </button>
         </div>
       )}
+
+      <SimilarMangas manga={manga.data} />
 
       {chapters.error ? (
         <Message>

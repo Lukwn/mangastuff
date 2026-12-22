@@ -24,6 +24,10 @@ query LibraryMangas {
       ...MangaCard
       genre
       inLibraryAt
+      meta {
+        key
+        value
+      }
       categories {
         nodes {
           id
@@ -35,6 +39,7 @@ query LibraryMangas {
       latestReadChapter {
         id
         lastReadAt
+        chapterNumber
       }
       latestUploadedChapter {
         id

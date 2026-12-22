@@ -1,0 +1,37 @@
+# Suwayomi's key/value metadata: small settings shared by every device (web and Android).
+
+query GlobalMetas($prefix: String!) {
+  metas(filter: { key: { startsWith: $prefix } }) {
+    nodes {
+      key
+      value
+    }
+  }
+}
+
+mutation SetGlobalMeta($key: String!, $value: String!) {
+  setGlobalMeta(input: { meta: { key: $key, value: $value } }) {
+    meta {
+      key
+      value
+    }
+  }
+}
+
+mutation DeleteGlobalMeta($key: String!) {
+  deleteGlobalMeta(input: { key: $key }) {
+    meta {
+      key
+    }
+  }
+}
+
+mutation SetMangaMetas($items: [SetMangaMetasItemInput!]!) {
+  setMangaMetas(input: { items: $items }) {
+    metas {
+      mangaId
+      key
+      value
+    }
+  }
+}

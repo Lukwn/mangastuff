@@ -1,5 +1,6 @@
 import { type LibraryManga, normalizeForSearch } from '../library/library-utils';
 import type { DiscoverMedia } from './anilist-client';
+import { ANILIST_ID_META, type LibraryEntry, decodeAniListId } from './recommender';
 
 const CANONICAL_GENRES = [
   'Action',
@@ -84,6 +85,36 @@ const GENRE_LABELS: Record<string, string> = {
   Thriller: 'Suspense',
 };
 
+/** AniList tags offered as «Temas» in Descubrir, with their Spanish label. */
+export const DISCOVER_TAGS: readonly { tag: string; label: string }[] = [
+  { tag: 'Isekai', label: 'Isekai' },
+  { tag: 'Reincarnation', label: 'Reencarnación' },
+  { tag: 'Age Regression', label: 'Regresión' },
+  { tag: 'Time Loop', label: 'Bucle temporal' },
+  { tag: 'Time Manipulation', label: 'Viajes en el tiempo' },
+  { tag: 'Dungeon', label: 'Mazmorras' },
+  { tag: 'Video Games', label: 'Videojuegos' },
+  { tag: 'Virtual World', label: 'Mundo virtual' },
+  { tag: 'Cultivation', label: 'Cultivación' },
+  { tag: 'Wuxia', label: 'Wuxia' },
+  { tag: 'Martial Arts', label: 'Artes marciales' },
+  { tag: 'Swordplay', label: 'Espadas' },
+  { tag: 'Magic', label: 'Magia' },
+  { tag: 'Super Power', label: 'Superpoderes' },
+  { tag: 'Necromancy', label: 'Nigromancia' },
+  { tag: 'Demons', label: 'Demonios' },
+  { tag: 'Vampire', label: 'Vampiros' },
+  { tag: 'Zombie', label: 'Zombis' },
+  { tag: 'Survival', label: 'Supervivencia' },
+  { tag: 'Death Game', label: 'Juego mortal' },
+  { tag: 'Post-Apocalyptic', label: 'Postapocalíptico' },
+  { tag: 'Revenge', label: 'Venganza' },
+  { tag: 'Kingdom Management', label: 'Gestión de reinos' },
+  { tag: 'Villainess', label: 'Villana' },
+  { tag: 'School', label: 'Escolar' },
+  { tag: 'Gore', label: 'Gore' },
+];
+
 export function genreLabel(genre: string): string {
   return GENRE_LABELS[genre] ?? genre;
 }
@@ -124,25 +155,51 @@ export function recentLibraryUpdates(mangas: readonly LibraryManga[], limit = 12
     .slice(0, limit);
 }
 
-export function buildLibraryTitleIndex(mangas: readonly LibraryManga[]): Map<string, LibraryManga> {
+/** AniList id stored in the manga's metadata: null if it is not there, undefined if never searched. */
+export function storedAniListId(
+  meta: readonly { key: string; value: string }[],
+  nowSeconds = Date.now() / 1000,
+): number | null | undefined {
+  return decodeAniListId(meta.find((item) => item.key === ANILIST_ID_META)?.value, nowSeconds);
+}
+
+export function toLibraryEntry(manga: LibraryManga): LibraryEntry {
+  return {
+    id: manga.id,
+    title: manga.title,
+    inLibraryAt: toNumber(manga.inLibraryAt),
+    lastReadAt: toNumber(manga.latestReadChapter?.lastReadAt),
+    lastChapterNumber: manga.latestReadChapter?.chapterNumber ?? -1,
+  };
+}
+
+// Same map for titles and AniList ids; a normalized title never starts with this.
+const mediaKey = (mediaId: number) => `\u0000${mediaId}`;
+
+/** Finds library mangas by title and, for the ones already matched, by AniList id. */
+export function buildLibraryIndex(mangas: readonly LibraryManga[]): Map<string, LibraryManga> {
   const index = new Map<string, LibraryManga>();
   for (const manga of mangas) {
     const key = normalizeForSearch(manga.title);
     if (key && !index.has(key)) {
       index.set(key, manga);
     }
+    const mediaId = storedAniListId(manga.meta);
+    if (mediaId) index.set(mediaKey(mediaId), manga);
   }
   return index;
 }
 
 export function findInLibrary(
   media: DiscoverMedia,
-  titleIndex: ReadonlyMap<string, LibraryManga>,
+  libraryIndex: ReadonlyMap<string, LibraryManga>,
 ): LibraryManga | undefined {
+  const matched = libraryIndex.get(mediaKey(media.id));
+  if (matched) return matched;
   const candidates = [media.title.english, media.title.romaji, media.title.native, ...media.synonyms];
   for (const candidate of candidates) {
     if (!candidate) continue;
-    const match = titleIndex.get(normalizeForSearch(candidate));
+    const match = libraryIndex.get(normalizeForSearch(candidate));
     if (match) return match;
   }
   return undefined;
