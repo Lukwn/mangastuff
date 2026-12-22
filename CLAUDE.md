@@ -6,20 +6,29 @@ Lector web de manga **privado y autohospedado**. Backend: **Suwayomi-Server** (r
 
 ```
 infra/   Docker Compose dev (Suwayomi + Byparr) y prod (+ Caddy), .env.example
-  web.Dockerfile / caddy/Caddyfile  imagen prod: compila la SPA y la sirve con Caddy (+ proxy /api)
+  web.Dockerfile / caddy/Caddyfile  imagen prod: compila la SPA y la sirve con Caddy (+ proxy /api y límite de login)
+  caddy/entrypoint.sh               no arranca con PUBLIC_DOMAIN y sin AUTH_MODE
+  docker-compose.monitoring.yml     Beszel + Dozzle (opcional, solo 127.0.0.1)
   scripts/backup.sh                 copias de Suwayomi fuera del volumen (ver docs/despliegue.md)
 docs/    despliegue.md: guía de la VM (Docker, Tailscale, actualizaciones, copias)
 android/ App Android nativa ultraligera (Kotlin + Views + Room + Coil + SubsamplingScaleImageView)
   app/src/main/java/com/lukwn/lectormanga/
     data/prefs/    AppPrefs, ReaderSettings (2 niveles: por defecto + por manga)
     data/network/  SuwayomiAuth, SuwayomiHttpClient (plain + auth), SuwayomiApi, AniListApi
-    data/storage/  SanitizeFilename, SafStorageManager (SAF tree), SeekableZipReader (.cbz random-access)
+    data/storage/  SanitizeFilename, SafStorageManager (SAF tree), SeekableZipReader (.cbz random-access),
+                   CbzMetadata (lector-manga.json dentro del .cbz), CoverStore
+    data/progress/ ProgressRepository, ChapterProgressTracker, ProgressMerge
     data/db/       Room (local_mangas, local_chapters, download_tasks, pending_progress)
-    data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager
+    data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
+                   LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
+    data/update/   AppUpdater (GitHub Releases)
     ui/            MainActivity (bottom nav / nav rail sw600dp), auth, home, library, browse, manga, reader, downloads, settings
-.github/workflows/android.yml   CI que compila y sube APK release/debug
+  app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
+.github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
+.github/workflows/web.yml       lint, tests, build, queries de Android contra el esquema e imagen web
 web/     Frontend (Vite + React + TS, PWA)
   codegen.schema.ts / codegen.ts    introspección / generación de tipos
+  scripts/check-android-graphql.mjs valida las operaciones GraphQL de Android contra schema.graphql
   pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
@@ -37,6 +46,7 @@ web/     Frontend (Vite + React + TS, PWA)
 - **GraphQL:** `@graphql-codegen/cli` (`client-preset` con `documentMode: 'string'` + `schema-ast`) → `TypedDocumentString`. Se ejecutan con `execute(Document, variables, { signal })` de `src/lib/graphql-client.ts`, que lanza `GraphQLRequestError` / `HttpError`. **Sin Apollo ni urql**, y la librería `graphql` no se incluye en el bundle.
 - **Datos:** TanStack Query (caché, prefetch del siguiente capítulo, invalidación tras mutaciones). Pasar siempre el `signal` de `queryFn` a `execute`.
 - **Routing:** React Router 8 (`createBrowserRouter` en `src/app/router.tsx`; `RouterProvider` desde `react-router/dom`). El lector va fuera del layout y con `lazy` (chunk propio).
+- **Tests:** Vitest + happy-dom (`*.test.ts(x)` junto al código).
 - **Lint:** oxlint (`.oxlintrc.json`), como la plantilla oficial de Vite. No ESLint: `typescript-eslint` no soporta TypeScript 7.
 - **Estado del lector:** Zustand + `persist` (localStorage) para preferencias globales y por manga.
 - **Paquetes:** pnpm (`npm i -g pnpm`; Node 26 no trae corepack).
@@ -83,7 +93,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 - `reader-page.tsx` carga capítulo + páginas y monta `ReaderSession` con `key={chapterId}`: todo el estado se reinicia por capítulo.
 - **Vistas intercambiables**: `ReaderSession` monta la vista del modo activo (`cascade/`, `paged/`). Todas implementan `ReaderViewHandle` (`reader-view.ts`: `step(±1, { scrollFirst })`, `goToPage`). El teclado emite lados físicos (←/→, A/D) que la sesión traduce a orden de lectura según la dirección (`sideToDelta`); Espacio/AvPág son siempre "adelante". Cambiar de modo (tecla M o ajustes) remonta la vista en la página actual.
-- **Ajustes en dos niveles** (`reader-settings.ts`, Zustand + `localStorage` `lector.reader-settings`, v2 con migración desde v1): `defaults` + `mangaOverrides[mangaId]` para lo que depende del manga (modo, dirección, ancho de cascada, ajuste paginado, portada sola); `useMangaSettings` los combina. Lo que depende del dispositivo es global: ancho máximo (px o %), páginas precargadas, zonas táctiles. El panel elige dónde se guardan los cambios ("Este manga" / "Por defecto") y permite restablecer el manga. M siempre escribe en el manga. La dirección solo afecta a los modos paginados.
+- **Ajustes en dos niveles** (`reader-settings.ts`, Zustand + `localStorage` `lector.reader-settings`, v3 con migración desde versiones anteriores): `defaults` + `mangaOverrides[mangaId]` para lo que depende del manga (modo, dirección, ancho de cascada, ajuste paginado, portada sola); `useMangaSettings` los combina. Lo que depende del dispositivo es global: ancho máximo (px o %), páginas precargadas, zonas táctiles. El panel elige dónde se guardan los cambios ("Este manga" / "Por defecto") y permite restablecer el manga. M siempre escribe en el manga. La dirección solo afecta a los modos paginados.
 - `image-preloader.ts`: descarga **y decodifica** una ventana priorizada (concurrencia 3); lo que sale de la ventana se cancela o se libera. La `<img>` solo se monta cuando su imagen está decodificada.
 - `cascade/`: cada página tiene siempre un contenedor con `aspect-ratio` (tamaño estimado 720×1040 hasta conocer el real), de modo que desmontar imágenes no mueve el scroll. Ventana montada: actual −1 … actual + `preloadAhead`.
 - **Compensación de scroll manual**: al conocer el tamaño real de una página que está entera por encima del viewport (tolerancia 1 px), se hace `scrollBy` con la diferencia. `overflow-anchor` se desactiva porque Safari (iPad) no lo soporta.
@@ -146,6 +156,16 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Una extensión puede añadir muchas fuentes (MangaDex: 62, una por idioma): por eso el filtro de idiomas se pliega cuando hay más de 6.
 - Los errores de Suwayomi traen la traza Java completa en `message`; `GraphQLRequestError` muestra solo la primera línea (`conciseErrorMessage`) y conserva las entradas completas en `errors`.
 
+## App Android (`android/`)
+
+- **Progreso** (`data/progress/`): todo pasa por `ProgressRepository`. Se escribe primero en `pending_progress` y solo se borra cuando el servidor lo confirma, desde `appScope`, para que cerrar el lector no lo pierda. Los conflictos con la web se resuelven por `lastReadAt` (gana el más reciente). «Marcar no leído» se guarda con `lastPageRead = MARK_UNREAD_PAGE` (-1), sin columna nueva.
+- `lastReadAt` solo cambia en Suwayomi al enviar `lastPageRead`, no al enviar solo `isRead`.
+- **Descargas:** un capítulo que falla no detiene la cola. Cada `.cbz` nuevo lleva `lector-manga.json`.
+- **Recuperar descargas** (`LocalLibraryImporter`): el id del capítulo del nombre del archivo se busca en el servidor; si el servidor se ha reinstalado, se busca por título y nombre; sin conexión, se usan los metadatos del propio `.cbz`. Se lanza al elegir carpeta, la primera vez que se abre Descargas con una carpeta sin revisar, y a mano. Nunca borrar registros porque la carpeta no esté accesible (microSD quitada).
+- **Red:** el token solo se envía al servidor configurado, nunca a otros hosts (portadas de AniList, GitHub). Sin URL por defecto; `http://` solo en *debug*.
+- Las queries van como texto en `data/network/`: tras cambiarlas o subir `SUWAYOMI_TAG`, ejecutar `pnpm check:android-graphql`.
+- **Publicar:** subir `versionCode` y `versionName`. Un push a `main` con una versión nueva **publica una Release pública**.
+
 ### Probar el lector, la biblioteca y la ficha
 
 - `node scripts/seed-test-manga.mjs` genera en `infra/data/local` (montado como fuente local de Suwayomi) el webtoon de prueba (3 capítulos, páginas de alturas distintas con la etiqueta "C1 P03"; la página 5 del capítulo 3 es apaisada para probar la detección de pliegos) y cuatro mangas pequeños con portada para la biblioteca. Para registrarlos: `fetchSourceManga(source: "0", type: POPULAR, page: 1)`, luego `fetchMangaAndChapters` y `updateMangas(patch: { inLibrary: true })`. Si una portada da 500 tras regenerar, `fetchManga` la refresca.
@@ -164,10 +184,11 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 ## Infra
 
 - Solo imágenes con manifiesto **`linux/arm64`** (comprobar con `docker manifest inspect <img>:<tag>` antes de añadir/subir una). No fijar `platform:` en el compose.
-- Tags de imagen **fijados**, nunca `latest`: `SUWAYOMI_TAG` y `BYPARR_TAG` como valor por defecto en los compose (y en `.env.example`); `NODE_TAG`, `CADDY_TAG` y la versión de pnpm en `infra/web.Dockerfile`. Al subir uno, actualizarlo en todos los sitios.
+- Tags de imagen **fijados**, nunca `latest`: `SUWAYOMI_TAG` y `BYPARR_TAG` como valor por defecto en los compose (y en `.env.example`); `NODE_TAG`, `CADDY_TAG`, `CADDY_BUILDER_TAG` (misma versión de Caddy), `RATELIMIT_VERSION` y la versión de pnpm en `infra/web.Dockerfile` (la de pnpm, también en `.github/workflows/web.yml`); `BESZEL_TAG` y `DOZZLE_TAG` en `infra/docker-compose.monitoring.yml`. Al subir uno, actualizarlo en todos los sitios.
 - **Producción** (`infra/docker-compose.prod.yml`, proyecto `lector-manga-prod`): `web` (Caddy con la SPA compilada en la imagen) sirve HTTP local en `127.0.0.1:8080` → `tailscale serve`, y opcionalmente HTTPS automático en `:80`/`:443` cuando se define `PUBLIC_DOMAIN` + `PUBLIC_BIND_IP=0.0.0.0` (con volúmenes `caddy-data`/`caddy-config`). Suwayomi con la WebUI desactivada y en `127.0.0.1:4567` solo para mantenimiento por túnel SSH. En la VM, `infra/.env` contiene solo overrides: las versiones viajan con el código para que app y esquema no se desincronicen.
 - **Caddy:** `/assets/*` con caché inmutable y 404 si no existe (nunca caer a `index.html`: un cliente antiguo pidiendo un chunk viejo se quedaría con HTML cacheado un año); todo lo demás con `no-cache`. Los matchers de `header` ven la ruta original, no la reescrita por `try_files`.
-- **Copias:** Suwayomi escribe un `.tachibk` diario en `backups/` de su volumen (14 días); `infra/scripts/backup.sh` lo saca del volumen y con `--full` archiva el volumen parando Suwayomi (un `trap` lo vuelve a arrancar aunque falle).
+- **Login público:** Suwayomi no limita los intentos y responde 200 a todos, así que los limita Caddy (10 cada 5 min por IP) reconociendo la operación por el **cuerpo**; por la cabecera se podría esquivar, porque `login` acepta cualquier `Authorization`. `/api/opds` y los websockets están bloqueados. Si se añaden suscripciones o una operación con «login» en el texto, revisar el `Caddyfile`.
+- **Copias:** Suwayomi escribe un `.tachibk` diario en `backups/` de su volumen (14 días); `infra/scripts/backup.sh` lo saca del volumen y con `--full` archiva el volumen parando Suwayomi (un `trap` lo vuelve a arrancar aunque falle), sin los capítulos descargados salvo con `--with-downloads`.
 - Variables de entorno de Suwayomi **sobrescriben** su `server.conf` en cada arranque: definir solo las que el proyecto quiere controlar.
 - Secretos y configuración local en `infra/.env` (ignorado por git). Nunca commitear `.env`.
 - Ficheros de infra con finales de línea LF (ver `.gitattributes`).
@@ -182,7 +203,7 @@ docker compose -f infra/docker-compose.yml down
 
 # Producción (en la VM; ver docs/despliegue.md)
 docker compose -f infra/docker-compose.prod.yml up -d --build
-infra/scripts/backup.sh [--full] [DEST]
+infra/scripts/backup.sh [--full [--with-downloads]] [DEST]
 
 # Frontend (desde web/)
 pnpm install
@@ -192,8 +213,13 @@ pnpm codegen          # codegen.ts: tipos y documentos a partir de schema.graphq
 pnpm dev              # codegen + Vite en http://localhost:5173 (proxy /api -> $env:SUWAYOMI_URL o localhost:4567)
 pnpm typecheck        # codegen + tsc -b
 pnpm lint             # oxlint
+pnpm test             # codegen + vitest
+pnpm check:android-graphql   # queries de la app Android contra schema.graphql
 pnpm build            # codegen + tsc -b + vite build (con SW e iconos PWA)
 pnpm preview          # sirve dist/ con el mismo proxy /api
+
+# Android (desde android/, con JDK 17)
+.\gradlew.bat --no-daemon testDebugUnitTest assembleDebug assembleRelease
 ```
 
 URLs dev: app `http://localhost:5173` · GraphQL `http://localhost:4567/api/graphql` · WebUI de Suwayomi `http://localhost:4567`.

@@ -96,9 +96,15 @@ flowchart LR
 
 ### Instalación rápida
 1. Descarga `lector-manga-release.apk` desde la última versión en [**GitHub Releases**](https://github.com/Lukwn/mangastuff/releases/latest) e instálalo en tu móvil o tablet.
-2. Inicia sesión con la URL y credenciales de tu servidor Suwayomi (o entra en **Modo sin conexión** si ya tienes `.cbz` locales).
+2. Inicia sesión con la URL y credenciales de tu servidor (o entra en **Modo sin conexión** si ya tienes `.cbz` locales). La app no trae ninguna URL por defecto y solo acepta `https://`; las compilaciones *debug* también admiten `http://`.
 3. En **Descargas → Seleccionar carpeta**, elige una carpeta en memoria interna o tarjeta microSD para guardar capítulos offline.
 4. Para futuras versiones, usa **Ajustes → Buscar actualización** dentro de la propia app.
+
+#### Recuperar las descargas tras reinstalar
+Al desinstalar, los `.cbz` se quedan en tu carpeta, pero la app pierde su registro. Vuelve a elegir **la misma carpeta** en **Descargas** y la app la revisará y recuperará los capítulos. También puedes repetirlo con **Buscar capítulos en la carpeta**.
+
+- Los capítulos descargados con la **v1.1.2 o posterior** llevan dentro los datos del manga y se reconocen sin conexión.
+- Los anteriores solo se reconocen con el servidor accesible, porque hay que preguntarle a qué manga pertenecen.
 
 ### Compilación local
 Requisitos: **JDK 17+** (o el JBR de Android Studio) y **Android SDK 35**.
@@ -114,7 +120,10 @@ Los APK se generan en:
 
 #### Firma de Release (local y GitHub Actions)
 - **En local:** crea `android/keystore.properties` (ignorado por Git) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`.
-- **En CI ([`.github/workflows/android.yml`](.github/workflows/android.yml)):** define los *Repository secrets* `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` y `KEY_PASSWORD`. Cada push a `main` que toque `android/` ejecuta los tests, compila ambos APK y publica/actualiza automáticamente la Release `v<versionName>`.
+- **En CI ([`.github/workflows/android.yml`](.github/workflows/android.yml)):** define los *Repository secrets* `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` y `KEY_PASSWORD`. Cada push a `main` que toque `android/` ejecuta los tests, compila ambos APK y publica la Release `v<versionName>`.
+  - Cada versión se publica **una sola vez**: para sacar otra, sube `versionCode` y `versionName` en `android/app/build.gradle.kts`. Si no cambian, el workflow compila y no publica.
+  - Si falta `KEYSTORE_BASE64`, el workflow falla en vez de publicar un APK con firma de depuración, que no se podría instalar encima del anterior.
+  - Los *pull requests* se compilan y se prueban, pero no publican nada.
 
 ---
 
@@ -138,7 +147,15 @@ Requisitos: **Docker** (con Compose), **Node 22+ / 26+** y **pnpm**.
    ```
    Disponible en `http://localhost:5173` (Vite redirige `/api` automáticamente a Suwayomi).
 
-3. *(Opcional)* Generar mangas de prueba en la fuente local sin instalar extensiones:
+3. **Comprobaciones** (las mismas que ejecuta [`.github/workflows/web.yml`](.github/workflows/web.yml)):
+   ```powershell
+   pnpm --dir web lint
+   pnpm --dir web test
+   pnpm --dir web check:android-graphql   # valida las queries de Android contra el esquema
+   pnpm --dir web build
+   ```
+
+4. *(Opcional)* Generar mangas de prueba en la fuente local sin instalar extensiones:
    ```powershell
    node scripts/seed-test-manga.mjs
    ```
