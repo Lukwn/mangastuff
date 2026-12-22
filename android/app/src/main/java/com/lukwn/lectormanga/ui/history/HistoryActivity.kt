@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lukwn.lectormanga.LectorMangaApp
@@ -14,13 +15,16 @@ import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.data.network.ChapterWithManga
 import com.lukwn.lectormanga.databinding.ActivityHistoryBinding
+import com.lukwn.lectormanga.databinding.ItemHistoryMonthBinding
 import com.lukwn.lectormanga.databinding.ItemHistoryRowBinding
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.common.loadCover
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
+import com.lukwn.lectormanga.ui.widget.ViewAdapter
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -37,6 +41,12 @@ class HistoryActivity : FragmentActivity() {
     private var hasMore = true
     private var loading: Job? = null
     private lateinit var adapter: HistoryAdapter
+    private lateinit var monthHeader: ItemHistoryMonthBinding
+    /** The month the user has gone to; null until then. */
+    private var chosenMonth: YearMonth? = null
+    private var shownMonth: YearMonth? = null
+    private var loadingMonth: Job? = null
+    private var selectedManga: ChapterManga? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,26 +59,120 @@ class HistoryActivity : FragmentActivity() {
         adapter = HistoryAdapter(
             resolveUrl = container.suwayomiApi::resolveUrl,
             onOpenChapter = { startActivity(ReaderActivity.createIntent(this, it.manga.id, it.manga.title, it.id)) },
-            onOpenManga = {
-                val cover = container.suwayomiApi.resolveUrl(it.thumbnailUrl)
-                startActivity(MangaDetailActivity.createIntent(this, it.id, it.title, cover))
-            },
+            onOpenManga = ::openManga,
         )
         val layout = LinearLayoutManager(this)
         binding.rvHistory.layoutManager = layout
-        binding.rvHistory.adapter = adapter
+        setUpMonth()
+        val rows = ConcatAdapter(ViewAdapter(monthHeader.root), adapter)
+        binding.rvHistory.adapter = rows
         binding.rvHistory.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy > 0 && layout.findLastVisibleItemPosition() >= adapter.itemCount - 8) load(reset = false)
+                if (dy > 0 && layout.findLastVisibleItemPosition() >= rows.itemCount - 8) load(reset = false)
             }
         })
         load(reset = true)
+        loadMonth()
     }
 
     override fun onRestart() {
         super.onRestart()
         // Back from the reader: what was just read goes first.
         load(reset = true)
+        loadMonth()
+    }
+
+    private fun openManga(manga: ChapterManga) {
+        val cover = container.suwayomiApi.resolveUrl(manga.thumbnailUrl)
+        startActivity(MangaDetailActivity.createIntent(this, manga.id, manga.title, cover))
+    }
+
+    private fun setUpMonth() {
+        monthHeader = ItemHistoryMonthBinding.inflate(layoutInflater, binding.rvHistory, false)
+        monthHeader.btnPreviousMonth.setOnClickListener { goToMonth(-1) }
+        monthHeader.btnNextMonth.setOnClickListener { goToMonth(1) }
+        monthHeader.monthManga.setOnClickListener { selectedManga?.let(::openManga) }
+        monthHeader.monthView.onDaySelected = { day, manga, count ->
+            selectedManga = manga
+            monthHeader.monthManga.text = manga.title
+            val date = shownMonth?.atDay(day)
+            monthHeader.monthDay.text =
+                resources.getQuantityString(R.plurals.month_day, count, date?.let(::dayName), count)
+        }
+    }
+
+    private fun dayName(date: LocalDate): String = DAY_NAME.format(date)
+
+    private fun goToMonth(by: Long) {
+        val from = chosenMonth ?: shownMonth ?: return
+        val target = from.plusMonths(by)
+        if (target > YearMonth.now()) return
+        chosenMonth = target
+        loadMonth()
+    }
+
+    /** The month on top of the list; the list works the same without it. */
+    private fun loadMonth() {
+        loadingMonth?.cancel()
+        loadingMonth = lifecycleScope.launch {
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            suspend fun read(month: YearMonth): List<ChapterWithManga> {
+                val (from, to) = monthRange(month, zone)
+                return container.suwayomiApi.readingsBetween(from, to)
+            }
+            try {
+                var month = chosenMonth ?: YearMonth.from(today)
+                var readings = read(month)
+                // In the first days of a month, the last one is still the interesting one.
+                if (chosenMonth == null && readings.isEmpty()) {
+                    month = month.minusMonths(1)
+                    readings = read(month)
+                    if (readings.isEmpty()) {
+                        monthHeader.monthContent.visibility = View.GONE
+                        return@launch
+                    }
+                }
+                showMonth(month, readingMonth(readings, month, today, zone), today)
+            } catch (e: java.util.concurrent.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // What is on screen stays, and the arrows go on from there.
+                if (chosenMonth != null) chosenMonth = shownMonth
+            }
+        }
+    }
+
+    private fun showMonth(month: YearMonth, page: ReadingMonth, today: LocalDate) {
+        val atTop = !binding.rvHistory.canScrollVertically(-1)
+        shownMonth = month
+        val header = monthHeader
+        val name = MONTH_NAME.format(month).replaceFirstChar { it.titlecase(SPANISH) }
+        header.monthTitle.text = if (month.year == today.year) name else "$name ${month.year}"
+        val isLast = month >= YearMonth.from(today)
+        header.btnNextMonth.isEnabled = !isLast
+        header.btnNextMonth.alpha = if (isLast) 0.35f else 1f
+
+        val hasReadings = page.chapters > 0
+        header.monthTotal.visibility = if (hasReadings) View.VISIBLE else View.GONE
+        header.monthSelection.visibility = if (hasReadings) View.VISIBLE else View.GONE
+        header.monthCount.text = page.chapters.toString()
+        val chapters = resources.getQuantityString(R.plurals.month_chapters, page.chapters)
+        val days = resources.getQuantityString(R.plurals.month_days, page.days, page.days)
+        val top = page.top?.takeIf { it.chapters < page.chapters }
+        header.monthSummary.text = if (top == null) {
+            getString(R.string.month_total, chapters, days)
+        } else {
+            getString(R.string.month_total_top, chapters, days, top.chapters, top.manga.title)
+        }
+        header.monthView.show(
+            page,
+            coverUrl = container.suwayomiApi::resolveUrl,
+            dayName = { dayName(month.atDay(it)) },
+        )
+        header.monthContent.visibility = View.VISIBLE
+        // The list keeps in place what was on screen, so a header that appears would not be seen.
+        if (atTop) binding.rvHistory.scrollToPosition(0)
     }
 
     private fun load(reset: Boolean) {
@@ -166,5 +270,8 @@ class HistoryActivity : FragmentActivity() {
 
     private companion object {
         const val PAGE_SIZE = 60
+        val SPANISH = Locale("es", "ES")
+        val MONTH_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM", SPANISH)
+        val DAY_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d", SPANISH)
     }
 }

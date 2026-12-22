@@ -1,9 +1,14 @@
 package com.lukwn.lectormanga
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.RadioButton
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
@@ -15,6 +20,11 @@ import com.lukwn.lectormanga.ui.auth.LoginActivity
 import com.lukwn.lectormanga.ui.browse.BrowseFragment
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.browse.MatchSourcesSheet
+import com.lukwn.lectormanga.ui.browse.SourceCatalogActivity
+import com.lukwn.lectormanga.ui.common.MangaCardAdapter
+import com.lukwn.lectormanga.ui.history.HistoryActivity
+import com.lukwn.lectormanga.ui.widget.FlowGroup
+import com.lukwn.lectormanga.ui.widget.MonthView
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.home.HomeAdapter
 import com.lukwn.lectormanga.ui.home.HomeRow
@@ -28,12 +38,18 @@ import com.lukwn.lectormanga.ui.reader.ReaderPageSource
 import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
 import com.lukwn.lectormanga.ui.settings.SettingsFragment
 import com.lukwn.lectormanga.ui.widget.InkTitle
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -174,6 +190,165 @@ class ScreensTest {
         val language = activity.findViewById<TextView>(R.id.chip_language)
         assertEquals(View.VISIBLE, language.visibility)
         assertEquals("Idioma: Español", language.text)
+    }
+
+    @Test
+    fun theSheetOfATitleGrowsWhileSourcesAnswer() {
+        listOf("Uno", "Dos", "Tres").forEach {
+            suwayomi.sources += it to "es"
+            suwayomi.searchResults["$it-es"] = listOf("Real")
+        }
+        val last = CountDownLatch(1)
+        suwayomi.onSearch = { source, _ -> if (source == "Tres-es") last.await(20, TimeUnit.SECONDS) }
+
+        val activity = Robolectric
+            .buildActivity(GlobalSearchActivity::class.java, GlobalSearchActivity.createIntent(app, "real"))
+            .setup().get()
+        val list = activity.findViewById<RecyclerView>(R.id.recycler)
+        val adapter = list.adapter as HomeAdapter
+        fun position() = adapter.currentList.indexOfFirst { it.key == "matches" }
+        fun shelf() = list.findViewHolderForAdapterPosition(position())?.itemView as RecyclerView?
+        fun cards() = (adapter.currentList.getOrNull(position()) as? HomeRow.Shelf)?.cards.orEmpty()
+        waitFor(activity) { activity.findViewById<TextView>(R.id.status_text).text.contains("(3/4)") }
+        // The best matches do not wait for the slow one any longer.
+        shadowOf(activity.mainLooper).idleFor(3, TimeUnit.SECONDS)
+        waitFor(activity) { cards().firstOrNull()?.subtitle == "En 2 fuentes" && (shelf()?.childCount ?: 0) > 0 }
+        waitFor(activity) { shelf()?.getChildAt(0)?.findViewById<TextView>(R.id.title)?.text == "Real" }
+        shelf()!!.getChildAt(0).performClick()
+        shadowOf(activity.mainLooper).idle()
+
+        val sheet = activity.supportFragmentManager.fragments.filterIsInstance<MatchSourcesSheet>().single()
+        val entries = sheet.requireView().findViewById<ViewGroup>(R.id.entries)
+        val pending = sheet.requireView().findViewById<TextView>(R.id.pending)
+        assertEquals(2, entries.childCount)
+        assertEquals(View.VISIBLE, pending.visibility)
+        val first = entries.getChildAt(0)
+
+        last.countDown()
+        waitFor(activity) { entries.childCount == 3 }
+        assertEquals(View.GONE, pending.visibility)
+        assertSame(first, entries.getChildAt(0))
+    }
+
+    @Test
+    fun aSearchSentWhileTheCatalogueLoadsWins() {
+        suwayomi.popularResults["Uno-es"] = listOf("Popular")
+        suwayomi.searchResults["Uno-es"] = listOf("Found")
+        val popular = CountDownLatch(1)
+        suwayomi.onSearch = { _, type -> if (type == "POPULAR") popular.await(20, TimeUnit.SECONDS) }
+
+        val activity = Robolectric
+            .buildActivity(
+                SourceCatalogActivity::class.java,
+                SourceCatalogActivity.createIntent(app, "Uno-es", "Uno", supportsLatest = true),
+            )
+            .setup().get()
+        val chips = activity.findViewById<FlowGroup>(R.id.mode_chips)
+        val adapter = activity.findViewById<RecyclerView>(R.id.recycler).adapter as MangaCardAdapter
+        assertEquals(R.id.chip_popular, chips.checkedId)
+        waitFor(activity) { suwayomi.searchedSources.size == 1 }
+
+        val input = activity.findViewById<EditText>(R.id.search_input)
+        input.setText("found")
+        input.onEditorAction(EditorInfo.IME_ACTION_SEARCH)
+        assertEquals(View.NO_ID, chips.checkedId)
+        waitFor(activity) { adapter.currentList.map { it.title } == listOf("Found") }
+
+        // The late answer changes nothing.
+        popular.countDown()
+        Thread.sleep(300)
+        shadowOf(activity.mainLooper).idle()
+        assertEquals(listOf("Found"), adapter.currentList.map { it.title })
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.progress).visibility)
+
+        activity.findViewById<View>(R.id.chip_popular).performClick()
+        assertEquals(R.id.chip_popular, chips.checkedId)
+        waitFor(activity) { adapter.currentList.map { it.title } == listOf("Popular") }
+    }
+
+    @Test
+    fun aClearedGroupOfChipsTakesTheSameChipAgain() {
+        val context = ContextThemeWrapper(app, R.style.Theme_LectorManga)
+        val group = FlowGroup(context)
+        val chip = RadioButton(context).apply { id = R.id.chip_popular }
+        group.addView(chip)
+        val chosen = ArrayList<Int>()
+        group.onChecked = { chosen += it }
+        group.check(chip.id)
+
+        group.clearCheck()
+        assertFalse(chip.isChecked)
+        assertEquals(View.NO_ID, group.checkedId)
+        assertTrue(chosen.isEmpty())
+
+        chip.performClick()
+        assertEquals(listOf(chip.id), chosen)
+    }
+
+    private fun read(id: Int, at: LocalDateTime) {
+        suwayomi.mangas[1] = "Vagabond"
+        suwayomi.chapters[id] = FakeSuwayomi.FakeChapter(
+            id, 1, "Cap. $id", isRead = true, lastReadAtSeconds = at.atZone(ZoneId.systemDefault()).toEpochSecond(),
+        )
+    }
+
+    private fun openHistory(): HistoryActivity =
+        Robolectric.buildActivity(HistoryActivity::class.java).setup().visible().get()
+
+    @Test
+    @Config(sdk = [26, 34])
+    fun theHistoryStartsWithTheMonth() {
+        val now = LocalDateTime.now()
+        read(1, now)
+        read(2, now)
+        val activity = openHistory()
+        val list = activity.findViewById<RecyclerView>(R.id.rv_history)
+        waitFor(activity) {
+            list.findViewById<View>(R.id.month_content)?.visibility == View.VISIBLE &&
+                list.adapter!!.itemCount > 1
+        }
+
+        fun text(id: Int) = list.findViewById<TextView>(id).text.toString()
+        assertEquals("2", text(R.id.month_count))
+        assertEquals("capítulos en 1 día.", text(R.id.month_summary))
+        assertEquals("Vagabond", text(R.id.month_manga))
+        assertTrue(text(R.id.month_day).endsWith("${now.dayOfMonth}, 2 capítulos"))
+        assertFalse(list.findViewById<View>(R.id.btn_next_month).isEnabled)
+        val panels = list.findViewById<MonthView>(R.id.month_view)
+        assertEquals(1, panels.childCount)
+        assertTrue(panels.getChildAt(0).contentDescription.endsWith(": Vagabond"))
+        // Drawn and tapped, not only created.
+        panels.draw(Canvas(Bitmap.createBitmap(panels.width, panels.height, Bitmap.Config.ARGB_8888)))
+        panels.getChildAt(0).performClick()
+
+        // The month before has nothing, but it was asked for.
+        list.findViewById<View>(R.id.btn_previous_month).performClick()
+        waitFor(activity) { list.findViewById<View>(R.id.month_total).visibility == View.GONE }
+        assertTrue(list.findViewById<View>(R.id.btn_next_month).isEnabled)
+    }
+
+    @Test
+    fun theLastMonthShowsWhileThisOneIsEmpty() {
+        read(1, LocalDateTime.now().minusMonths(1).withDayOfMonth(10))
+        val activity = openHistory()
+        val list = activity.findViewById<RecyclerView>(R.id.rv_history)
+        waitFor(activity) { list.findViewById<View>(R.id.month_content)?.visibility == View.VISIBLE }
+        assertEquals("1", list.findViewById<TextView>(R.id.month_count).text)
+        assertTrue(list.findViewById<View>(R.id.btn_next_month).isEnabled)
+    }
+
+    @Test
+    fun theHistoryWorksWithoutTheMonth() {
+        read(1, LocalDateTime.now())
+        suwayomi.failReadings = true
+        val activity = openHistory()
+        val list = activity.findViewById<RecyclerView>(R.id.rv_history)
+        // The header, the day and the reading.
+        waitFor(activity) { "ReadingsBetween" in suwayomi.operations && list.adapter!!.itemCount == 3 }
+        Thread.sleep(200)
+        shadowOf(activity.mainLooper).idle()
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.status).visibility)
+        assertTrue(list.findViewById<View>(R.id.month_content)?.visibility != View.VISIBLE)
     }
 
     /** Lets the main looper work until [done], or gives up. */

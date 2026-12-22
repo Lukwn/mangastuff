@@ -507,6 +507,31 @@ class SuwayomiApi(
         ).chapters.nodes
     }
 
+    /** What was read from [fromSeconds] (included) to [toSeconds], first first. */
+    suspend fun readingsBetween(fromSeconds: Long, toSeconds: Long): List<ChapterWithManga> {
+        @Serializable
+        data class Nodes(val nodes: List<ChapterWithManga> = emptyList())
+        @Serializable
+        data class Resp(val chapters: Nodes)
+        return client.execute(
+            query = """
+                query ReadingsBetween(${'$'}from: LongString!, ${'$'}to: LongString!) {
+                    chapters(
+                        filter: { lastReadAt: { greaterThanOrEqualTo: ${'$'}from, lessThan: ${'$'}to } }
+                        order: [{ by: LAST_READ_AT, byType: ASC }]
+                    ) {
+                        nodes { id lastReadAt manga { id title thumbnailUrl } }
+                    }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject {
+                put("from", fromSeconds.toString())
+                put("to", toSeconds.toString())
+            },
+            deserializer = Resp.serializer(),
+        ).chapters.nodes
+    }
+
     /** Unread library chapters the server found after [sinceSeconds], last first. */
     suspend fun newChapters(sinceSeconds: Long, limit: Int): List<ChapterWithManga> {
         @Serializable

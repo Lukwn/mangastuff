@@ -31,6 +31,7 @@ class FakeSuwayomi {
         var isRead: Boolean = false,
         var lastReadAtSeconds: Long = 0L,
         val fetchedAtSeconds: Long = 0L,
+        var isBookmarked: Boolean = false,
     )
 
     val mangas = LinkedHashMap<Int, String>()
@@ -46,6 +47,18 @@ class FakeSuwayomi {
 
     /** Titles each source finds, by source id. */
     val searchResults: MutableMap<String, List<String>> = java.util.concurrent.ConcurrentHashMap()
+    /** Titles of the popular catalogue, by source id. */
+    val popularResults: MutableMap<String, List<String>> = java.util.concurrent.ConcurrentHashMap()
+
+    /** Called with source id and type before a source answers: it may make it wait. */
+    @Volatile
+    var onSearch: (String, String) -> Unit = { _, _ -> }
+
+    val notInLibrary = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
+    @Volatile
+    var failReadings = false
+
     private val resultIds = java.util.concurrent.atomic.AtomicInteger(1000)
 
     /** Called with the chapter id each time a page image is requested. */
@@ -125,6 +138,25 @@ class FakeSuwayomi {
                     .take(vars.getValue("first").jsonPrimitive.int)
                 nodes("chapters", found.map(::chapterWithMangaJson))
             }
+            "History" -> nodes(
+                "chapters",
+                chapters.values.filter { it.lastReadAtSeconds > 0 }
+                    .sortedByDescending { it.lastReadAtSeconds }
+                    .drop(vars.getValue("offset").jsonPrimitive.int)
+                    .take(vars.getValue("first").jsonPrimitive.int)
+                    .map(::chapterWithMangaJson),
+            )
+            "ReadingsBetween" -> {
+                if (failReadings) return MockResponse().setResponseCode(500)
+                val from = vars.getValue("from").jsonPrimitive.content.toLong()
+                val to = vars.getValue("to").jsonPrimitive.content.toLong()
+                nodes(
+                    "chapters",
+                    chapters.values.filter { it.lastReadAtSeconds >= from && it.lastReadAtSeconds < to }
+                        .sortedBy { it.lastReadAtSeconds }
+                        .map(::chapterWithMangaJson),
+                )
+            }
             "Sources" -> nodes(
                 "sources",
                 listOf(sourceJson("0", "Local source", "localsourcelang")) +
@@ -133,7 +165,10 @@ class FakeSuwayomi {
             "FetchSourceManga" -> {
                 val source = vars.getValue("source").jsonPrimitive.content
                 searchedSources += source
-                val found = searchResults[source].orEmpty().map { title ->
+                val type = vars.getValue("type").jsonPrimitive.content
+                onSearch(source, type)
+                val results = if (type == "POPULAR") popularResults else searchResults
+                val found = results[source].orEmpty().map { title ->
                     buildJsonObject {
                         put("id", resultIds.incrementAndGet())
                         put("title", title)
@@ -180,7 +215,7 @@ class FakeSuwayomi {
     private fun mangaJson(id: Int) = buildJsonObject {
         put("id", id)
         put("title", mangas.getValue(id))
-        put("inLibrary", true)
+        put("inLibrary", id !in notInLibrary)
         put("inLibraryAt", (inLibraryAt[id] ?: 0L).toString())
         put("meta", JsonArray(mangaMetas[id].orEmpty().map { metaJson(it.key, it.value) }))
     }
@@ -205,6 +240,7 @@ class FakeSuwayomi {
         put("id", ch.id)
         put("name", ch.name)
         put("fetchedAt", ch.fetchedAtSeconds.toString())
+        put("lastReadAt", ch.lastReadAtSeconds.toString())
         put("manga", mangaJson(ch.mangaId))
     }
 
