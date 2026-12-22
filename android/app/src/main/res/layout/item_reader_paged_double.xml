@@ -27,8 +27,7 @@
             android:id="@+id/spinner_left"
             android:layout_width="28dp"
             android:layout_height="28dp"
-            android:layout_gravity="center"
-            android:indeterminateTint="@color/accent" />
+            android:layout_gravity="center" />
     </FrameLayout>
 
     <FrameLayout
@@ -53,7 +52,6 @@
             android:id="@+id/spinner_right"
             android:layout_width="28dp"
             android:layout_height="28dp"
-            android:layout_gravity="center"
-            android:indeterminateTint="@color/accent" />
+            android:layout_gravity="center" />
     </FrameLayout>
 </LinearLayout>

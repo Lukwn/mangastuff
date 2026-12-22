@@ -4,9 +4,10 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -24,7 +25,7 @@ import com.lukwn.lectormanga.ui.library.LibraryFragment
 import com.lukwn.lectormanga.ui.settings.SettingsFragment
 import kotlinx.coroutines.launch
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val container get() = (application as LectorMangaApp).container
@@ -49,26 +50,20 @@ class MainActivity : AppCompatActivity() {
             activity = this,
             root = binding.root,
             topView = binding.root,
-            bottomView = binding.bottomNav ?: binding.root,
+            // The bar goes under the gesture area; the column of tablets does not reach it.
+            bottomView = if (binding.nav.orientation == LinearLayout.HORIZONTAL) binding.nav else binding.root,
         )
 
-        val onSelect: (Int) -> Boolean = { id ->
-            if (id != currentTabId) {
-                currentTabId = id
-                showTab(id)
-            }
-            true
+        binding.nav.onSelect = { id ->
+            currentTabId = id
+            showTab(id)
         }
-
-        binding.bottomNav?.setOnItemSelectedListener { onSelect(it.itemId) }
-        binding.navRail?.setOnItemSelectedListener { onSelect(it.itemId) }
 
         currentTabId = savedInstanceState?.getInt(KEY_TAB) ?: R.id.nav_home
         if (savedInstanceState == null) {
             showTab(currentTabId)
         }
-        binding.bottomNav?.selectedItemId = currentTabId
-        binding.navRail?.selectedItemId = currentTabId
+        binding.nav.selectedItem = currentTabId
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -119,13 +114,6 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_TAB, currentTabId)
-    }
-
-    fun switchToTab(tabId: Int) {
-        currentTabId = tabId
-        binding.bottomNav?.selectedItemId = tabId
-        binding.navRail?.selectedItemId = tabId
-        showTab(tabId)
     }
 
     private fun showTab(tabId: Int) {

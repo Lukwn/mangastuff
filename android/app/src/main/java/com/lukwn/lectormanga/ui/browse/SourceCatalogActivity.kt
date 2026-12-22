@@ -4,32 +4,31 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.inputmethod.EditorInfo
+import android.widget.ArrayAdapter
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
-import android.widget.ArrayAdapter
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.FilterChange
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.data.network.SourceFilter
 import com.lukwn.lectormanga.databinding.ActivitySourceCatalogBinding
+import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.onSearch
+import com.lukwn.lectormanga.ui.common.setUpCoverGrid
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import kotlinx.coroutines.launch
 
-class SourceCatalogActivity : AppCompatActivity() {
+class SourceCatalogActivity : FragmentActivity() {
 
     private lateinit var binding: ActivitySourceCatalogBinding
     private val container get() = (application as LectorMangaApp).container
@@ -63,18 +62,11 @@ class SourceCatalogActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnFilters.setOnClickListener { openFiltersDialog() }
 
-        val cols = when {
-            resources.configuration.screenWidthDp >= 900 -> 6
-            resources.configuration.screenWidthDp >= 600 -> 4
-            else -> 3
-        }
-        val lm = GridLayoutManager(this, cols)
         adapter = MangaCardAdapter { card ->
             val id = card.key.toIntOrNull() ?: return@MangaCardAdapter
             startActivity(MangaDetailActivity.createIntent(this, id, card.title, card.coverUrl))
         }
-        binding.recycler.layoutManager = lm
-        binding.recycler.adapter = adapter
+        val lm = binding.recycler.setUpCoverGrid(adapter)
 
         binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
@@ -84,8 +76,8 @@ class SourceCatalogActivity : AppCompatActivity() {
             }
         })
 
-        binding.modeChips.setOnCheckedStateChangeListener { _, checkedIds ->
-            val next = if (checkedIds.firstOrNull() == R.id.chip_latest) "LATEST" else "POPULAR"
+        binding.modeChips.onChecked = { id ->
+            val next = if (id == R.id.chip_latest) "LATEST" else "POPULAR"
             if (mode != next || query.isNotBlank()) {
                 mode = next
                 query = ""
@@ -99,15 +91,7 @@ class SourceCatalogActivity : AppCompatActivity() {
             mode = if (query.isNotEmpty() || activeFilters.isNotEmpty()) "SEARCH" else "POPULAR"
             loadPage(1, append = false)
         }
-        binding.btnSearch.setOnClickListener { submitSearch() }
-        binding.searchInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                submitSearch()
-                true
-            } else {
-                false
-            }
-        }
+        binding.searchInput.onSearch { submitSearch() }
 
         loadPage(1, append = false)
     }
@@ -166,7 +150,7 @@ class SourceCatalogActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val filters = runCatching { container.suwayomiApi.sourceFilters(sourceId) }.getOrNull().orEmpty()
             if (filters.isEmpty()) {
-                MaterialAlertDialogBuilder(this@SourceCatalogActivity)
+                Dialogs.builder(this@SourceCatalogActivity)
                     .setTitle(R.string.catalog_filters)
                     .setMessage("Esta fuente no ofrece filtros adicionales.")
                     .setPositiveButton(R.string.action_ok, null)
@@ -174,17 +158,14 @@ class SourceCatalogActivity : AppCompatActivity() {
                 return@launch
             }
 
-            val box = LinearLayout(this@SourceCatalogActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(48, 24, 48, 24)
-            }
+            val box = Dialogs.column(this@SourceCatalogActivity)
             val collectors = ArrayList<() -> FilterChange?>()
             filters.forEachIndexed { idx, filter ->
                 addFilterControl(box, filter, idx, collectors)
             }
             val scroll = ScrollView(this@SourceCatalogActivity).apply { addView(box) }
 
-            MaterialAlertDialogBuilder(this@SourceCatalogActivity)
+            Dialogs.builder(this@SourceCatalogActivity)
                 .setTitle(R.string.catalog_filters)
                 .setView(scroll)
                 .setPositiveButton("Aplicar") { _, _ ->
@@ -237,7 +218,7 @@ class SourceCatalogActivity : AppCompatActivity() {
                 }
             }
             "TextFilter" -> {
-                val edit = EditText(this).apply {
+                val edit = Dialogs.field(this).apply {
                     hint = filter.name
                     setText(filter.defaultText.orEmpty())
                 }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.lukwn.lectormanga.ui.widget.FlowGroup xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/origin_chips"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="5dp"
+    android:paddingBottom="4dp">
+
+    <RadioButton
+        android:id="@+id/chip_origin_all"
+        style="@style/Chip"
+        android:text="@string/home_filter_all" />
+
+    <RadioButton
+        android:id="@+id/chip_origin_jp"
+        style="@style/Chip"
+        android:text="@string/home_filter_manga" />
+
+    <RadioButton
+        android:id="@+id/chip_origin_kr"
+        style="@style/Chip"
+        android:text="@string/home_filter_manhwa" />
+
+    <RadioButton
+        android:id="@+id/chip_origin_cn"
+        style="@style/Chip"
+        android:text="@string/home_filter_manhua" />
+</com.lukwn.lectormanga.ui.widget.FlowGroup>

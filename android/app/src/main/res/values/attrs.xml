@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="CoverView">
+        <!-- Corner radius; smaller for the covers of a list row. -->
+        <attr name="coverRadius" format="dimension" />
+    </declare-styleable>
+</resources>

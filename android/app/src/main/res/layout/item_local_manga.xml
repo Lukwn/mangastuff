@@ -1,21 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="8dp"
-    android:background="@drawable/bg_card"
+    android:background="?android:attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="10dp">
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="6dp">
 
-    <ImageView
+    <com.lukwn.lectormanga.ui.widget.CoverView
         android:id="@+id/cover"
-        android:layout_width="48dp"
-        android:layout_height="68dp"
-        android:background="@color/bg_elevated"
+        android:layout_width="46dp"
+        android:layout_height="wrap_content"
         android:contentDescription="@null"
-        android:scaleType="centerCrop" />
+        app:coverRadius="4dp" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -26,29 +24,18 @@
 
         <TextView
             android:id="@+id/title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            style="@style/Text.RowTitle"
+            android:maxLines="2" />
 
         <TextView
             android:id="@+id/meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.RowMeta" />
     </LinearLayout>
 
     <ImageButton
         android:id="@+id/btn_delete"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        style="@style/IconButton"
         android:contentDescription="@string/action_delete"
         android:src="@drawable/ic_delete"
-        app:tint="@color/danger" />
+        android:tint="@color/text_secondary" />
 </LinearLayout>

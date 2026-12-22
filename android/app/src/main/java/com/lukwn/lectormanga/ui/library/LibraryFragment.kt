@@ -4,20 +4,20 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.RadioButton
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.tabs.TabLayout
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.Category
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.databinding.FragmentLibraryBinding
+import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.common.setUpCoverGrid
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,17 +43,11 @@ class LibraryFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val cols = when {
-            resources.configuration.screenWidthDp >= 900 -> 6
-            resources.configuration.screenWidthDp >= 600 -> 4
-            else -> 3
-        }
         adapter = MangaCardAdapter { card ->
             val id = card.key.toIntOrNull() ?: return@MangaCardAdapter
             startActivity(MangaDetailActivity.createIntent(requireContext(), id, card.title, card.coverUrl))
         }
-        binding.recycler.layoutManager = GridLayoutManager(requireContext(), cols)
-        binding.recycler.adapter = adapter
+        binding.recycler.setUpCoverGrid(adapter)
 
         binding.chipUnread.isChecked = container.prefs.libraryUnreadOnly
         binding.chipDownloaded.isChecked = container.prefs.libraryDownloadedOnly
@@ -80,14 +74,10 @@ class LibraryFragment : Fragment() {
         }
         binding.swipeRefresh.setOnRefreshListener { loadLibrary() }
 
-        binding.categoryTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab?) {
-                selectedCategoryId = tab?.tag as? Int
-                applyFilters()
-            }
-            override fun onTabUnselected(tab: TabLayout.Tab?) {}
-            override fun onTabReselected(tab: TabLayout.Tab?) {}
-        })
+        binding.categoryTabs.onChecked = { id ->
+            selectedCategoryId = binding.categoryTabs.findViewById<View>(id).tag as Int
+            applyFilters(toTop = true)
+        }
 
         loadLibrary()
     }
@@ -133,7 +123,7 @@ class LibraryFragment : Fragment() {
 
     private fun showOfflineFallback(localSummaries: List<com.lukwn.lectormanga.data.db.LocalMangaSummary>) {
         offlineFallbackActive = true
-        binding.categoryTabs.visibility = View.GONE
+        binding.categoryScroll.visibility = View.GONE
         val q = FormatUtils.normalizeForSearch(searchQuery)
         val filtered = localSummaries.filter { q.isEmpty() || FormatUtils.normalizeForSearch(it.title).contains(q) }
         binding.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
@@ -153,17 +143,22 @@ class LibraryFragment : Fragment() {
     }
 
     private fun buildCategoryTabs() {
-        binding.categoryTabs.visibility = if (categories.size > 1) View.VISIBLE else View.GONE
-        binding.categoryTabs.removeAllTabs()
-        val targetCat = selectedCategoryId ?: categories.firstOrNull()?.id
-        categories.forEach { cat ->
-            val tab = binding.categoryTabs.newTab().setText(cat.name).setTag(cat.id)
-            binding.categoryTabs.addTab(tab, cat.id == targetCat)
+        binding.categoryScroll.visibility = if (categories.size > 1) View.VISIBLE else View.GONE
+        // It may have been deleted since the last time.
+        val target = categories.find { it.id == selectedCategoryId } ?: categories.firstOrNull()
+        selectedCategoryId = target?.id
+        binding.categoryTabs.removeAllViews()
+        for (category in categories) {
+            val tab = layoutInflater.inflate(R.layout.item_category_tab, binding.categoryTabs, false) as RadioButton
+            tab.id = View.generateViewId()
+            tab.tag = category.id
+            tab.text = category.name
+            binding.categoryTabs.addView(tab)
+            if (category == target) binding.categoryTabs.check(tab.id)
         }
-        selectedCategoryId = targetCat
     }
 
-    private fun applyFilters() {
+    private fun applyFilters(toTop: Boolean = false) {
         if (offlineFallbackActive) {
             loadLibrary()
             return
@@ -207,14 +202,14 @@ class LibraryFragment : Fragment() {
                     secondaryBadge = if (localCount > 0) "$localCount CBZ" else null,
                 )
             },
-        )
+        ) { if (toTop && _binding != null) binding.recycler.scrollToPosition(0) }
     }
 
     private fun showSortDialog() {
         val labels = arrayOf("Última lectura", "Título", "Sin leer", "Último capítulo", "Fecha de añadido")
         val keys = arrayOf("LAST_READ", "TITLE", "UNREAD", "LATEST_CHAPTER", "ADDED")
         val checked = keys.indexOf(container.prefs.librarySort).coerceAtLeast(0)
-        MaterialAlertDialogBuilder(requireContext())
+        Dialogs.builder(requireContext())
             .setTitle("Ordenar por")
             .setSingleChoiceItems(labels, checked) { dialog, which ->
                 val key = keys[which]
@@ -225,7 +220,7 @@ class LibraryFragment : Fragment() {
                     container.prefs.librarySortAsc = key == "TITLE"
                 }
                 dialog.dismiss()
-                applyFilters()
+                applyFilters(toTop = true)
             }
             .setNegativeButton(R.string.action_close, null)
             .show()

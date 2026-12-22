@@ -25,18 +25,15 @@
         android:textColor="@color/text_secondary"
         android:textSize="14sp" />
 
-    <com.google.android.material.button.MaterialButton
+    <Button
         android:id="@+id/btn_next_chapter"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/Button.Primary"
         android:layout_marginTop="24dp"
         android:text="@string/reader_next_chapter" />
 
-    <com.google.android.material.button.MaterialButton
+    <Button
         android:id="@+id/btn_back_to_manga"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/Button"
         android:layout_marginTop="8dp"
         android:text="@string/reader_back_to_manga" />
 </LinearLayout>

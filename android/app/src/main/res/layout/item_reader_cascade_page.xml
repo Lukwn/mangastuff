@@ -22,8 +22,7 @@
         android:id="@+id/spinner"
         android:layout_width="32dp"
         android:layout_height="32dp"
-        android:layout_gravity="center"
-        android:indeterminateTint="@color/accent" />
+        android:layout_gravity="center" />
 
     <TextView
         android:id="@+id/error_text"

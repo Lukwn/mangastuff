@@ -22,6 +22,9 @@ android {
             ?: System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() }
             ?: "1.2.0"
 
+        // The libraries bring their texts in 80 languages and the app is only in Spanish.
+        resourceConfigurations += "es"
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -82,8 +85,21 @@ android {
                 "META-INF/DEPENDENCIES",
                 "META-INF/LICENSE*",
                 "META-INF/NOTICE*",
+                "META-INF/*.version",
+                "META-INF/androidx/**",
+                "DebugProbesKt.bin",
+                // Only read by kotlin-reflect, which is not used.
+                "kotlin/**",
+                // Only read to check cookies, and the app does not use them.
+                "okhttp3/internal/publicsuffix/**",
             )
         }
+    }
+
+    dependenciesInfo {
+        // An encrypted block that only Google Play can read.
+        includeInApk = false
+        includeInBundle = false
     }
 
     testOptions {
@@ -97,16 +113,12 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.viewpager2)
     implementation(libs.androidx.swiperefreshlayout)
-    implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.documentfile)
 
     implementation(libs.androidx.room.runtime)

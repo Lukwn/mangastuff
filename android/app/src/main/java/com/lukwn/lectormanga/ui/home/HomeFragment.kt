@@ -2,24 +2,24 @@ package com.lukwn.lectormanga.ui.home
 
 import android.content.Intent
 import android.os.Bundle
-import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.view.children
+import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.db.LocalMangaSummary
 import com.lukwn.lectormanga.data.discover.DiscoverGenres
 import com.lukwn.lectormanga.data.discover.LibraryIndex
 import com.lukwn.lectormanga.data.discover.RecommendationRepository
@@ -29,12 +29,15 @@ import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.databinding.FragmentHomeBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
+import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
-import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.common.coverColumns
 import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.history.HistoryActivity
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
+import com.lukwn.lectormanga.ui.reader.ReaderActivity
+import com.lukwn.lectormanga.ui.widget.FlowGroup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.drop
@@ -45,29 +48,40 @@ class HomeFragment : Fragment() {
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
     private val container get() = (requireActivity().application as LectorMangaApp).container
-
-    private lateinit var downloadedAdapter: MangaCardAdapter
-    private lateinit var continueAdapter: MangaCardAdapter
-    private lateinit var browseAdapter: MangaCardAdapter
+    private lateinit var adapter: HomeAdapter
 
     private var selectedOrigin: String = "ALL"
     private var selectedStatus: String = "ALL"
     private var selectedGenres: Set<String> = emptySet()
+    private var selectedTags: Set<String> = emptySet()
+
+    /** The catalogue: a whole shelf, or what the filters find. */
     private var browseSort: String? = null
     private var browsePage: Int = 1
     private var browseHasNext: Boolean = false
-    private val browseItems = ArrayList<DiscoverMedia>()
-    private var selectedTags: Set<String> = emptySet()
+    private val browseItems = LinkedHashMap<Int, DiscoverMedia>()
 
+    private var offline = false
+    private var downloaded: List<LocalMangaSummary> = emptyList()
     private var library: List<MangaCard> = emptyList()
     private var discover: DiscoverHomeData? = null
+    private var discoverLoading = false
+    private var discoverError: String? = null
+    private var discoverJob: Job? = null
     private var personal: RecommendationRepository.Personal? = null
     private var personalJob: Job? = null
+
+    /** What is on screen from AniList, to open it. */
+    private val shownMedia = HashMap<String, DiscoverMedia>()
 
     /** Fallback of «Para ti» for a library with too little to go on. */
     private var genreShelf: GenreShelf? = null
 
     private class GenreShelf(val origin: String, val genres: List<String>, val items: List<DiscoverMedia>)
+
+    private val leaveBrowse = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = closeBrowse()
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
@@ -76,136 +90,71 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         selectedOrigin = container.prefs.homeOrigin
-        binding.originChips.check(
-            when (selectedOrigin) {
-                "JP" -> R.id.chip_origin_jp
-                "KR" -> R.id.chip_origin_kr
-                "CN" -> R.id.chip_origin_cn
-                else -> R.id.chip_origin_all
+        adapter = HomeAdapter(
+            onSearch = { startActivity(GlobalSearchActivity.createIntent(requireContext(), "")) },
+            onOrigin = ::changeOrigin,
+            onContinue = { hero ->
+                val id = hero.card.key.toInt()
+                startActivity(ReaderActivity.createIntent(requireContext(), id, hero.card.title, hero.chapterId))
             },
+            onOpen = ::openCard,
+            onAction = ::runAction,
         )
-
-        binding.searchBar.setOnClickListener {
-            startActivity(GlobalSearchActivity.createIntent(requireContext(), ""))
+        val columns = binding.recycler.coverColumns()
+        val layout = GridLayoutManager(requireContext(), columns)
+        layout.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int = if (adapter.isFullWidth(position)) columns else 1
         }
-
-        downloadedAdapter = MangaCardAdapter(fixedWidthDp = 128) { card ->
-            val id = card.key.toIntOrNull() ?: return@MangaCardAdapter
-            startActivity(MangaDetailActivity.createIntent(requireContext(), id, card.title, card.coverUrl))
-        }
-        binding.rvDownloaded.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-        binding.rvDownloaded.adapter = downloadedAdapter
-
-        continueAdapter = MangaCardAdapter(fixedWidthDp = 128) { card ->
-            val id = card.key.toIntOrNull() ?: return@MangaCardAdapter
-            startActivity(MangaDetailActivity.createIntent(requireContext(), id, card.title, card.coverUrl))
-        }
-        binding.rvContinue.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-        binding.rvContinue.adapter = continueAdapter
-
-        val cols = if (resources.configuration.screenWidthDp >= 600) 5 else 3
-        browseAdapter = MangaCardAdapter { card ->
-            val item = browseItems.find { it.id.toString() == card.key } ?: return@MangaCardAdapter
-            openPreview(item)
-        }
-        binding.rvDiscoverBrowse.layoutManager = GridLayoutManager(requireContext(), cols)
-        binding.rvDiscoverBrowse.adapter = browseAdapter
-
-        binding.originChips.setOnCheckedStateChangeListener { _, checkedIds ->
-            val origin = when (checkedIds.firstOrNull()) {
-                R.id.chip_origin_jp -> "JP"
-                R.id.chip_origin_kr -> "KR"
-                R.id.chip_origin_cn -> "CN"
-                else -> "ALL"
+        binding.recycler.layoutManager = layout
+        binding.recycler.itemAnimator = null
+        binding.recycler.adapter = adapter
+        binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val nearEnd = layout.findLastVisibleItemPosition() >= adapter.itemCount - columns * 2
+                if (dy > 0 && nearEnd && isBrowsing() && browseHasNext && !discoverLoading && discoverError == null) {
+                    loadBrowsePage(browsePage + 1)
+                }
             }
-            if (origin != selectedOrigin) {
-                selectedOrigin = origin
-                container.prefs.homeOrigin = origin
-                discover = null
-                reloadDiscover(resetBrowse = true)
-            }
-        }
-
-        binding.btnHistory.setOnClickListener {
-            startActivity(Intent(requireContext(), HistoryActivity::class.java))
-        }
-        binding.btnDiscoverFilters.setOnClickListener { showFiltersDialog() }
-        binding.btnLoadMoreDiscover.setOnClickListener { loadBrowsePage(browsePage + 1, append = true) }
-        binding.swipeRefresh.setOnRefreshListener { loadAll() }
+        })
+        binding.swipeRefresh.setOnRefreshListener { loadAll(fresh = true) }
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, leaveBrowse)
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                container.db.localLibraryDao().observeDownloadedSummaries().collect { list ->
-                    if (list.isEmpty()) {
-                        binding.sectionDownloaded.visibility = View.GONE
-                    } else {
-                        binding.sectionDownloaded.visibility = View.VISIBLE
-                        downloadedAdapter.submitList(
-                            list.map {
-                                UiMangaCard(
-                                    key = it.id.toString(),
-                                    title = it.title,
-                                    coverFilePath = it.coverLocalPath,
-                                    coverUrl = container.suwayomiApi.resolveUrl(it.thumbnailUrl),
-                                    unreadBadge = if (it.unreadCount > 0) it.unreadCount.toString() else null,
-                                    secondaryBadge = FormatUtils.formatBytes(it.totalBytes),
-                                )
-                            },
-                        )
+                launch {
+                    container.db.localLibraryDao().observeDownloadedSummaries().collect {
+                        downloaded = it
+                        render()
                     }
                 }
-            }
-        }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                container.recommendations.hidden.drop(1).collect {
-                    renderShelves()
-                    renderBrowse()
-                }
+                launch { container.recommendations.hidden.drop(1).collect { render() } }
             }
         }
 
         loadAll()
     }
 
-    private fun loadAll() {
+    private fun loadAll(fresh: Boolean = false) {
         binding.swipeRefresh.isRefreshing = false
-        val isOffline = container.prefs.offlineMode
-        binding.offlineBanner.visibility = if (isOffline) View.VISIBLE else View.GONE
-
-        if (!isOffline) {
-            loadLibrary()
-        } else {
-            binding.sectionContinue.visibility = View.GONE
-        }
-        reloadDiscover(resetBrowse = true)
+        offline = container.prefs.offlineMode
+        if (!offline) loadLibrary()
+        loadDiscover(fresh)
     }
 
     private fun loadLibrary() {
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { container.suwayomiApi.libraryMangas() }
                 .onSuccess { mangas ->
-                    if (_binding == null) return@onSuccess
-                    binding.offlineBanner.visibility = View.GONE
+                    offline = false
                     library = mangas
                     loadPersonal()
-
-                    val started = mangas.filter { (it.latestReadChapter?.lastReadAt?.toLongOrNull() ?: 0L) > 0L }
-                    val recent = started
-                        .filter { it.unreadCount > 0 }
-                        .sortedByDescending { it.latestReadChapter?.lastReadAt?.toLongOrNull() ?: 0L }
-                        .take(16)
-                    // With everything read there is nothing to continue, but there is history.
-                    binding.sectionContinue.visibility = if (started.isEmpty()) View.GONE else View.VISIBLE
-                    continueAdapter.submitList(recent.map { toUiCard(it) })
                 }
                 .onFailure {
-                    if (_binding != null) {
-                        binding.offlineBanner.visibility = View.VISIBLE
-                        binding.sectionContinue.visibility = View.GONE
-                    }
+                    ensureActive()
+                    offline = true
+                    library = emptyList()
                 }
+            render()
         }
     }
 
@@ -217,7 +166,7 @@ class HomeFragment : Fragment() {
             val result = runCatching { container.recommendations.personal(library) }.getOrNull()
             ensureActive()
             personal = result ?: RecommendationRepository.Personal()
-            renderShelves()
+            render()
         }
     }
 
@@ -228,95 +177,159 @@ class HomeFragment : Fragment() {
             val items = runCatching {
                 container.aniListApi.fetchDiscoverBrowse(1, origin, genres, emptyList(), "ALL", "SCORE").items
             }.getOrNull().orEmpty()
-            if (_binding == null || origin != selectedOrigin) return@launch
+            ensureActive()
+            if (origin != selectedOrigin) return@launch
             genreShelf = GenreShelf(origin, genres, items)
-            renderShelves()
+            render()
         }
     }
 
     private fun isBrowsing(): Boolean =
         browseSort != null || selectedStatus != "ALL" || selectedGenres.isNotEmpty() || selectedTags.isNotEmpty()
 
-    private fun reloadDiscover(resetBrowse: Boolean) {
-        val useBrowseMode = isBrowsing()
-        if (useBrowseMode) {
-            binding.discoverShelvesContainer.visibility = View.GONE
-            binding.rvDiscoverBrowse.visibility = View.VISIBLE
-            if (resetBrowse) {
-                browsePage = 1
-                browseItems.clear()
-                browseAdapter.submitList(emptyList())
-            }
-            loadBrowsePage(1, append = false)
-        } else {
-            binding.rvDiscoverBrowse.visibility = View.GONE
-            binding.btnLoadMoreDiscover.visibility = View.GONE
-            binding.discoverShelvesContainer.visibility = View.VISIBLE
-            loadShelves()
-        }
+    private fun changeOrigin(origin: String) {
+        if (origin == selectedOrigin) return
+        selectedOrigin = origin
+        container.prefs.homeOrigin = origin
+        discover = null
+        loadDiscover()
     }
 
-    private fun loadShelves() {
+    private fun closeBrowse() {
+        browseSort = null
+        selectedStatus = "ALL"
+        selectedGenres = emptySet()
+        selectedTags = emptySet()
+        loadDiscover()
+    }
+
+    private fun loadDiscover(fresh: Boolean = false) {
+        discoverJob?.cancel()
+        browseItems.clear()
+        browseHasNext = false
+        leaveBrowse.isEnabled = isBrowsing()
+        if (isBrowsing()) loadBrowsePage(1) else loadShelves(fresh)
+    }
+
+    private fun loadShelves(fresh: Boolean = false) {
         val origin = selectedOrigin
-        binding.discoverProgress.visibility = View.VISIBLE
-        binding.discoverError.visibility = View.GONE
-        renderShelves()
-        viewLifecycleOwner.lifecycleScope.launch {
-            runCatching { container.aniListApi.fetchDiscoverHome(origin) }
-                .onSuccess { data ->
-                    if (_binding == null || origin != selectedOrigin) return@onSuccess
-                    binding.discoverProgress.visibility = View.GONE
-                    discover = data
-                    renderShelves()
-                }.onFailure { err ->
-                    if (_binding == null || origin != selectedOrigin) return@onFailure
-                    binding.discoverProgress.visibility = View.GONE
-                    binding.discoverError.visibility = View.VISIBLE
-                    binding.discoverError.text = "No se pudo cargar AniList: ${err.message}"
-                }
+        load {
+            discover = container.aniListApi.fetchDiscoverHome(origin, fresh)
         }
     }
 
-    /** Draws whatever is loaded; called again as each part arrives. */
-    private fun renderShelves() {
-        if (_binding == null || isBrowsing()) return
-        val parent = binding.discoverShelvesContainer
-        val positions = HashMap<Any, Parcelable?>()
-        parent.children.filterIsInstance<RecyclerView>().forEach { rv ->
-            rv.tag?.let { positions[it] = rv.layoutManager?.onSaveInstanceState() }
-        }
-        parent.removeAllViews()
+    private fun loadBrowsePage(page: Int) = load {
+        val result = container.aniListApi.fetchDiscoverBrowse(
+            page = page,
+            origin = selectedOrigin,
+            genres = selectedGenres.toList(),
+            tags = selectedTags.toList(),
+            status = selectedStatus,
+            sort = browseSort ?: "TRENDING",
+        )
+        // AniList moves things between pages while they are being read.
+        result.items.forEach { browseItems.putIfAbsent(it.id, it) }
+        browsePage = page
+        browseHasNext = result.hasNextPage
+    }
 
+    private fun load(request: suspend () -> Unit) {
+        discoverLoading = true
+        discoverError = null
+        render()
+        discoverJob = viewLifecycleOwner.lifecycleScope.launch {
+            val failure = runCatching { request() }.exceptionOrNull()
+            // Replaced by another request, which is now the one that says how it goes.
+            ensureActive()
+            discoverLoading = false
+            discoverError = failure?.let { "No se pudo cargar AniList: ${it.message}. Toca para reintentar." }
+            render()
+        }
+    }
+
+    private fun runAction(action: HomeRow.Action) {
+        when (action) {
+            HomeRow.Action.History -> startActivity(Intent(requireContext(), HistoryActivity::class.java))
+            HomeRow.Action.Filters -> showFiltersDialog()
+            HomeRow.Action.CloseBrowse -> closeBrowse()
+            HomeRow.Action.ShowHidden -> showHiddenDialog()
+            HomeRow.Action.Retry -> if (isBrowsing()) loadBrowsePage(if (browseItems.isEmpty()) 1 else browsePage + 1) else loadShelves()
+            is HomeRow.Action.SeeAll -> {
+                browseSort = action.sort
+                loadDiscover()
+            }
+        }
+    }
+
+    /** The screen for whatever is loaded; called again as each part arrives. */
+    private fun render() {
+        if (_binding == null) return
+        shownMedia.clear()
+        adapter.submitList(
+            buildList {
+                add(HomeRow.Search)
+                if (offline) add(HomeRow.Message(getString(R.string.offline_banner)))
+                if (isBrowsing()) {
+                    addBrowse()
+                } else {
+                    addLibrary()
+                    add(HomeRow.Title(getString(R.string.home_discover), HomeRow.Action.Filters))
+                    add(HomeRow.Origins(selectedOrigin))
+                    addShelves()
+                }
+                discoverError?.let { add(HomeRow.Message(it, HomeRow.Action.Retry)) }
+                if (discoverLoading) add(HomeRow.Loading)
+            },
+        )
+    }
+
+    private fun MutableList<HomeRow>.addLibrary() {
+        val started = library.filter { it.lastReadAt() > 0L }
+        val pending = started.filter { it.unreadCount > 0 }.sortedByDescending { it.lastReadAt() }.take(17)
+        pending.firstOrNull()?.let { manga ->
+            val next = manga.firstUnreadChapter ?: return@let
+            add(HomeRow.Hero(toUiCard(manga), getString(R.string.home_unread, manga.unreadCount), next.id, next.name))
+        }
+        // With everything read there is nothing to continue, but there is history.
+        if (started.isNotEmpty()) {
+            add(HomeRow.Title(getString(R.string.home_continue_reading), HomeRow.Action.History))
+            val rest = if (any { it is HomeRow.Hero }) pending.drop(1) else pending
+            if (rest.isNotEmpty()) add(HomeRow.Shelf("continue", rest.map(::toUiCard), inLibrary = true))
+        }
+        if (downloaded.isNotEmpty()) {
+            add(HomeRow.Title(getString(R.string.home_downloaded)))
+            add(HomeRow.Shelf("downloaded", downloaded.map(::toUiCard), inLibrary = true))
+        }
+    }
+
+    private fun MutableList<HomeRow>.addShelves() {
         val hidden = container.recommendations.hidden.value
         personal?.let { data ->
             val shelves = container.recommendations.shelves(data, library, hidden, selectedOrigin)
             if (shelves.forYou.size >= MIN_FOR_YOU) {
                 addShelf(
-                    parent,
                     getString(R.string.home_for_you),
                     shelves.forYou.map { it.media },
                     subtitles = shelves.forYou.associate { it.media.id to Recommender.reasonLabel(it.reasons) },
                 )
             } else {
-                addGenreShelf(parent)
+                addGenreShelf(hidden)
             }
-            shelves.because.forEach { addShelf(parent, getString(R.string.home_because, it.title), it.items) }
+            shelves.because.forEach { addShelf(getString(R.string.home_because, it.title), it.items) }
         }
         discover?.let { data ->
             fun visible(items: List<DiscoverMedia>) = items.filter { it.id !in hidden }
-            addShelf(parent, getString(R.string.home_trending), visible(data.trending), "TRENDING")
-            addShelf(parent, getString(R.string.home_new_releases), visible(data.newReleases), "NEW")
-            addShelf(parent, getString(R.string.home_popular_releasing), visible(data.popularReleasing), "POPULAR")
-            addShelf(parent, getString(R.string.home_top_rated), visible(data.topRated), "SCORE")
+            addShelf(getString(R.string.home_trending), visible(data.trending), "TRENDING")
+            addShelf(getString(R.string.home_new_releases), visible(data.newReleases), "NEW")
+            addShelf(getString(R.string.home_popular_releasing), visible(data.popularReleasing), "POPULAR")
+            addShelf(getString(R.string.home_top_rated), visible(data.topRated), "SCORE")
         }
-        if (hidden.isNotEmpty()) addHiddenButton(parent, hidden.size)
-
-        parent.children.filterIsInstance<RecyclerView>().forEach { rv ->
-            positions[rv.tag]?.let { rv.layoutManager?.onRestoreInstanceState(it) }
+        if (hidden.isNotEmpty()) {
+            add(HomeRow.Title(getString(R.string.home_hidden_count, hidden.size), HomeRow.Action.ShowHidden))
         }
     }
 
-    private fun addGenreShelf(parent: LinearLayout) {
+    private fun MutableList<HomeRow>.addGenreShelf(hidden: Map<Int, String>) {
         val shelf = genreShelf
         if (shelf == null || shelf.origin != selectedOrigin) {
             // AniList requires every genre given, so more than two leaves almost nothing.
@@ -325,31 +338,48 @@ class HomeFragment : Fragment() {
             return
         }
         val index = LibraryIndex(library, System.currentTimeMillis() / 1000L)
-        val hidden = container.recommendations.hidden.value
         addShelf(
-            parent,
             getString(R.string.home_for_you_genres, shelf.genres.joinToString(" y ") { DiscoverGenres.label(it) }),
             shelf.items.filter { it !in index && it.id !in hidden },
         )
     }
 
-    private fun addHiddenButton(parent: LinearLayout, count: Int) {
-        val button = MaterialButton(requireContext(), null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
-            text = getString(R.string.home_hidden_count, count)
-            textSize = 12f
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            )
-            setOnClickListener { showHiddenDialog() }
+    private fun MutableList<HomeRow>.addShelf(
+        title: String,
+        items: List<DiscoverMedia>,
+        sort: String? = null,
+        subtitles: Map<Int, String> = emptyMap(),
+    ) {
+        if (items.isEmpty()) return
+        items.forEach { shownMedia[it.id.toString()] = it }
+        add(HomeRow.Title(title, sort?.let { HomeRow.Action.SeeAll(it) }))
+        add(HomeRow.Shelf(title, items.map { it.toUiCard(subtitles[it.id]) }, inLibrary = false))
+    }
+
+    private fun MutableList<HomeRow>.addBrowse() {
+        val title = when (browseSort) {
+            "TRENDING" -> R.string.home_trending
+            "NEW" -> R.string.home_new_releases
+            "POPULAR" -> R.string.home_popular_releasing
+            "SCORE" -> R.string.home_top_rated
+            else -> R.string.home_results
         }
-        parent.addView(button)
+        add(HomeRow.Title(getString(title), HomeRow.Action.CloseBrowse))
+        add(HomeRow.Origins(selectedOrigin))
+        val hidden = container.recommendations.hidden.value
+        browseItems.values.filter { it.id !in hidden }.forEach {
+            shownMedia[it.id.toString()] = it
+            add(HomeRow.Result(it.toUiCard()))
+        }
+        if (browseItems.isEmpty() && !discoverLoading && discoverError == null) {
+            add(HomeRow.Message(getString(R.string.home_browse_empty)))
+        }
     }
 
     private fun showHiddenDialog() {
         val items = container.recommendations.hidden.value.entries.sortedBy { it.value }
         val restore = BooleanArray(items.size)
-        MaterialAlertDialogBuilder(requireContext())
+        Dialogs.builder(requireContext())
             .setTitle(R.string.home_hidden_restore)
             .setMultiChoiceItems(items.map { it.value }.toTypedArray(), restore) { _, which, checked ->
                 restore[which] = checked
@@ -363,138 +393,66 @@ class HomeFragment : Fragment() {
             .show()
     }
 
-    private fun loadBrowsePage(page: Int, append: Boolean) {
-        binding.discoverProgress.visibility = View.VISIBLE
-        binding.discoverError.visibility = View.GONE
-        viewLifecycleOwner.lifecycleScope.launch {
-            runCatching {
-                container.aniListApi.fetchDiscoverBrowse(
-                    page = page,
-                    origin = selectedOrigin,
-                    genres = selectedGenres.toList(),
-                    tags = selectedTags.toList(),
-                    status = selectedStatus,
-                    sort = browseSort ?: "TRENDING",
-                )
-            }.onSuccess { res ->
-                if (_binding == null) return@onSuccess
-                binding.discoverProgress.visibility = View.GONE
-                if (!append) browseItems.clear()
-                browseItems.addAll(res.items)
-                browsePage = page
-                browseHasNext = res.hasNextPage
-                renderBrowse()
-                binding.btnLoadMoreDiscover.visibility = if (browseHasNext) View.VISIBLE else View.GONE
-            }.onFailure { err ->
-                if (_binding == null) return@onFailure
-                binding.discoverProgress.visibility = View.GONE
-                binding.discoverError.visibility = View.VISIBLE
-                binding.discoverError.text = err.message ?: "Error al cargar catálogo."
-            }
-        }
-    }
-
-    private fun renderBrowse() {
-        if (_binding == null || !isBrowsing()) return
-        val hidden = container.recommendations.hidden.value
-        browseAdapter.submitList(browseItems.filter { it.id !in hidden }.map { it.toUiCard() })
-    }
-
-    private fun addShelf(
-        parent: LinearLayout,
-        title: String,
-        items: List<DiscoverMedia>,
-        sortKey: String? = null,
-        subtitles: Map<Int, String> = emptyMap(),
-    ) {
-        if (items.isEmpty()) return
-        val density = resources.displayMetrics.density
-
-        val header = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding((12 * density).toInt(), (10 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
-        }
-        val titleView = TextView(requireContext()).apply {
-            text = title
-            textSize = 15f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(requireContext().getColor(R.color.text_primary))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        header.addView(titleView)
-
-        if (sortKey != null) {
-            val seeAll = MaterialButton(requireContext(), null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
-                text = getString(R.string.home_see_all)
-                textSize = 12f
-                setOnClickListener {
-                    browseSort = sortKey
-                    reloadDiscover(resetBrowse = true)
-                }
-            }
-            header.addView(seeAll)
-        }
-        parent.addView(header)
-
-        val byId = items.associateBy { it.id.toString() }
-        val rv = RecyclerView(requireContext()).apply {
-            tag = title
-            layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-            clipToPadding = false
-            setPadding((8 * density).toInt(), 0, (8 * density).toInt(), 0)
-            adapter = MangaCardAdapter(fixedWidthDp = 122) { card ->
-                val target = byId[card.key] ?: return@MangaCardAdapter
-                openPreview(target)
-            }.also { ad ->
-                ad.submitList(items.map { it.toUiCard(subtitle = subtitles[it.id]) })
-            }
-        }
-        parent.addView(rv)
-    }
-
     private fun showFiltersDialog() {
-        val statuses = arrayOf("Todos los estados", "En emisión", "Finalizado")
-        val statusKeys = arrayOf("ALL", "RELEASING", "FINISHED")
-        val checkedStatus = statusKeys.indexOf(selectedStatus).coerceAtLeast(0)
+        val statuses = linkedMapOf("ALL" to "Todos", "RELEASING" to "En emisión", "FINISHED" to "Finalizado")
+        val content = Dialogs.column(requireContext())
 
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Estado de publicación")
-            .setSingleChoiceItems(statuses, checkedStatus) { dialog, which ->
-                selectedStatus = statusKeys[which]
-                dialog.dismiss()
-                showGenrePickerDialog()
-            }
-            .setNeutralButton("Limpiar") { _, _ ->
-                selectedStatus = "ALL"
-                selectedGenres = emptySet()
-                selectedTags = emptySet()
-                browseSort = null
-                reloadDiscover(resetBrowse = true)
-            }
-            .setNegativeButton(R.string.action_close, null)
-            .show()
-    }
-
-    private fun showGenrePickerDialog() {
-        val genres = DiscoverGenres.genres.entries.toList()
-        val tags = DiscoverGenres.tags.entries.toList()
-        val labels = (genres + tags).map { it.value }.toTypedArray()
-        val checked = BooleanArray(labels.size) { i ->
-            if (i < genres.size) genres[i].key in selectedGenres else tags[i - genres.size].key in selectedTags
+        content.addLabel("Estado")
+        val statusChips = statuses.map { (key, label) ->
+            RadioButton(requireContext(), null, 0, R.style.Chip).apply {
+                id = View.generateViewId()
+                text = label
+                isChecked = key == selectedStatus
+            } to key
         }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.home_genres_and_tags)
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
+        content.addView(FlowGroup(requireContext()).also { group -> statusChips.forEach { (chip, _) -> group.addChip(chip) } })
+
+        val genres = content.addChoices(getString(R.string.home_genres), DiscoverGenres.genres, selectedGenres)
+        val tags = content.addChoices(getString(R.string.home_tags), DiscoverGenres.tags, selectedTags)
+
+        Dialogs.builder(requireContext())
+            .setTitle(R.string.home_filters)
+            .setView(ScrollView(requireContext()).apply { addView(content) })
             .setPositiveButton("Aplicar") { _, _ ->
-                selectedGenres = genres.filterIndexed { i, _ -> checked[i] }.map { it.key }.toSet()
-                selectedTags = tags.filterIndexed { i, _ -> checked[genres.size + i] }.map { it.key }.toSet()
-                reloadDiscover(resetBrowse = true)
+                selectedStatus = statusChips.first { (chip, _) -> chip.isChecked }.second
+                selectedGenres = genres.checkedKeys()
+                selectedTags = tags.checkedKeys()
+                loadDiscover()
             }
+            .setNeutralButton("Limpiar") { _, _ -> closeBrowse() }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
+    }
+
+    private fun LinearLayout.addLabel(label: String) {
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        addView(TextView(context, null, 0, R.style.Text_Label).apply { text = label; setPadding(0, gap * 2, 0, gap) })
+    }
+
+    private fun FlowGroup.addChip(chip: View) =
+        addView(chip, ViewGroup.LayoutParams.WRAP_CONTENT, resources.getDimensionPixelSize(R.dimen.chip_height))
+
+    private fun LinearLayout.addChoices(label: String, options: Map<String, String>, selected: Set<String>): Map<String, CheckBox> {
+        addLabel(label)
+        val group = FlowGroup(context)
+        addView(group)
+        return options.mapValues { (key, text) ->
+            CheckBox(context, null, 0, R.style.Chip).also {
+                it.text = text
+                it.isChecked = key in selected
+                group.addChip(it)
+            }
+        }
+    }
+
+    private fun Map<String, CheckBox>.checkedKeys(): Set<String> = filterValues { it.isChecked }.keys.toSet()
+
+    private fun openCard(card: UiMangaCard, inLibrary: Boolean) {
+        if (inLibrary) {
+            startActivity(MangaDetailActivity.createIntent(requireContext(), card.key.toInt(), card.title, card.coverUrl))
+        } else {
+            shownMedia[card.key]?.let(::openPreview)
+        }
     }
 
     private fun openPreview(media: DiscoverMedia) {
@@ -506,11 +464,24 @@ class HomeFragment : Fragment() {
         )
     }
 
-    private fun toUiCard(manga: MangaCard): UiMangaCard = UiMangaCard(
+    private fun MangaCard.lastReadAt(): Long = latestReadChapter?.lastReadAt?.toLongOrNull() ?: 0L
+
+    private fun toUiCard(manga: MangaCard) = UiMangaCard(
         key = manga.id.toString(),
         title = manga.title,
         coverUrl = container.suwayomiApi.resolveUrl(manga.thumbnailUrl),
-        unreadBadge = if (manga.unreadCount > 0) manga.unreadCount.toString() else null,
+        unreadBadge = manga.unreadCount.takeIf { it > 0 }?.toString(),
+        subtitle = manga.latestReadChapter?.chapterNumber?.takeIf { it >= 0 }
+            ?.let { getString(R.string.home_reached, FormatUtils.chapterNumber(it)) },
+    )
+
+    private fun toUiCard(manga: LocalMangaSummary) = UiMangaCard(
+        key = manga.id.toString(),
+        title = manga.title,
+        coverFilePath = manga.coverLocalPath,
+        coverUrl = container.suwayomiApi.resolveUrl(manga.thumbnailUrl),
+        unreadBadge = manga.unreadCount.takeIf { it > 0 }?.toString(),
+        secondaryBadge = FormatUtils.formatBytes(manga.totalBytes),
     )
 
     override fun onDestroyView() {

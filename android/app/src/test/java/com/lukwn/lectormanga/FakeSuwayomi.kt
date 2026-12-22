@@ -117,6 +117,21 @@ class FakeSuwayomi {
                     .take(vars.getValue("first").jsonPrimitive.int)
                 nodes("chapters", found.map(::chapterWithMangaJson))
             }
+            "Sources" -> nodes(
+                "sources",
+                listOf(
+                    buildJsonObject {
+                        put("id", "0")
+                        put("name", "Local source")
+                        put("displayName", "Local source")
+                        put("lang", "localsourcelang")
+                        put("iconUrl", "/icon")
+                        put("supportsLatest", true)
+                        put("isConfigurable", false)
+                        put("contentWarning", "SAFE")
+                    },
+                ),
+            )
             "TrackProgress" -> buildJsonObject { put("trackProgress", JsonNull) }
             "GlobalMetas" -> {
                 val prefix = vars.getValue("prefix").jsonPrimitive.content

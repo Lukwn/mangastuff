@@ -3,10 +3,16 @@ package com.lukwn.lectormanga.ui.common
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import coil.dispose
 import coil.load
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.databinding.ItemMangaCardBinding
+import com.lukwn.lectormanga.ui.widget.CoverView
 import java.io.File
 
 data class UiMangaCard(
@@ -27,76 +33,85 @@ fun DiscoverMedia.toUiCard(subtitle: String? = null) = UiMangaCard(
     subtitle = subtitle,
 )
 
+/** The cover saved with the downloads if there is one; otherwise the one of the server. */
+fun CoverView.loadCover(filePath: String?, url: String?) {
+    val local = filePath?.let(::File)?.takeIf { it.exists() }
+    when {
+        local != null -> load(local)
+        !url.isNullOrBlank() -> load(url)
+        else -> {
+            dispose()
+            setImageDrawable(null)
+        }
+    }
+}
+
+/** Covers in a grid, or in a row if they have a [fixedWidthDp]. */
 class MangaCardAdapter(
     private val fixedWidthDp: Int? = null,
     private val onClick: (UiMangaCard) -> Unit,
-) : RecyclerView.Adapter<MangaCardAdapter.VH>() {
-
-    private val items = ArrayList<UiMangaCard>()
-
-    fun submitList(newItems: List<UiMangaCard>) {
-        items.clear()
-        items.addAll(newItems)
-        notifyDataSetChanged()
-    }
-
-    override fun getItemCount(): Int = items.size
+) : ListAdapter<UiMangaCard, MangaCardAdapter.VH>(DIFF) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val binding = ItemMangaCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         if (fixedWidthDp != null) {
-            val density = parent.resources.displayMetrics.density
-            val lp = binding.root.layoutParams ?: ViewGroup.LayoutParams(
-                (fixedWidthDp * density).toInt(),
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            lp.width = (fixedWidthDp * density).toInt()
-            binding.root.layoutParams = lp
+            binding.root.layoutParams.width = (fixedWidthDp * parent.resources.displayMetrics.density).toInt()
         }
-        return VH(binding, onClick)
+        return VH(binding)
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
-        holder.bind(items[position])
+        val item = getItem(position)
+        holder.bind(item)
+        // Not in the holder: rows share theirs, and each one opens something different.
+        holder.itemView.setOnClickListener { onClick(item) }
     }
 
-    class VH(
-        private val binding: ItemMangaCardBinding,
-        private val onClick: (UiMangaCard) -> Unit,
-    ) : RecyclerView.ViewHolder(binding.root) {
+    class VH(private val binding: ItemMangaCardBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: UiMangaCard) {
             binding.title.text = item.title
-            if (!item.subtitle.isNullOrBlank()) {
-                binding.subtitle.visibility = View.VISIBLE
-                binding.subtitle.text = item.subtitle
-            } else {
-                binding.subtitle.visibility = View.GONE
-            }
-
-            if (!item.unreadBadge.isNullOrBlank()) {
-                binding.badgeUnread.visibility = View.VISIBLE
-                binding.badgeUnread.text = item.unreadBadge
-            } else {
-                binding.badgeUnread.visibility = View.GONE
-            }
-
-            if (!item.secondaryBadge.isNullOrBlank()) {
-                binding.badgeSecondary.visibility = View.VISIBLE
-                binding.badgeSecondary.text = item.secondaryBadge
-            } else {
-                binding.badgeSecondary.visibility = View.GONE
-            }
-
-            val localFile = item.coverFilePath?.let { File(it) }?.takeIf { it.exists() }
-            if (localFile != null) {
-                binding.cover.load(localFile)
-            } else if (!item.coverUrl.isNullOrBlank()) {
-                binding.cover.load(item.coverUrl)
-            } else {
-                binding.cover.setImageDrawable(null)
-            }
-
-            binding.root.setOnClickListener { onClick(item) }
+            binding.subtitle.text = item.subtitle
+            binding.subtitle.visibility = if (item.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
+            binding.cover.tab = item.unreadBadge
+            binding.cover.note = item.secondaryBadge
+            // The labels are painted, so they have to be said some other way.
+            binding.cover.contentDescription =
+                listOfNotNull(item.unreadBadge?.let { "$it sin leer" }, item.secondaryBadge).joinToString().ifEmpty { null }
+            binding.cover.loadCover(item.coverFilePath, item.coverUrl)
         }
+    }
+
+    companion object {
+        private val DIFF = object : DiffUtil.ItemCallback<UiMangaCard>() {
+            override fun areItemsTheSame(oldItem: UiMangaCard, newItem: UiMangaCard) = oldItem.key == newItem.key
+            override fun areContentsTheSame(oldItem: UiMangaCard, newItem: UiMangaCard) = oldItem == newItem
+        }
+    }
+}
+
+/** Columns of about the size of a cover in a row, on any screen. */
+fun RecyclerView.setUpCoverGrid(cards: MangaCardAdapter): GridLayoutManager {
+    itemAnimator = null
+    setHasFixedSize(true)
+    val layout = GridLayoutManager(context, coverColumns())
+    layoutManager = layout
+    adapter = cards
+    return layout
+}
+
+fun RecyclerView.setUpCoverRow() {
+    itemAnimator = null
+    layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false).apply {
+        initialPrefetchItemCount = 4
+        recycleChildrenOnDetach = true
+    }
+}
+
+fun RecyclerView.coverColumns(): Int {
+    val widthDp = resources.configuration.screenWidthDp
+    return when {
+        widthDp >= 900 -> 7
+        widthDp >= 600 -> 5
+        else -> 3
     }
 }

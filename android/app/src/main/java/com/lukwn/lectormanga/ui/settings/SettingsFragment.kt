@@ -9,20 +9,18 @@ import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import coil.Coil
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.BuildConfig
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.notify.NewChaptersWorker
 import com.lukwn.lectormanga.databinding.FragmentSettingsBinding
 import com.lukwn.lectormanga.ui.auth.LoginActivity
+import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.ImportMessages
 import com.lukwn.lectormanga.ui.common.UpdateDialogHelper
 import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
@@ -208,22 +206,19 @@ class SettingsFragment : Fragment() {
             Toast.makeText(requireContext(), "Inicia sesión primero", Toast.LENGTH_SHORT).show()
             return
         }
-        val box = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 16, 48, 8)
-        }
-        val currentEt = EditText(requireContext()).apply {
+        val box = Dialogs.column(requireContext())
+        val currentEt = Dialogs.field(requireContext()).apply {
             hint = "Contraseña actual"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        val newEt = EditText(requireContext()).apply {
+        val newEt = Dialogs.field(requireContext()).apply {
             hint = "Nueva contraseña (mín. 8 caracteres)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         box.addView(currentEt)
         box.addView(newEt)
 
-        MaterialAlertDialogBuilder(requireContext())
+        Dialogs.builder(requireContext())
             .setTitle(R.string.settings_change_password)
             .setView(box)
             .setPositiveButton(R.string.action_save) { _, _ ->

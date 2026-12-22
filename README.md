@@ -39,7 +39,7 @@
 - **Extras de tablet en Android:** navegación con teclas de volumen (con opción de invertir), bloqueo de orientación (*Auto / Vertical / Horizontal*) y `SubsamplingScaleImageView` con *tiling* para evitar límites de textura GPU en tiras largas.
 
 ### App Android nativa (`android/`)
-- **Ultraligera (~2,4 MB release):** Kotlin + Android Views (`ViewBinding` + Material 3, sin Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
+- **Ultraligera (~1,3 MB release):** Kotlin + Android Views (`ViewBinding`, controles del sistema y unos pocos propios; sin Material, AppCompat, Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
 - **Lectura 100 % sin conexión en `.cbz`:** descarga capítulos individuales o en lote en formato `.cbz` (`STORED`, sin pérdida de calidad) en cualquier carpeta del almacenamiento interno o **tarjeta microSD** mediante *Storage Access Framework (SAF)*, leyendo páginas por acceso aleatorio (`SeekableZipReader`) sin descomprimir el archivo completo.
 - **Lista de capítulos rápida:** reciclado nativo con `ConcatAdapter` + `ListAdapter` (`DiffUtil` en segundo plano), filtro rápido, filtro *Solo locales* y actualización optimista.
 - **Recomendaciones e historial:** *Para ti* y *Porque lees…* a partir de lo que lees, *Similares* en la ficha, *No me interesa* e historial de lectura por días.

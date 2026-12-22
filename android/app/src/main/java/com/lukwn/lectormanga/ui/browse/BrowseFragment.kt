@@ -10,12 +10,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.SourceItem
 import com.lukwn.lectormanga.databinding.FragmentBrowseBinding
 import com.lukwn.lectormanga.databinding.ItemSourceRowBinding
+import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import kotlinx.coroutines.launch
 
@@ -72,10 +72,10 @@ class BrowseFragment : Fragment() {
                     allSources = list
                     applyFilters()
                 }
-                .onFailure {
+                .onFailure { error ->
                     if (_binding != null) {
                         binding.emptyText.visibility = View.VISIBLE
-                        binding.emptyText.text = "No se pudieron cargar las fuentes (modo sin conexión)."
+                        binding.emptyText.text = "No se pudieron cargar las fuentes: ${error.message}"
                     }
                 }
             if (_binding != null) binding.swipeRefresh.isRefreshing = false
@@ -99,13 +99,14 @@ class BrowseFragment : Fragment() {
     }
 
     private fun showLangDialog() {
-        val langs = allSources.map { it.lang }.distinct().sorted().toTypedArray()
+        val langs = allSources.map { it.lang }.distinct().sortedBy(FormatUtils::languageName)
         if (langs.isEmpty()) return
         val selected = container.prefs.selectedLanguages
         val checked = BooleanArray(langs.size) { langs[it] in selected }
-        MaterialAlertDialogBuilder(requireContext())
+        val names = langs.map(FormatUtils::languageName).toTypedArray()
+        Dialogs.builder(requireContext())
             .setTitle(R.string.browse_languages)
-            .setMultiChoiceItems(langs, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setMultiChoiceItems(names, checked) { _, which, isChecked -> checked[which] = isChecked }
             .setPositiveButton("Aplicar") { _, _ ->
                 container.prefs.selectedLanguages = langs.filterIndexed { i, _ -> checked[i] }.toSet()
                 applyFilters()
@@ -145,12 +146,13 @@ class BrowseFragment : Fragment() {
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = items[position]
             holder.binding.name.text = item.displayName
-            holder.binding.lang.text = item.lang.uppercase()
+            val adult = if (item.contentWarning == "NSFW") " · +18" else ""
+            holder.binding.lang.text = FormatUtils.languageName(item.lang) + adult
             val iconUrl = resolveIcon(item.iconUrl)
             if (!iconUrl.isNullOrBlank()) holder.binding.icon.load(iconUrl) else holder.binding.icon.setImageDrawable(null)
             val pinned = isPinned(item.id)
             holder.binding.btnPin.setColorFilter(
-                holder.itemView.context.getColor(if (pinned) R.color.warning else R.color.text_muted),
+                holder.itemView.context.getColor(if (pinned) R.color.obi else R.color.text_muted),
             )
             holder.binding.btnPin.setOnClickListener { onTogglePin(item) }
             holder.binding.root.setOnClickListener { onClick(item) }

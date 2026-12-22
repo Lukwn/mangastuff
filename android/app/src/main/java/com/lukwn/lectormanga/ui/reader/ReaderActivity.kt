@@ -8,13 +8,12 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.SeekBar
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.Chapter
@@ -25,6 +24,7 @@ import com.lukwn.lectormanga.data.prefs.ScreenOrientationLock
 import com.lukwn.lectormanga.data.progress.ChapterProgressTracker
 import com.lukwn.lectormanga.data.progress.ReadState
 import com.lukwn.lectormanga.databinding.ActivityReaderBinding
+import com.lukwn.lectormanga.ui.common.Dialogs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,7 +42,7 @@ data class ChapterNavEntry(
     val isRead: Boolean,
 )
 
-class ReaderActivity : AppCompatActivity() {
+class ReaderActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityReaderBinding
     private val container get() = (application as LectorMangaApp).container
@@ -248,9 +248,6 @@ class ReaderActivity : AppCompatActivity() {
                 } else {
                     getString(R.string.online_badge)
                 }
-                binding.hudSourceBadge.setBackgroundResource(
-                    if (source.isLocal) R.drawable.bg_badge else R.drawable.bg_badge_dark,
-                )
 
                 val idx = chapters.indexOfFirst { it.id == targetChapterId }
                 binding.btnPrevChapter.alpha = if (idx > 0) 1f else 0.35f
@@ -420,7 +417,7 @@ class ReaderActivity : AppCompatActivity() {
         val reversed = chapters.asReversed()
         val labels = reversed.map { if (it.isRead) "✓ ${it.name}" else it.name }.toTypedArray()
         val checked = reversed.indexOfFirst { it.id == chapterId }
-        MaterialAlertDialogBuilder(this)
+        Dialogs.builder(this)
             .setTitle(R.string.manga_chapters)
             .setSingleChoiceItems(labels, checked) { dialog, which ->
                 dialog.dismiss()

@@ -74,27 +74,46 @@ class CascadeReaderView @JvmOverloads constructor(
         })
         addView(recycler, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        val gestureDetector = GestureDetector(
-            context,
-            object : GestureDetector.SimpleOnGestureListener() {
-                override fun onSingleTapUp(e: MotionEvent): Boolean {
-                    handleTap(e.x)
-                    return true
-                }
-            },
-        )
-        recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                gestureDetector.onTouchEvent(e)
-                return false
-            }
-        })
-
         recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 reportCurrentPage()
             }
         })
+    }
+
+    private var scrollingOnTouch = false
+
+    private val tapDetector = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean {
+                scrollingOnTouch = recycler.scrollState != RecyclerView.SCROLL_STATE_IDLE
+                return true
+            }
+
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                // A tap that stops the scroll is only that, and buttons already do their own thing.
+                if (!scrollingOnTouch && !recycler.hasButtonAt(e.rawX.toInt(), e.rawY.toInt())) handleTap(e.x)
+                return true
+            }
+        },
+    )
+
+    /**
+     * Taps are read here because the page images ask their parents not to intercept their touches:
+     * a listener in the list never got to see the finger being lifted.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        tapDetector.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun View.hasButtonAt(rawX: Int, rawY: Int): Boolean {
+        val location = IntArray(2)
+        getLocationOnScreen(location)
+        val inside = rawX in location[0] until location[0] + width && rawY in location[1] until location[1] + height
+        if (visibility != View.VISIBLE || !inside) return false
+        return hasOnClickListeners() || (this is ViewGroup && (0 until childCount).any { getChildAt(it).hasButtonAt(rawX, rawY) })
     }
 
     fun bind(

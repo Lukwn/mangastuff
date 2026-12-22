@@ -6,9 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import coil.load
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.discover.DiscoverGenres
@@ -17,10 +14,13 @@ import com.lukwn.lectormanga.databinding.SheetDiscoverPreviewBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
+import com.lukwn.lectormanga.ui.common.loadCover
+import com.lukwn.lectormanga.ui.common.setUpCoverRow
 import com.lukwn.lectormanga.ui.common.toUiCard
+import com.lukwn.lectormanga.ui.widget.SheetFragment
 import kotlinx.coroutines.launch
 
-class DiscoverPreviewSheet : BottomSheetDialogFragment() {
+class DiscoverPreviewSheet : SheetFragment() {
 
     // Not kept across recreation (e.g. rotating the screen): the sheet just closes.
     private var media: DiscoverMedia? = null
@@ -30,8 +30,8 @@ class DiscoverPreviewSheet : BottomSheetDialogFragment() {
     private var _binding: SheetDiscoverPreviewBinding? = null
     private val binding get() = _binding!!
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = SheetDiscoverPreviewBinding.inflate(inflater, container, false)
+    override fun onCreateContent(inflater: LayoutInflater, parent: ViewGroup): View {
+        _binding = SheetDiscoverPreviewBinding.inflate(inflater, parent, false)
         return binding.root
     }
 
@@ -40,7 +40,7 @@ class DiscoverPreviewSheet : BottomSheetDialogFragment() {
         val container = (requireActivity().application as LectorMangaApp).container
 
         binding.title.text = media.displayTitle()
-        binding.cover.load(media.bestCover())
+        binding.cover.loadCover(null, media.bestCover())
         val metaParts = buildList {
             media.averageScore?.let { add("★ $it%") }
             media.countryOfOrigin?.let { add(it) }
@@ -85,7 +85,7 @@ class DiscoverPreviewSheet : BottomSheetDialogFragment() {
             val recById = recs.associateBy { it.id.toString() }
             binding.similarTitle.visibility = View.VISIBLE
             binding.rvSimilar.visibility = View.VISIBLE
-            binding.rvSimilar.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+            binding.rvSimilar.setUpCoverRow()
             val adapter = MangaCardAdapter(fixedWidthDp = 115) { card ->
                 val target = recById[card.key] ?: return@MangaCardAdapter
                 dismiss()

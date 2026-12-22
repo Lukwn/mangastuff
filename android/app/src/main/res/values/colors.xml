@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Same palette as the web (web/src/index.css). -->
 <resources>
     <color name="bg_black">#000000</color>
-    <color name="bg_app">#111118</color>
-    <color name="bg_surface">#161621</color>
-    <color name="bg_elevated">#1F1F2E</color>
-    <color name="bg_chip">#242436</color>
-    <color name="border_subtle">#2B2B3F</color>
-    <color name="text_primary">#F4F4F8</color>
-    <color name="text_secondary">#A6A6BE</color>
-    <color name="text_muted">#74748C</color>
-    <color name="accent">#6366F1</color>
-    <color name="accent_light">#818CF8</color>
-    <color name="accent_soft">#2D2B63</color>
-    <color name="success">#22C55E</color>
-    <color name="warning">#F59E0B</color>
-    <color name="danger">#EF4444</color>
-    <color name="hud_bg">#D9111118</color>
-    <color name="ic_launcher_bg">#111118</color>
+    <color name="bg_app">#0D0D14</color>
+    <color name="bg_surface">#15151F</color>
+    <color name="bg_elevated">#1F1F2C</color>
+    <color name="border_subtle">#262635</color>
+    <color name="edge">#3A3A4E</color>
+    <color name="text_primary">#F2F1F8</color>
+    <color name="text_secondary">#A3A2B8</color>
+    <color name="text_muted">#817F97</color>
+    <!-- Actions. -->
+    <color name="accent">#5B5DF0</color>
+    <color name="accent_light">#A9ABFF</color>
+    <color name="accent_soft">#22213F</color>
+    <!-- The paper band of a printed volume: only new, unread, progress and pinned. -->
+    <color name="obi">#FFD447</color>
+    <color name="success">#6FDCA4</color>
+    <color name="danger">#FF8F8A</color>
+    <color name="hud_bg">#EB0D0D14</color>
+    <color name="ripple">#24FFFFFF</color>
 </resources>

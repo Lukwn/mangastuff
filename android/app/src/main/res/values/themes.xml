@@ -1,44 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Platform widgets only: Material Components and AppCompat were half of the APK. -->
 <resources>
-    <style name="Theme.LectorManga" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/accent</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">@color/accent_soft</item>
-        <item name="colorOnPrimaryContainer">@color/accent_light</item>
-        <item name="colorSecondary">@color/accent_light</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="colorSecondaryContainer">@color/accent_soft</item>
-        <item name="colorOnSecondaryContainer">@color/text_primary</item>
-        <item name="colorSurface">@color/bg_surface</item>
-        <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorSurfaceVariant">@color/bg_elevated</item>
-        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
-        <item name="colorOutline">@color/border_subtle</item>
-        <item name="colorError">@color/danger</item>
-        <item name="android:windowBackground">@color/bg_app</item>
+    <style name="Theme.LectorManga" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/bg_app</item>
+        <item name="android:colorPrimaryDark">@color/bg_app</item>
+        <item name="android:colorAccent">@color/accent_light</item>
+        <item name="android:colorControlHighlight">@color/ripple</item>
+        <item name="android:colorControlNormal">@color/text_secondary</item>
         <item name="android:colorBackground">@color/bg_app</item>
+        <item name="android:windowBackground">@color/bg_app</item>
         <item name="android:statusBarColor">@color/bg_app</item>
         <item name="android:navigationBarColor">@color/bg_surface</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
-        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.LectorManga.BottomSheet</item>
+        <item name="android:textColorHint">@color/text_muted</item>
+        <item name="android:alertDialogTheme">@style/Theme.LectorManga.Alert</item>
+        <item name="android:switchStyle">@style/Switch</item>
     </style>
 
-    <style name="Widget.LectorManga.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">@color/accent_soft</item>
-    </style>
-
-    <style name="Theme.LectorManga.Reader" parent="Theme.LectorManga">
+    <style name="Theme.LectorManga.Reader">
         <item name="android:windowBackground">@color/bg_black</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="ThemeOverlay.LectorManga.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
-        <item name="bottomSheetStyle">@style/Widget.LectorManga.BottomSheet</item>
+    <style name="Theme.LectorManga.Alert" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:colorAccent">@color/accent_light</item>
+        <item name="android:colorControlHighlight">@color/ripple</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/text_muted</item>
     </style>
 
-    <style name="Widget.LectorManga.BottomSheet" parent="Widget.Material3.BottomSheet">
-        <item name="backgroundTint">@color/bg_surface</item>
+    <style name="Theme.LectorManga.Sheet" parent="android:Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@style/SheetAnimation</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:colorAccent">@color/accent_light</item>
+        <item name="android:colorControlHighlight">@color/ripple</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:alertDialogTheme">@style/Theme.LectorManga.Alert</item>
+        <item name="android:switchStyle">@style/Switch</item>
+    </style>
+
+    <style name="SheetAnimation">
+        <item name="android:windowEnterAnimation">@anim/sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out</item>
     </style>
 </resources>

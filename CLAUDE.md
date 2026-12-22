@@ -11,7 +11,7 @@ infra/   Docker Compose dev (Suwayomi + Byparr) y prod (+ Caddy), .env.example
   docker-compose.monitoring.yml     Beszel + Dozzle (opcional, solo 127.0.0.1)
   scripts/backup.sh                 copias de Suwayomi fuera del volumen (ver docs/despliegue.md)
 docs/    despliegue.md: guía de la VM (Docker, Tailscale, actualizaciones, copias)
-android/ App Android nativa ultraligera (Kotlin + Views + Room + Coil + SubsamplingScaleImageView)
+android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Material ni AppCompat; Room, Coil, SubsamplingScaleImageView)
   app/src/main/java/com/lukwn/lectormanga/
     data/prefs/    AppPrefs, ReaderSettings (2 niveles: por defecto + por manga)
     data/network/  SuwayomiAuth, SuwayomiHttpClient (plain + auth), SuwayomiApi, AniListApi
@@ -24,7 +24,7 @@ android/ App Android nativa ultraligera (Kotlin + Views + Room + Coil + Subsampl
     data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
-    ui/            MainActivity (bottom nav / nav rail sw600dp), auth, home, library, browse, manga, reader, downloads, history, settings
+    ui/            MainActivity (NavBar: barra inferior / lateral sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader, downloads, history, settings
   app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
 .github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
 .github/workflows/web.yml       lint, tests, build, queries de Android contra el esquema e imagen web
@@ -187,6 +187,13 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 ## App Android (`android/`)
 
+- **Ligereza (prioridad):** sin Material Components, AppCompat ni ConstraintLayout: tema `android:Theme.Material` y unos pocos controles propios en `ui/widget/` (`CoverView`, `FlowGroup` para chips, `NavBar`, `SheetFragment`, `ViewAdapter`). Las actividades son `FragmentActivity` y los diálogos, `Dialogs.builder`. Antes de añadir una dependencia, medir cuánto suma al APK.
+- **Diseño:** misma paleta y mismos significados que la web (`obi` = nuevo o sin leer, `accent` = acciones). Estilos en `values/styles.xml`; no usar colores sueltos.
+- **Listas:** una sola `RecyclerView` por pantalla (`ConcatAdapter` o `HomeAdapter`), nunca dentro de un `ScrollView`: crearía todas las filas a la vez. Portadas siempre con `CoverView` + `loadCover`.
+- **Márgenes negativos:** `layout_marginHorizontal` los ignora sin avisar; usar `marginStart` y `marginEnd`.
+- **Toques en cascada:** se leen en `CascadeReaderView.dispatchTouchEvent`, porque `SubsamplingScaleImageView` impide que la lista intercepte el gesto.
+- `check:android-graphql` valida las queries pero no los tipos de los modelos Kotlin: al añadir un campo, comprobar su tipo en `schema.graphql` (un enum leído como `Boolean` dejó Explorar sin fuentes).
+- Los carriles de AniList de Inicio se guardan 1 h en memoria (`fetchDiscoverHome`); deslizar para actualizar los vuelve a pedir.
 - **Progreso** (`data/progress/`): todo pasa por `ProgressRepository`. Se escribe primero en `pending_progress` y solo se borra cuando el servidor lo confirma, desde `appScope`, para que cerrar el lector no lo pierda. Los conflictos con la web se resuelven por `lastReadAt` (gana el más reciente). «Marcar no leído» se guarda con `lastPageRead = MARK_UNREAD_PAGE` (-1), sin columna nueva.
 - `lastReadAt` solo cambia en Suwayomi al enviar `lastPageRead`, no al enviar solo `isRead`.
 - **Avisos de capítulos nuevos** (`data/notify/`): `NewChaptersWorker` pregunta cada 3 h por los capítulos con `fetchedAt` posterior al último visto; quien busca capítulos es el servidor. La primera vez, y al reactivar los avisos o cambiar de servidor, solo se fija el punto de partida.

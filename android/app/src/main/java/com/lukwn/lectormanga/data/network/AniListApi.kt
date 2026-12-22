@@ -4,6 +4,7 @@ import com.lukwn.lectormanga.data.discover.MediaRecommendation
 import com.lukwn.lectormanga.data.discover.Recommender
 import java.io.IOException
 import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -31,9 +32,24 @@ class AniListApi(
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
+    private class CachedHome(val data: DiscoverHomeData, val savedAt: Long)
+
+    private val homeCache = ConcurrentHashMap<String, CachedHome>()
+
+    /**
+     * Kept in memory for a while: it is asked for every time the home tab opens, it hardly
+     * changes in a day and AniList limits requests.
+     */
     suspend fun fetchDiscoverHome(
         origin: String, // ALL, JP, KR, CN
-    ): DiscoverHomeData = withContext(Dispatchers.IO) {
+        fresh: Boolean = false,
+    ): DiscoverHomeData {
+        val cached = homeCache[origin]
+        if (!fresh && cached != null && System.currentTimeMillis() - cached.savedAt < HOME_CACHE_MS) return cached.data
+        return requestDiscoverHome(origin).also { homeCache[origin] = CachedHome(it, System.currentTimeMillis()) }
+    }
+
+    private suspend fun requestDiscoverHome(origin: String): DiscoverHomeData = withContext(Dispatchers.IO) {
         val minStartDate = monthsAgoFuzzyDate(18)
         // IMPORTANT: Omit optional filter variables instead of sending null — AniList treats explicit null as IS NULL.
         val variables = buildJsonObject {
@@ -238,6 +254,8 @@ class AniListApi(
 
         /** A tag must describe the manga, not just appear in it (AniList ranks them 0–100). */
         private const val MIN_TAG_RANK = 60
+
+        private const val HOME_CACHE_MS = 60 * 60_000L
 
         private const val ENDPOINT = "https://graphql.anilist.co"
 

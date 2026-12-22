@@ -7,6 +7,7 @@
     <string name="nav_downloads">Descargas</string>
     <string name="nav_settings">Ajustes</string>
 
+    <string name="action_back">Atrás</string>
     <string name="action_retry">Reintentar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_delete">Eliminar</string>
@@ -20,6 +21,7 @@
     <string name="login_title">Conectar al servidor</string>
     <string name="login_subtitle">Inicia sesión en tu instancia de Suwayomi</string>
     <string name="login_server_url">URL del servidor</string>
+    <string name="login_server_hint">https://…</string>
     <string name="login_username">Usuario</string>
     <string name="login_password">Contraseña</string>
     <string name="login_submit">Iniciar sesión</string>
@@ -47,7 +49,8 @@
     <string name="home_hidden_restore">Volver a mostrar</string>
     <string name="home_hidden_restore_action">Mostrar</string>
     <string name="home_hidden_failed">No se pudo guardar: %1$s</string>
-    <string name="home_genres_and_tags">Géneros y temas</string>
+    <string name="home_genres">Géneros</string>
+    <string name="home_tags">Temas</string>
     <string name="home_popular_releasing">Populares en emisión</string>
     <string name="home_top_rated">Mejor valorados</string>
     <string name="home_see_all">Ver todo</string>
@@ -58,6 +61,12 @@
     <string name="home_filter_manhwa">Manhwa</string>
     <string name="home_filter_manhua">Manhua</string>
     <string name="home_filters">Filtros</string>
+    <string name="home_continue">Continuar · %1$s</string>
+    <string name="home_unread">%1$d sin leer</string>
+    <string name="home_reached">Vas por el %1$s</string>
+    <string name="home_results">Resultados</string>
+    <string name="home_browse_close">Quitar filtros</string>
+    <string name="home_browse_empty">No hay nada con esos filtros</string>
 
     <string name="history_title">Historial</string>
     <string name="history_empty">Aquí aparecerá lo que vayas leyendo</string>
@@ -75,19 +84,22 @@
     </plurals>
 
     <string name="library_search_hint">Buscar en tu biblioteca…</string>
+    <string name="library_sort">Ordenar</string>
     <string name="library_unread">Sin leer</string>
     <string name="library_downloaded_only">Solo descargados</string>
     <string name="library_empty">Tu biblioteca está vacía</string>
     <string name="library_updating">Actualizando biblioteca…</string>
 
     <string name="browse_search_sources">Filtrar fuentes…</string>
-    <string name="browse_global_search">Búsqueda global</string>
-    <string name="browse_pinned">Fijadas</string>
+    <string name="browse_global_search">Buscar en todas las fuentes</string>
+    <string name="browse_pin">Fijar fuente</string>
+    <string name="search_only_pinned">Solo fijadas</string>
+    <string name="search_all_sources">Todas</string>
     <string name="browse_languages">Idiomas</string>
     <string name="browse_empty">No hay fuentes instaladas</string>
     <string name="catalog_popular">Populares</string>
     <string name="catalog_latest">Recientes</string>
-    <string name="catalog_search">Buscar</string>
+    <string name="catalog_search_hint">Buscar en esta fuente…</string>
     <string name="catalog_filters">Filtros</string>
 
     <string name="manga_add_library">Añadir</string>
@@ -98,6 +110,9 @@
     <string name="manga_reread">Releer desde el principio</string>
     <string name="manga_chapters">Capítulos</string>
     <string name="manga_hide_read">Ocultar leídos</string>
+    <string name="manga_filter_chapter">Filtrar capítulo (ej. 120)…</string>
+    <string name="manga_next">Siguiente</string>
+    <string name="manga_queued">En cola</string>
     <string name="manga_only_local">Solo locales</string>
     <string name="manga_download_menu">Descargar</string>
     <string name="manga_search_other_sources">Buscar en otras fuentes</string>
@@ -109,7 +124,7 @@
     <string name="downloads_folder_pick">Seleccionar carpeta</string>
     <string name="downloads_folder_change">Cambiar carpeta</string>
     <string name="downloads_folder_unavailable">No se puede acceder a la carpeta de descargas. Comprueba que la microSD está puesta o vuelve a elegirla.</string>
-    <string name="downloads_scan_folder">Buscar capítulos en la carpeta</string>
+    <string name="downloads_scan_folder">Buscar en la carpeta</string>
     <string name="downloads_scanning">Buscando capítulos…</string>
     <string name="import_nothing">No hay capítulos nuevos en la carpeta</string>
     <string name="import_failed">No se pudo leer la carpeta: %1$s</string>
@@ -126,6 +141,7 @@
         <item quantity="other">%1$d archivos incompletos o no reconocidos</item>
     </plurals>
     <string name="downloads_queue">Cola de descargas</string>
+    <string name="downloads_clear_queue">Vaciar</string>
     <string name="downloads_queue_empty">No hay descargas en curso</string>
     <string name="downloads_local_title">Mangas descargados</string>
     <string name="downloads_local_empty">Aún no tienes capítulos descargados en este dispositivo</string>
@@ -136,13 +152,15 @@
 
     <string name="settings_storage">Descargas locales</string>
     <string name="settings_verify_files">Verificar archivos locales</string>
+    <string name="settings_notifications">Avisos</string>
     <string name="settings_new_chapters">Avisar de capítulos nuevos</string>
     <string name="settings_new_chapters_info">De los mangas de tu biblioteca. Se comprueba cada 3 horas, aunque la app esté cerrada.</string>
     <string name="settings_server">Servidor y cuenta</string>
     <string name="settings_change_password">Cambiar contraseña</string>
     <string name="settings_logout">Cerrar sesión</string>
-    <string name="settings_reader">Lector (por defecto)</string>
-    <string name="settings_cache">Caché e información</string>
+    <string name="settings_reader_title">Lector</string>
+    <string name="settings_reader_defaults">Ajustes por defecto</string>
+    <string name="settings_app">Aplicación</string>
     <string name="settings_clear_cache">Limpiar caché temporal</string>
     <string name="settings_check_update">Buscar actualización</string>
     <string name="update_available_title">Actualización disponible</string>
@@ -167,14 +185,18 @@
     <string name="reader_scope_manga">Este manga</string>
     <string name="reader_scope_default">Por defecto</string>
     <string name="reader_reset_manga">Restablecer este manga</string>
+    <string name="reader_loading">Cargando capítulo…</string>
+    <string name="reader_mode">Modo de lectura</string>
+    <string name="reader_direction">Dirección (modos paginados)</string>
+    <string name="reader_fit">Ajuste de imagen</string>
     <string name="reader_mode_cascade">Cascada vertical</string>
     <string name="reader_mode_single">Página simple</string>
     <string name="reader_mode_double">Doble página</string>
-    <string name="reader_dir_rtl">Derecha a izquierda (Manga)</string>
+    <string name="reader_dir_rtl">Derecha a izquierda</string>
     <string name="reader_dir_ltr">Izquierda a derecha</string>
-    <string name="reader_fit_screen">Ajustar a pantalla</string>
-    <string name="reader_fit_width">Ajustar al ancho</string>
-    <string name="reader_fit_height">Ajustar al alto</string>
+    <string name="reader_fit_screen">Pantalla</string>
+    <string name="reader_fit_width">Ancho</string>
+    <string name="reader_fit_height">Alto</string>
     <string name="reader_single_cover">Portada sola</string>
     <string name="reader_preload">Páginas precargadas</string>
     <string name="reader_tap_zones">Zonas táctiles</string>
@@ -187,6 +209,12 @@
     <string name="reader_bg_black">Negro</string>
     <string name="reader_bg_gray">Gris oscuro</string>
     <string name="reader_bg_white">Blanco</string>
+    <string name="reader_tap_normal">Normal</string>
+    <string name="reader_tap_inverted">Invertidas</string>
+    <string name="reader_tap_disabled">Desactivadas</string>
+    <string name="reader_gap_none">Sin espacio</string>
+    <string name="reader_gap_small">Pequeño</string>
+    <string name="reader_gap_large">Amplio</string>
     <string name="reader_cascade_gap">Separación en cascada</string>
     <string name="reader_orientation">Orientación de pantalla</string>
     <string name="reader_orientation_auto">Auto</string>

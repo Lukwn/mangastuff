@@ -1,12 +1,10 @@
 package com.lukwn.lectormanga.ui.common
 
 import android.app.Activity
-import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.LifecycleCoroutineScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.BuildConfig
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.AppPrefs
@@ -40,7 +38,7 @@ object UpdateDialogHelper {
             }
         }
 
-        val builder = MaterialAlertDialogBuilder(activity)
+        val builder = Dialogs.builder(activity)
             .setTitle(R.string.update_available_title)
             .setMessage(message)
             .setPositiveButton(R.string.update_download_install) { _, _ ->
@@ -63,7 +61,7 @@ object UpdateDialogHelper {
         release: AppReleaseInfo,
     ) {
         if (!updater.canInstallPackages()) {
-            MaterialAlertDialogBuilder(activity)
+            Dialogs.builder(activity)
                 .setTitle(R.string.update_permission_title)
                 .setMessage(R.string.update_permission_message)
                 .setPositiveButton(R.string.update_open_settings) { _, _ ->
@@ -74,10 +72,7 @@ object UpdateDialogHelper {
             return
         }
 
-        val container = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(56, 28, 56, 12)
-        }
+        val container = Dialogs.column(activity)
         val statusLabel = TextView(activity).apply {
             text = "Descargando v${release.versionName}…"
             setTextColor(activity.getColor(R.color.text_primary))
@@ -91,7 +86,7 @@ object UpdateDialogHelper {
         container.addView(progressBar)
 
         var downloadJob: Job? = null
-        val dialog = MaterialAlertDialogBuilder(activity)
+        val dialog = Dialogs.builder(activity)
             .setTitle(R.string.update_downloading_title)
             .setView(container)
             .setCancelable(false)

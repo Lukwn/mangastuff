@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
@@ -8,150 +7,103 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingHorizontal="20dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="20dp">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/Text.Section"
             android:text="@string/reader_settings"
-            android:textColor="@color/text_primary"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textSize="20sp" />
 
-        <com.google.android.material.button.MaterialButtonToggleGroup
+        <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/scope_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            app:checkedButton="@id/btn_scope_manga"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            android:layout_marginTop="14dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_scope_manga"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
+            <RadioButton
+                android:id="@+id/chip_scope_manga"
+                style="@style/Chip"
                 android:text="@string/reader_scope_manga" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_scope_default"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
+            <RadioButton
+                android:id="@+id/chip_scope_default"
+                style="@style/Chip"
                 android:text="@string/reader_scope_default" />
-        </com.google.android.material.button.MaterialButtonToggleGroup>
+        </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Modo de lectura"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.Label"
+            android:text="@string/reader_mode" />
 
-        <com.google.android.material.chip.ChipGroup
+        <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/mode_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            android:layout_height="wrap_content">
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_mode_cascade"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_mode_cascade" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_mode_single"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_mode_single" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_mode_double"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_mode_double" />
-        </com.google.android.material.chip.ChipGroup>
+        </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Dirección (modos paginados)"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.Label"
+            android:text="@string/reader_direction" />
 
-        <com.google.android.material.chip.ChipGroup
+        <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/dir_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            android:layout_height="wrap_content">
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_dir_rtl"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="RTL (Manga)" />
+                style="@style/Chip"
+                android:text="@string/reader_dir_rtl" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_dir_ltr"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="LTR" />
-        </com.google.android.material.chip.ChipGroup>
+                style="@style/Chip"
+                android:text="@string/reader_dir_ltr" />
+        </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Ajuste de imagen"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.Label"
+            android:text="@string/reader_fit" />
 
-        <com.google.android.material.chip.ChipGroup
+        <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/fit_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            android:layout_height="wrap_content">
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_fit_screen"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Pantalla" />
+                style="@style/Chip"
+                android:text="@string/reader_fit_screen" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_fit_width"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Ancho" />
+                style="@style/Chip"
+                android:text="@string/reader_fit_width" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_fit_height"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Alto" />
-        </com.google.android.material.chip.ChipGroup>
+                style="@style/Chip"
+                android:text="@string/reader_fit_height" />
+        </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
-        <com.google.android.material.materialswitch.MaterialSwitch
+        <Switch
             android:id="@+id/switch_single_cover"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -161,134 +113,117 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:background="@color/border_subtle" />
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/reader_background"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.Label"
+            android:text="@string/reader_background" />
 
-        <com.google.android.material.chip.ChipGroup
+        <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/bg_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            android:layout_height="wrap_content">
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_bg_black"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_bg_black" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_bg_gray"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_bg_gray" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_bg_white"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_bg_white" />
-        </com.google.android.material.chip.ChipGroup>
+        </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/reader_cascade_gap"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.Label"
+            android:text="@string/reader_cascade_gap" />
 
-        <com.google.android.material.chip.ChipGroup
+        <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/gap_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            android:layout_height="wrap_content">
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_gap_none"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Sin espacio" />
+                style="@style/Chip"
+                android:text="@string/reader_gap_none" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_gap_small"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Pequeño" />
+                style="@style/Chip"
+                android:text="@string/reader_gap_small" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_gap_large"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Amplio" />
-        </com.google.android.material.chip.ChipGroup>
+                style="@style/Chip"
+                android:text="@string/reader_gap_large" />
+        </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/reader_orientation"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.Label"
+            android:text="@string/reader_orientation" />
 
-        <com.google.android.material.chip.ChipGroup
+        <com.lukwn.lectormanga.ui.widget.FlowGroup
             android:id="@+id/orientation_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            android:layout_height="wrap_content">
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_orient_auto"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_orientation_auto" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_orient_portrait"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_orientation_portrait" />
 
-            <com.google.android.material.chip.Chip
+            <RadioButton
                 android:id="@+id/chip_orient_landscape"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/Chip"
                 android:text="@string/reader_orientation_landscape" />
-        </com.google.android.material.chip.ChipGroup>
+        </com.lukwn.lectormanga.ui.widget.FlowGroup>
+
+        <TextView
+            style="@style/Text.Label"
+            android:text="@string/reader_tap_zones" />
+
+        <com.lukwn.lectormanga.ui.widget.FlowGroup
+            android:id="@+id/tap_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/chip_tap_normal"
+                style="@style/Chip"
+                android:text="@string/reader_tap_normal" />
+
+            <RadioButton
+                android:id="@+id/chip_tap_inverted"
+                style="@style/Chip"
+                android:text="@string/reader_tap_inverted" />
+
+            <RadioButton
+                android:id="@+id/chip_tap_disabled"
+                style="@style/Chip"
+                android:text="@string/reader_tap_disabled" />
+        </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
         <TextView
             android:id="@+id/dim_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Atenuación nocturna: 0%"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.Label"
+            android:text="@string/reader_dim_overlay" />
 
         <SeekBar
             android:id="@+id/dim_seek"
+            style="@style/Slider"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:max="14"
@@ -296,96 +231,53 @@
 
         <TextView
             android:id="@+id/preload_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Páginas precargadas: 3"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/Text.Label"
+            android:text="@string/reader_preload" />
 
         <SeekBar
             android:id="@+id/preload_seek"
+            style="@style/Slider"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:max="4"
             android:progress="2" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/reader_tap_zones"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/tap_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chip_tap_normal"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Normal" />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chip_tap_inverted"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Invertidas" />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chip_tap_disabled"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Desactivadas" />
-        </com.google.android.material.chip.ChipGroup>
-
-        <com.google.android.material.materialswitch.MaterialSwitch
+        <Switch
             android:id="@+id/switch_page_transitions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="@string/reader_page_transitions" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
+        <Switch
             android:id="@+id/switch_show_page_number"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/reader_show_page_number" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
+        <Switch
             android:id="@+id/switch_keep_screen"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/reader_keep_screen_on" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
+        <Switch
             android:id="@+id/switch_volume_keys"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/reader_volume_keys" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
+        <Switch
             android:id="@+id/switch_invert_volume_keys"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/reader_invert_volume_keys" />
 
-        <com.google.android.material.button.MaterialButton
+        <Button
             android:id="@+id/btn_reset_manga"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="8dp"
+            style="@style/Button"
+            android:layout_width="match_parent"
+            android:layout_marginTop="12dp"
             android:text="@string/reader_reset_manga" />
     </LinearLayout>
 </ScrollView>

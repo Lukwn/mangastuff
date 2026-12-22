@@ -5,11 +5,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.ChapterManga
@@ -17,6 +16,7 @@ import com.lukwn.lectormanga.data.network.ChapterWithManga
 import com.lukwn.lectormanga.databinding.ActivityHistoryBinding
 import com.lukwn.lectormanga.databinding.ItemHistoryRowBinding
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.loadCover
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import java.time.Instant
@@ -29,7 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** What was read and when, on any device. */
-class HistoryActivity : AppCompatActivity() {
+class HistoryActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityHistoryBinding
     private val container get() = (application as LectorMangaApp).container
@@ -157,7 +157,7 @@ class HistoryActivity : AppCompatActivity() {
                 b.time.text = chapter.lastReadAt?.toLongOrNull()?.let {
                     timeFormat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()))
                 }
-                b.cover.load(resolveUrl(chapter.manga.thumbnailUrl))
+                b.cover.loadCover(null, resolveUrl(chapter.manga.thumbnailUrl))
                 b.root.setOnClickListener { onOpenChapter(chapter) }
                 b.cover.setOnClickListener { onOpenManga(chapter.manga) }
             }

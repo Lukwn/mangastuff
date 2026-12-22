@@ -3,11 +3,11 @@ package com.lukwn.lectormanga.ui.browse
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.inputmethod.EditorInfo
-import androidx.appcompat.app.AppCompatActivity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import com.google.android.material.chip.Chip
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.MangaCard
@@ -15,6 +15,8 @@ import com.lukwn.lectormanga.databinding.ActivityGlobalSearchBinding
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.onSearch
+import com.lukwn.lectormanga.ui.common.setUpCoverGrid
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -24,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-class GlobalSearchActivity : AppCompatActivity() {
+class GlobalSearchActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityGlobalSearchBinding
     private val container get() = (application as LectorMangaApp).container
@@ -45,54 +47,41 @@ class GlobalSearchActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
 
-        val cols = if (resources.configuration.screenWidthDp >= 600) 5 else 3
         adapter = MangaCardAdapter { card ->
             val id = card.key.toIntOrNull() ?: return@MangaCardAdapter
             startActivity(MangaDetailActivity.createIntent(this, id, card.title, card.coverUrl))
         }
-        binding.recycler.layoutManager = GridLayoutManager(this, cols)
-        binding.recycler.adapter = adapter
+        binding.recycler.setUpCoverGrid(adapter)
 
         val initialQuery = intent.getStringExtra(EXTRA_QUERY).orEmpty()
         val altTitles = intent.getStringArrayListExtra(EXTRA_ALT_TITLES).orEmpty()
 
         binding.searchInput.setText(initialQuery)
         if (altTitles.size > 1) {
+            binding.altTitlesScroll.visibility = View.VISIBLE
             altTitles.forEach { title ->
-                val chip = Chip(this).apply {
+                val chip = Button(this, null, 0, R.style.Chip).apply {
                     text = title
                     setOnClickListener {
                         binding.searchInput.setText(title)
                         runSearch(title)
                     }
                 }
-                binding.altTitlesGroup.addView(chip)
+                binding.altTitlesGroup.addView(chip, ViewGroup.LayoutParams.WRAP_CONTENT, resources.getDimensionPixelSize(R.dimen.chip_height))
             }
         }
 
         onlyPinned = container.prefs.pinnedSourceIds.isNotEmpty()
         binding.scopeChips.check(if (onlyPinned) R.id.chip_pinned else R.id.chip_all)
-        binding.scopeChips.setOnCheckedStateChangeListener { _, checkedIds ->
-            onlyPinned = checkedIds.firstOrNull() == R.id.chip_pinned
+        binding.scopeChips.onChecked = { id ->
+            onlyPinned = id == R.id.chip_pinned
             val q = binding.searchInput.text?.toString()?.trim().orEmpty()
             if (q.isNotEmpty()) runSearch(q)
         }
 
-        binding.btnSearch.setOnClickListener {
-            val q = binding.searchInput.text?.toString()?.trim().orEmpty()
-            if (q.isNotEmpty()) runSearch(q)
-        }
-        binding.searchInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                val q = binding.searchInput.text?.toString()?.trim().orEmpty()
-                if (q.isNotEmpty()) runSearch(q)
-                true
-            } else {
-                false
-            }
-        }
+        binding.searchInput.onSearch { if (it.isNotEmpty()) runSearch(it) }
 
-        if (initialQuery.isNotBlank()) runSearch(initialQuery)
+        if (initialQuery.isNotBlank()) runSearch(initialQuery) else binding.searchInput.requestFocus()
     }
 
     private fun runSearch(query: String) {

@@ -12,8 +12,9 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -44,7 +45,7 @@ class ReaderPageSource(
 
     private val measuredSizes = ConcurrentHashMap<Int, PageSize>()
     private val pageFiles = ConcurrentHashMap<Int, File>()
-    private val inFlight = ConcurrentHashMap<Int, Job>()
+    private val pageLocks = ConcurrentHashMap<Int, Mutex>()
 
     val pageCount: Int
         get() = if (isLocal) zipEntries.size else remoteUrls.size
@@ -72,22 +73,28 @@ class ReaderPageSource(
         if (index !in 0 until pageCount) throw IndexOutOfBoundsException("Page $index out of range 0..<$pageCount")
         getReadyFile(index)?.let { return@withContext it }
 
-        semaphore.withPermit {
-            getReadyFile(index)?.let { return@withPermit it }
-            val dest = File(windowDir, "p_%03d.img".format(index))
-            if (isLocal) {
-                val reader = zipReader ?: throw IOException("El archivo .cbz local está cerrado.")
-                val entry = zipEntries[index]
-                reader.extractEntryToFile(entry, dest)
-            } else {
-                val url = suwayomiApi.resolveUrl(remoteUrls[index])
-                    ?: throw IOException("URL de página inválida.")
-                downloadToFile(url, dest)
-            }
-            measureAndCache(index, dest)
-            pageFiles[index] = dest
-            dest
+        // The preload and the page on screen ask for the same one almost at once.
+        val pageLock = pageLocks.getOrPut(index) { Mutex() }
+        pageLock.withLock {
+            getReadyFile(index)?.let { return@withLock it }
+            semaphore.withPermit { fetchPage(index) }
         }
+    }
+
+    private fun fetchPage(index: Int): File {
+        val dest = File(windowDir, "p_%03d.img".format(index))
+        if (isLocal) {
+            val reader = zipReader ?: throw IOException("El archivo .cbz local está cerrado.")
+            val entry = zipEntries[index]
+            reader.extractEntryToFile(entry, dest)
+        } else {
+            val url = suwayomiApi.resolveUrl(remoteUrls[index])
+                ?: throw IOException("URL de página inválida.")
+            downloadToFile(url, dest)
+        }
+        measureAndCache(index, dest)
+        pageFiles[index] = dest
+        return dest
     }
 
     fun evictOutsideWindow(centerIndex: Int, behind: Int = 2, ahead: Int = 5) {
@@ -138,8 +145,6 @@ class ReaderPageSource(
     }
 
     override fun close() {
-        inFlight.values.forEach { it.cancel() }
-        inFlight.clear()
         runCatching { zipReader?.close() }
         zipReader = null
         runCatching { windowDir.deleteRecursively() }

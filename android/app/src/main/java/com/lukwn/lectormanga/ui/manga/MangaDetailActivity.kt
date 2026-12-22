@@ -2,6 +2,7 @@ package com.lukwn.lectormanga.ui.manga
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -10,7 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -20,7 +21,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
@@ -33,10 +33,12 @@ import com.lukwn.lectormanga.databinding.ActivityMangaDetailBinding
 import com.lukwn.lectormanga.databinding.ItemChapterRowBinding
 import com.lukwn.lectormanga.databinding.ItemMangaDetailHeaderBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
+import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.setUpCoverRow
 import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.home.DiscoverPreviewSheet
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
@@ -48,7 +50,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MangaDetailActivity : AppCompatActivity() {
+class MangaDetailActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityMangaDetailBinding
     private val container get() = (application as LectorMangaApp).container
@@ -166,11 +168,19 @@ class MangaDetailActivity : AppCompatActivity() {
             onDownloadAction = { ch -> handleChapterDownloadClick(ch) },
         )
 
-        binding.rvChapters.layoutManager = LinearLayoutManager(this)
+        val layout = LinearLayoutManager(this)
+        binding.rvChapters.layoutManager = layout
         binding.rvChapters.setHasFixedSize(true)
         binding.rvChapters.itemAnimator = null
-        binding.rvChapters.setItemViewCacheSize(16)
         binding.rvChapters.adapter = ConcatAdapter(headerAdapter, chapterAdapter)
+        // The title is right below, in the header: above it is only useful once that scrolls out.
+        binding.rvChapters.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val header = layout.findViewByPosition(0)
+                val gone = header == null || header.top < -TITLE_SCROLL_DP * resources.displayMetrics.density
+                binding.toolbarTitle.visibility = if (gone) View.VISIBLE else View.INVISIBLE
+            }
+        })
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -468,8 +478,10 @@ class MangaDetailActivity : AppCompatActivity() {
             }
             val readLabel = when {
                 computed.totalCount == 0 -> getString(R.string.manga_start_reading)
-                computed.firstUnread != null &&
-                    maxOf(computed.firstUnread.lastPageRead, localsSnap[computed.firstUnread.id]?.lastPageRead ?: 0) > 0 ->
+                computed.firstUnread != null && (
+                    computed.readCount > 0 || computed.firstUnread.lastPageRead > 0 ||
+                        (localsSnap[computed.firstUnread.id]?.lastPageRead ?: 0) > 0
+                    ) ->
                     getString(R.string.manga_continue_reading, computed.firstUnread.name)
                 computed.firstUnread != null -> getString(R.string.manga_start_reading)
                 else -> getString(R.string.manga_reread)
@@ -530,7 +542,7 @@ class MangaDetailActivity : AppCompatActivity() {
             val names = allCats.map { it.name }.toTypedArray()
             val checked = BooleanArray(allCats.size) { allCats[it].id in currentIds }
 
-            MaterialAlertDialogBuilder(this@MangaDetailActivity)
+            Dialogs.builder(this@MangaDetailActivity)
                 .setTitle(R.string.manga_categories)
                 .setMultiChoiceItems(names, checked) { _, which, isChecked -> checked[which] = isChecked }
                 .setPositiveButton(R.string.action_save) { _, _ ->
@@ -554,7 +566,7 @@ class MangaDetailActivity : AppCompatActivity() {
         val task = taskMap[ch.id]
         when {
             local != null -> {
-                MaterialAlertDialogBuilder(this)
+                Dialogs.builder(this)
                     .setTitle(ch.name)
                     .setMessage("Descargado en .cbz (${FormatUtils.formatBytes(local.cbzSizeBytes)})")
                     .setPositiveButton("Leer") { _, _ ->
@@ -574,7 +586,7 @@ class MangaDetailActivity : AppCompatActivity() {
 
     private fun showBulkDownloadMenu() {
         val options = arrayOf("Sin leer", "Siguientes 5 sin leer", "Siguientes 10 sin leer", "Todos", "Borrar descargas locales")
-        MaterialAlertDialogBuilder(this)
+        Dialogs.builder(this)
             .setTitle(R.string.manga_download_menu)
             .setItems(options) { _, which ->
                 val asc = currentChapterListSnapshot(remoteChapters, localChaptersMap).sortedBy { it.sourceOrder }
@@ -602,7 +614,7 @@ class MangaDetailActivity : AppCompatActivity() {
         }
         if (!container.safStorage.hasValidDownloadFolder()) {
             pendingDownloadChapters = chapters
-            MaterialAlertDialogBuilder(this)
+            Dialogs.builder(this)
                 .setTitle(R.string.downloads_prompt_title)
                 .setMessage(R.string.downloads_prompt_message)
                 .setPositiveButton(R.string.downloads_folder_pick) { _, _ ->
@@ -629,7 +641,7 @@ class MangaDetailActivity : AppCompatActivity() {
             if (isRead) "Marcar como no leído" else "Marcar como leído",
             "Marcar anteriores como leídos",
         )
-        MaterialAlertDialogBuilder(this)
+        Dialogs.builder(this)
             .setTitle(ch.name)
             .setItems(items) { _, which ->
                 lifecycleScope.launch {
@@ -747,7 +759,7 @@ class MangaDetailActivity : AppCompatActivity() {
             private var shownSimilar: List<UiMangaCard> = emptyList()
 
             init {
-                b.rvSimilar.layoutManager = LinearLayoutManager(b.root.context, LinearLayoutManager.HORIZONTAL, false)
+                b.rvSimilar.setUpCoverRow()
                 b.rvSimilar.adapter = similarAdapter
                 b.btnLibrary.setOnClickListener { onToggleLibrary() }
                 b.btnCategories.setOnClickListener { onShowCategories() }
@@ -757,7 +769,7 @@ class MangaDetailActivity : AppCompatActivity() {
                     descriptionExpanded = !descriptionExpanded
                     b.description.maxLines = if (descriptionExpanded) 100 else 4
                 }
-                b.chipSort.setOnClickListener { onToggleSort() }
+                b.btnSort.setOnClickListener { onToggleSort() }
                 b.chipHideRead.setOnCheckedChangeListener { _, checked ->
                     if (!syncingChips) onToggleHideRead(checked)
                 }
@@ -789,8 +801,11 @@ class MangaDetailActivity : AppCompatActivity() {
                     b.cover.load(s.coverModel)
                 }
 
+                // Without the server it is not known, and it could not be changed.
+                b.btnLibrary.visibility = if (s.offlineVisible) View.GONE else View.VISIBLE
                 b.btnLibrary.text = ctx.getString(if (s.inLibrary) R.string.manga_in_library else R.string.manga_add_library)
-                b.btnCategories.visibility = if (s.inLibrary) View.VISIBLE else View.GONE
+                b.btnLibrary.setTextColor(ctx.getColor(if (s.inLibrary) R.color.success else R.color.text_primary))
+                b.btnCategories.visibility = if (s.inLibrary && !s.offlineVisible) View.VISIBLE else View.GONE
 
                 b.btnRead.isEnabled = s.readButtonEnabled
                 if (s.readButtonText.isNotEmpty()) b.btnRead.text = s.readButtonText
@@ -798,7 +813,7 @@ class MangaDetailActivity : AppCompatActivity() {
 
                 syncingChips = true
                 try {
-                    b.chipSort.text = if (s.newestFirst) "↓ Recientes" else "↑ Antiguos"
+                    b.btnSort.text = if (s.newestFirst) "↓ Recientes" else "↑ Antiguos"
                     if (b.chipHideRead.isChecked != s.hideRead) b.chipHideRead.isChecked = s.hideRead
                     if (b.chipOnlyLocal.isChecked != s.onlyLocal) b.chipOnlyLocal.isChecked = s.onlyLocal
                 } finally {
@@ -857,50 +872,36 @@ class MangaDetailActivity : AppCompatActivity() {
 
             fun bind(row: ChapterRowUi) {
                 val ctx = binding.root.context
-                binding.nextDot.visibility = if (row.isNext) View.VISIBLE else View.GONE
+                binding.root.setBackgroundColor(if (row.isNext) ctx.getColor(R.color.accent_soft) else Color.TRANSPARENT)
                 binding.chapterName.text = row.name
                 binding.chapterName.setTextColor(ctx.getColor(if (row.isRead) R.color.text_muted else R.color.text_primary))
-                binding.chapterMeta.text = row.metaText
-                binding.chapterMeta.visibility = if (row.metaText.isEmpty()) View.GONE else View.VISIBLE
-
-                when (row.downloadState) {
-                    ChapterDownloadState.DOWNLOADING -> {
-                        if (row.downloadPercent >= 0) {
-                            binding.downloadPercent.visibility = View.VISIBLE
-                            binding.downloadPercent.text = "${row.downloadPercent}%"
-                            binding.downloadProgress.visibility = View.GONE
-                        } else {
-                            binding.downloadPercent.visibility = View.GONE
-                            binding.downloadProgress.visibility = View.VISIBLE
-                        }
-                        binding.btnDownloadAction.setImageResource(R.drawable.ic_close)
-                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.text_secondary))
-                    }
-                    ChapterDownloadState.QUEUED -> {
-                        binding.downloadPercent.visibility = View.GONE
-                        binding.downloadProgress.visibility = View.VISIBLE
-                        binding.btnDownloadAction.setImageResource(R.drawable.ic_close)
-                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.text_secondary))
-                    }
-                    ChapterDownloadState.FAILED -> {
-                        binding.downloadPercent.visibility = View.GONE
-                        binding.downloadProgress.visibility = View.GONE
-                        binding.btnDownloadAction.setImageResource(R.drawable.ic_error)
-                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.danger))
-                    }
-                    ChapterDownloadState.DOWNLOADED -> {
-                        binding.downloadPercent.visibility = View.GONE
-                        binding.downloadProgress.visibility = View.GONE
-                        binding.btnDownloadAction.setImageResource(R.drawable.ic_check)
-                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.success))
-                    }
-                    ChapterDownloadState.NONE -> {
-                        binding.downloadPercent.visibility = View.GONE
-                        binding.downloadProgress.visibility = View.GONE
-                        binding.btnDownloadAction.setImageResource(R.drawable.ic_download)
-                        binding.btnDownloadAction.setColorFilter(ctx.getColor(R.color.text_secondary))
-                    }
+                val meta = if (row.isNext) {
+                    listOf(ctx.getString(R.string.manga_next), row.metaText).filter { it.isNotEmpty() }.joinToString(" · ")
+                } else {
+                    row.metaText
                 }
+                binding.chapterMeta.text = meta
+                binding.chapterMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+
+                val state = when (row.downloadState) {
+                    ChapterDownloadState.DOWNLOADING -> if (row.downloadPercent >= 0) "${row.downloadPercent} %" else "…"
+                    ChapterDownloadState.QUEUED -> ctx.getString(R.string.manga_queued)
+                    else -> null
+                }
+                binding.downloadState.text = state
+                binding.downloadState.visibility = if (state == null) View.GONE else View.VISIBLE
+
+                val (icon, tint, action) = when (row.downloadState) {
+                    ChapterDownloadState.DOWNLOADING, ChapterDownloadState.QUEUED ->
+                        Triple(R.drawable.ic_close, R.color.text_secondary, R.string.action_cancel)
+                    ChapterDownloadState.FAILED -> Triple(R.drawable.ic_error, R.color.danger, R.string.action_retry)
+                    ChapterDownloadState.DOWNLOADED -> Triple(R.drawable.ic_check, R.color.success, R.string.action_delete)
+                    ChapterDownloadState.NONE ->
+                        Triple(R.drawable.ic_download, R.color.text_secondary, R.string.manga_download_menu)
+                }
+                binding.btnDownloadAction.setImageResource(icon)
+                binding.btnDownloadAction.setColorFilter(ctx.getColor(tint))
+                binding.btnDownloadAction.contentDescription = ctx.getString(action)
             }
         }
 
@@ -921,6 +922,7 @@ class MangaDetailActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TITLE_SCROLL_DP = 170
         private const val EXTRA_MANGA_ID = "manga_id"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_THUMB_URL = "thumb_url"

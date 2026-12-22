@@ -1,5 +1,6 @@
 package com.lukwn.lectormanga.ui.downloads
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -10,27 +11,35 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.db.LocalMangaSummary
 import com.lukwn.lectormanga.databinding.FragmentDownloadsBinding
 import com.lukwn.lectormanga.databinding.ItemDownloadTaskBinding
+import com.lukwn.lectormanga.databinding.ItemDownloadsHeaderBinding
+import com.lukwn.lectormanga.databinding.ItemDownloadsLocalTitleBinding
 import com.lukwn.lectormanga.databinding.ItemLocalMangaBinding
+import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.ImportMessages
+import com.lukwn.lectormanga.ui.common.loadCover
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
-import java.io.File
+import com.lukwn.lectormanga.ui.widget.ViewAdapter
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class DownloadsFragment : Fragment() {
 
-    private var _binding: FragmentDownloadsBinding? = null
+    private var _binding: ItemDownloadsHeaderBinding? = null
     private val binding get() = _binding!!
+    private var _localTitle: ItemDownloadsLocalTitleBinding? = null
+    private val localTitle get() = _localTitle!!
     private val container get() = (requireActivity().application as LectorMangaApp).container
 
     private val folderPicker = registerForActivityResult(
@@ -49,8 +58,12 @@ class DownloadsFragment : Fragment() {
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = FragmentDownloadsBinding.inflate(inflater, container, false)
-        return binding.root
+        val list = FragmentDownloadsBinding.inflate(inflater, container, false).root
+        // Its rows are created below and take their size from it.
+        list.layoutManager = LinearLayoutManager(requireContext())
+        _binding = ItemDownloadsHeaderBinding.inflate(inflater, list, false)
+        _localTitle = ItemDownloadsLocalTitleBinding.inflate(inflater, list, false)
+        return list
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -70,15 +83,13 @@ class DownloadsFragment : Fragment() {
         val queueAdapter = QueueAdapter { task ->
             viewLifecycleOwner.lifecycleScope.launch { container.downloadManager.cancelChapter(task.chapterId) }
         }
-        binding.rvQueue.layoutManager = LinearLayoutManager(requireContext())
-        binding.rvQueue.adapter = queueAdapter
 
         val localAdapter = LocalMangaAdapter(
             onClick = { item ->
                 startActivity(MangaDetailActivity.createIntent(requireContext(), item.id, item.title, item.thumbnailUrl))
             },
             onDelete = { item ->
-                MaterialAlertDialogBuilder(requireContext())
+                Dialogs.builder(requireContext())
                     .setTitle(item.title)
                     .setMessage("¿Borrar todos los capítulos descargados localmente de este manga?")
                     .setPositiveButton(R.string.action_delete) { _, _ ->
@@ -88,14 +99,16 @@ class DownloadsFragment : Fragment() {
                     .show()
             },
         )
-        binding.rvLocal.layoutManager = LinearLayoutManager(requireContext())
-        binding.rvLocal.adapter = localAdapter
+        (view as RecyclerView).apply {
+            itemAnimator = null
+            adapter = ConcatAdapter(ViewAdapter(binding.root), queueAdapter, ViewAdapter(localTitle.root), localAdapter)
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     container.db.downloadDao().observeAll().collect { tasks ->
-                        queueAdapter.submit(tasks)
+                        queueAdapter.submitList(tasks)
                         val empty = tasks.isEmpty()
                         binding.queueEmptyText.visibility = if (empty) View.VISIBLE else View.GONE
                         binding.btnClearQueue.visibility = if (empty) View.GONE else View.VISIBLE
@@ -107,8 +120,8 @@ class DownloadsFragment : Fragment() {
                 }
                 launch {
                     container.db.localLibraryDao().observeDownloadedSummaries().collect { list ->
-                        localAdapter.submit(list)
-                        binding.localEmptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+                        localAdapter.submitList(list)
+                        localTitle.localEmptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
                     }
                 }
                 launch {
@@ -120,10 +133,10 @@ class DownloadsFragment : Fragment() {
                     }
                 }
                 launch {
-                    container.db.localLibraryDao().observeTotalBytes().collect { bytes ->
-                        val chCount = container.db.localLibraryDao().getAllChapters().size
-                        binding.storageStatsText.text = "$chCount capítulos · ${FormatUtils.formatBytes(bytes)} en archivos .cbz"
-                    }
+                    val library = container.db.localLibraryDao()
+                    combine(library.observeTotalChapters(), library.observeTotalBytes()) { count, bytes ->
+                        "$count capítulos · ${FormatUtils.formatBytes(bytes)} en archivos .cbz"
+                    }.collect { binding.storageStatsText.text = it }
                 }
             }
         }
@@ -145,11 +158,9 @@ class DownloadsFragment : Fragment() {
         val label = container.safStorage.getTreeLabel()
         if (valid && !label.isNullOrBlank()) {
             binding.folderPathText.text = label
-            binding.folderPathText.setTextColor(requireContext().getColor(R.color.text_primary))
             binding.btnPickFolder.text = getString(R.string.downloads_folder_change)
         } else {
             binding.folderPathText.text = getString(R.string.downloads_folder_unset)
-            binding.folderPathText.setTextColor(requireContext().getColor(R.color.warning))
             binding.btnPickFolder.text = getString(R.string.downloads_folder_pick)
         }
     }
@@ -157,25 +168,18 @@ class DownloadsFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+        _localTitle = null
     }
 
     private class QueueAdapter(
         private val onCancel: (DownloadTaskEntity) -> Unit,
-    ) : RecyclerView.Adapter<QueueAdapter.VH>() {
-        private var items: List<DownloadTaskEntity> = emptyList()
-
-        fun submit(list: List<DownloadTaskEntity>) {
-            items = list
-            notifyDataSetChanged()
-        }
-
-        override fun getItemCount(): Int = items.size
+    ) : ListAdapter<DownloadTaskEntity, QueueAdapter.VH>(byId { it.chapterId }) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
             VH(ItemDownloadTaskBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
         override fun onBindViewHolder(holder: VH, position: Int) {
-            val t = items[position]
+            val t = getItem(position)
             holder.binding.title.text = "${t.mangaTitle} — ${t.chapterName}"
             holder.binding.subtitle.text = when (t.status) {
                 DownloadTaskEntity.STATUS_DOWNLOADING ->
@@ -185,7 +189,8 @@ class DownloadsFragment : Fragment() {
                 DownloadTaskEntity.STATUS_CANCELLED -> "Cancelado"
                 else -> t.status
             }
-            holder.binding.progress.isIndeterminate = t.totalPages == 0 && t.status == DownloadTaskEntity.STATUS_DOWNLOADING
+            holder.binding.progress.visibility =
+                if (t.status == DownloadTaskEntity.STATUS_DOWNLOADING) View.VISIBLE else View.GONE
             holder.binding.progress.max = t.totalPages.coerceAtLeast(1)
             holder.binding.progress.progress = t.downloadedPages
             holder.binding.btnCancel.setOnClickListener { onCancel(t) }
@@ -197,29 +202,30 @@ class DownloadsFragment : Fragment() {
     private class LocalMangaAdapter(
         private val onClick: (LocalMangaSummary) -> Unit,
         private val onDelete: (LocalMangaSummary) -> Unit,
-    ) : RecyclerView.Adapter<LocalMangaAdapter.VH>() {
-        private var items: List<LocalMangaSummary> = emptyList()
-
-        fun submit(list: List<LocalMangaSummary>) {
-            items = list
-            notifyDataSetChanged()
-        }
-
-        override fun getItemCount(): Int = items.size
+    ) : ListAdapter<LocalMangaSummary, LocalMangaAdapter.VH>(byId { it.id }) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
             VH(ItemLocalMangaBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
         override fun onBindViewHolder(holder: VH, position: Int) {
-            val item = items[position]
+            val item = getItem(position)
             holder.binding.title.text = item.title
             holder.binding.meta.text = "${item.chapterCount} caps. · ${FormatUtils.formatBytes(item.totalBytes)}"
-            val file = item.coverLocalPath?.let { File(it) }?.takeIf { it.exists() }
-            if (file != null) holder.binding.cover.load(file) else holder.binding.cover.setImageDrawable(null)
+            holder.binding.cover.loadCover(item.coverLocalPath, null)
             holder.binding.root.setOnClickListener { onClick(item) }
             holder.binding.btnDelete.setOnClickListener { onDelete(item) }
         }
 
         class VH(val binding: ItemLocalMangaBinding) : RecyclerView.ViewHolder(binding.root)
+    }
+
+    private companion object {
+        /** Each page downloaded changes one row: only that one is drawn again. */
+        fun <T : Any> byId(id: (T) -> Int) = object : DiffUtil.ItemCallback<T>() {
+            override fun areItemsTheSame(oldItem: T, newItem: T) = id(oldItem) == id(newItem)
+
+            @SuppressLint("DiffUtilEquals") // Only used with data classes.
+            override fun areContentsTheSame(oldItem: T, newItem: T) = oldItem == newItem
+        }
     }
 }

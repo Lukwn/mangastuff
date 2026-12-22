@@ -89,6 +89,7 @@ class DiscoverAndNewsTest {
                 """{"page":{"media":[{"id":100,"recommendations":{"nodes":[${rec(201)},${rec(202)},$novel,$anime,null]}}]}}"""
             }
             "MediaById" -> """{"page":{"media":[${media(201, "First")},${media(202, "Second")}]}}"""
+            "DiscoverHome" -> """{"trending":{"media":[${media(7, "Hit")}]}}"""
             else -> error("Unexpected query $name")
         }
         return MockResponse().setBody("""{"data":$data}""")
@@ -109,6 +110,17 @@ class DiscoverAndNewsTest {
             "First.\n\n(Source: X)\n\nNotes:\n- One\n- Two",
             com.lukwn.lectormanga.ui.common.FormatUtils.stripHtml(html),
         )
+    }
+
+    @Test
+    fun homeShelvesAreAskedForOnceUntilRefreshed() = runBlocking {
+        val api = AniListApi(OkHttpClient(), aniList.url("/").toString())
+        assertEquals(listOf(7), api.fetchDiscoverHome("ALL").trending.map { it.id })
+        api.fetchDiscoverHome("ALL")
+        assertEquals(1, aniListQueries.size)
+        api.fetchDiscoverHome("KR")
+        api.fetchDiscoverHome("ALL", fresh = true)
+        assertEquals(3, aniListQueries.size)
     }
 
     @Test

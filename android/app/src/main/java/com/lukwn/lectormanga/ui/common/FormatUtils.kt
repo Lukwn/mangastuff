@@ -27,6 +27,18 @@ object FormatUtils {
         }
     }
 
+    /** Suwayomi's language codes: "es", "pt-BR", "all" and "localsourcelang". */
+    fun languageName(code: String): String = when (code) {
+        "localsourcelang" -> "Archivos del servidor"
+        "all" -> "Varios idiomas"
+        else -> Locale.forLanguageTag(code).getDisplayName(esLocale).ifEmpty { code }
+            .replaceFirstChar { it.titlecase(esLocale) }
+    }
+
+    /** 12.0 → "12", 12.5 → "12.5". */
+    fun chapterNumber(number: Double): String =
+        if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()
+
     fun formatUploadDateMs(millis: Long): String {
         if (millis <= 0L) return ""
         return uploadDateFormat.get()?.format(Date(millis)).orEmpty()

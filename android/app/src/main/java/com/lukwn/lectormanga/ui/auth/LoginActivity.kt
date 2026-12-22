@@ -3,7 +3,7 @@ package com.lukwn.lectormanga.ui.auth
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.lukwn.lectormanga.BuildConfig
 import com.lukwn.lectormanga.LectorMangaApp
@@ -14,7 +14,7 @@ import com.lukwn.lectormanga.ui.MainActivity
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import kotlinx.coroutines.launch
 
-class LoginActivity : AppCompatActivity() {
+class LoginActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityLoginBinding
     private val container get() = (application as LectorMangaApp).container

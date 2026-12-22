@@ -178,7 +178,7 @@ data class SourceItem(
     val iconUrl: String? = null,
     val supportsLatest: Boolean = false,
     val isConfigurable: Boolean = false,
-    val contentWarning: Boolean? = null,
+    val contentWarning: String? = null, // SAFE, MIXED or NSFW
 )
 
 @Serializable

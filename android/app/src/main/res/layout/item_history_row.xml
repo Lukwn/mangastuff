@@ -1,20 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
+    android:background="?android:attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="14dp"
     android:paddingVertical="6dp">
 
-    <ImageView
+    <com.lukwn.lectormanga.ui.widget.CoverView
         android:id="@+id/cover"
         android:layout_width="46dp"
-        android:layout_height="68dp"
-        android:background="@color/bg_surface"
+        android:layout_height="wrap_content"
         android:contentDescription="@string/history_open_manga"
-        android:scaleType="centerCrop" />
+        app:coverRadius="4dp" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -25,23 +24,11 @@
 
         <TextView
             android:id="@+id/title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            style="@style/Text.RowTitle" />
 
         <TextView
             android:id="@+id/chapter"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
+            style="@style/Text.RowMeta" />
     </LinearLayout>
 
     <TextView

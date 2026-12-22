@@ -5,7 +5,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.MangaReaderOverride
@@ -16,8 +15,9 @@ import com.lukwn.lectormanga.data.prefs.ReadingDirection
 import com.lukwn.lectormanga.data.prefs.ScreenOrientationLock
 import com.lukwn.lectormanga.data.prefs.TapZones
 import com.lukwn.lectormanga.databinding.SheetReaderSettingsBinding
+import com.lukwn.lectormanga.ui.widget.SheetFragment
 
-class ReaderSettingsSheet : BottomSheetDialogFragment() {
+class ReaderSettingsSheet : SheetFragment() {
 
     private var _binding: SheetReaderSettingsBinding? = null
     private val binding get() = _binding!!
@@ -32,8 +32,8 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
         mangaId = arguments?.getInt(ARG_MANGA_ID) ?: 0
     }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = SheetReaderSettingsBinding.inflate(inflater, container, false)
+    override fun onCreateContent(inflater: LayoutInflater, parent: ViewGroup): View {
+        _binding = SheetReaderSettingsBinding.inflate(inflater, parent, false)
         return binding.root
     }
 
@@ -45,15 +45,13 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
         }
         refreshUi()
 
-        binding.scopeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked || isRefreshing) return@addOnButtonCheckedListener
-            scopeManga = checkedId == R.id.btn_scope_manga
+        binding.scopeGroup.onChecked = { id ->
+            scopeManga = id == R.id.chip_scope_manga
             refreshUi()
         }
 
-        binding.modeGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (isRefreshing) return@setOnCheckedStateChangeListener
-            val mode = when (checkedIds.firstOrNull()) {
+        binding.modeGroup.onChecked = { id ->
+            val mode = when (id) {
                 R.id.chip_mode_single -> ReaderMode.SINGLE_PAGE
                 R.id.chip_mode_double -> ReaderMode.DOUBLE_PAGE
                 else -> ReaderMode.CASCADE
@@ -61,15 +59,13 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
             updateScoped(prefs) { cur -> cur.copy(mode = mode) }
         }
 
-        binding.dirGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (isRefreshing) return@setOnCheckedStateChangeListener
-            val dir = if (checkedIds.firstOrNull() == R.id.chip_dir_ltr) ReadingDirection.LTR else ReadingDirection.RTL
+        binding.dirGroup.onChecked = { id ->
+            val dir = if (id == R.id.chip_dir_ltr) ReadingDirection.LTR else ReadingDirection.RTL
             updateScoped(prefs) { cur -> cur.copy(direction = dir) }
         }
 
-        binding.fitGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (isRefreshing) return@setOnCheckedStateChangeListener
-            val fit = when (checkedIds.firstOrNull()) {
+        binding.fitGroup.onChecked = { id ->
+            val fit = when (id) {
                 R.id.chip_fit_width -> PageFit.FIT_WIDTH
                 R.id.chip_fit_height -> PageFit.FIT_HEIGHT
                 else -> PageFit.FIT_SCREEN
@@ -82,9 +78,8 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
             updateScoped(prefs) { cur -> cur.copy(singleCover = isChecked) }
         }
 
-        binding.bgGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (isRefreshing) return@setOnCheckedStateChangeListener
-            val bg = when (checkedIds.firstOrNull()) {
+        binding.bgGroup.onChecked = { id ->
+            val bg = when (id) {
                 R.id.chip_bg_gray -> ReaderBackground.DARK_GRAY
                 R.id.chip_bg_white -> ReaderBackground.WHITE
                 else -> ReaderBackground.BLACK
@@ -93,9 +88,8 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
             onSettingsChanged?.invoke()
         }
 
-        binding.gapGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (isRefreshing) return@setOnCheckedStateChangeListener
-            val gapDp = when (checkedIds.firstOrNull()) {
+        binding.gapGroup.onChecked = { id ->
+            val gapDp = when (id) {
                 R.id.chip_gap_small -> 8
                 R.id.chip_gap_large -> 16
                 else -> 0
@@ -104,9 +98,8 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
             onSettingsChanged?.invoke()
         }
 
-        binding.orientationGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (isRefreshing) return@setOnCheckedStateChangeListener
-            val lock = when (checkedIds.firstOrNull()) {
+        binding.orientationGroup.onChecked = { id ->
+            val lock = when (id) {
                 R.id.chip_orient_portrait -> ScreenOrientationLock.PORTRAIT
                 R.id.chip_orient_landscape -> ScreenOrientationLock.LANDSCAPE
                 else -> ScreenOrientationLock.AUTO
@@ -141,9 +134,8 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
-        binding.tapGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (isRefreshing) return@setOnCheckedStateChangeListener
-            val zones = when (checkedIds.firstOrNull()) {
+        binding.tapGroup.onChecked = { id ->
+            val zones = when (id) {
                 R.id.chip_tap_inverted -> TapZones.INVERTED
                 R.id.chip_tap_disabled -> TapZones.DISABLED
                 else -> TapZones.NORMAL
@@ -200,6 +192,7 @@ class ReaderSettingsSheet : BottomSheetDialogFragment() {
 
             binding.btnResetManga.visibility = if (scopeManga && state.mangaOverrides.containsKey(mangaId)) View.VISIBLE else View.GONE
 
+            binding.scopeGroup.check(if (scopeManga) R.id.chip_scope_manga else R.id.chip_scope_default)
             binding.modeGroup.check(
                 when (eff.mode) {
                     ReaderMode.CASCADE -> R.id.chip_mode_cascade
