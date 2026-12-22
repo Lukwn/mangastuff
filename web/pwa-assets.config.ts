@@ -5,9 +5,10 @@ export default defineConfig({
   headLinkOptions: { preset: '2023' },
   preset: {
     ...minimal2023Preset,
-    // Match the icon charcoal background behind maskable/apple icons.
-    maskable: { ...minimal2023Preset.maskable, resizeOptions: { background: '#0d0d14' } },
-    apple: { ...minimal2023Preset.apple, resizeOptions: { background: '#0d0d14' } },
+    // Full-bleed ink + obi icon already keeps the kanji inside the maskable safe zone.
+    transparent: { ...minimal2023Preset.transparent, padding: 0 },
+    maskable: { ...minimal2023Preset.maskable, padding: 0, resizeOptions: { background: '#0b0b0b' } },
+    apple: { ...minimal2023Preset.apple, padding: 0, resizeOptions: { background: '#0b0b0b' } },
   },
   images: ['public/icon.svg'],
 });
