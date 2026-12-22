@@ -6,14 +6,23 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      name: ${{ steps.ver.outputs.name }}
+      code: ${{ steps.ver.outputs.code }}
+      signed: ${{ steps.keystore.outputs.path != '' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -72,21 +81,49 @@ jobs:
           name: lector-manga-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          VNAME: ${{ steps.ver.outputs.name }}
-          VCODE: ${{ steps.ver.outputs.code }}
+  # A version is published once: bump versionCode and versionName to release a new one.
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.build.outputs.tag }}
+      VNAME: ${{ needs.build.outputs.name }}
+      VCODE: ${{ needs.build.outputs.code }}
+
+    steps:
+      # Without the keystore the APK is signed with a throwaway debug key, and phones refuse
+      # to install it over the previous version.
+      - name: Require the release signature
+        if: needs.build.outputs.signed != 'true'
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk "lector-manga-release.apk"
-          NOTES=$(printf "Lector Manga v%s\n\n<!-- versionCode:%s -->" "$VNAME" "$VCODE")
+          echo "::error::KEYSTORE_BASE64 is not configured: the APK is not signed for release and was not published."
+          exit 1
+
+      - name: Check whether this version is already published
+        id: existing
+        run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" lector-manga-release.apk --clobber
-            gh release edit "$TAG" --notes "$NOTES"
-          else
-            gh release create "$TAG" lector-manga-release.apk \
-              --title "Lector Manga $TAG" \
-              --notes "$NOTES" \
-              --latest
+            echo "::notice::$TAG is already published. Bump versionCode and versionName to publish these changes."
+            echo "found=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.existing.outputs.found != 'true'
+        with:
+          name: lector-manga-release-apk
+
+      - name: Publish GitHub Release
+        if: steps.existing.outputs.found != 'true'
+        run: |
+          mv app-release.apk lector-manga-release.apk
+          NOTES=$(printf 'Lector Manga v%s\n\n<!-- versionCode:%s -->' "$VNAME" "$VCODE")
+          gh release create "$TAG" lector-manga-release.apk \
+            --target "$GITHUB_SHA" \
+            --title "Lector Manga $TAG" \
+            --notes "$NOTES" \
+            --latest

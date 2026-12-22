@@ -1,0 +1,52 @@
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'web/**'
+      - 'infra/web.Dockerfile'
+      - 'infra/caddy/**'
+      # Its GraphQL operations are validated against web/src/graphql/schema.graphql.
+      - 'android/app/src/main/java/com/lukwn/lectormanga/data/network/**'
+      - '.github/workflows/web.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      # Same version as infra/web.Dockerfile (Node 26 has no corepack).
+      - run: npm install --global pnpm@12.30.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm check:android-graphql
+      - run: pnpm build
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image
+        run: docker build -f infra/web.Dockerfile -t lector-manga-web:ci .
+      - name: Validate the Caddyfile
+        run: docker run --rm lector-manga-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: A public domain without login must not start
+        run: |
+          if docker run --rm -e PUBLIC_DOMAIN=example.test lector-manga-web:ci caddy version; then
+            echo "::error::The container started with PUBLIC_DOMAIN and no AUTH_MODE"
+            exit 1
+          fi
