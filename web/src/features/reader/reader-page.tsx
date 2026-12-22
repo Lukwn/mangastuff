@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import { LoadingText } from '../../components/feedback';
+import { buttonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import {
   chapterPagesQueryOptions,
@@ -31,15 +33,15 @@ export function ReaderPage() {
   if (failed) {
     return (
       <ReaderStatus mangaId={mangaId}>
-        <p>No se pudo abrir el capítulo.</p>
-        <p className="max-w-md text-xs text-neutral-600">{failed.message}</p>
+        <p className="text-lg font-bold text-fg">No se pudo abrir el capítulo</p>
+        <p className="max-w-md">{failed.message}</p>
         <button
           type="button"
           onClick={() => {
             void chapterQuery.refetch();
             void pagesQuery.refetch();
           }}
-          className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
+          className={buttonClass('primary')}
         >
           Reintentar
         </button>
@@ -50,7 +52,7 @@ export function ReaderPage() {
   if (!chapterQuery.data || !pagesQuery.data) {
     return (
       <ReaderStatus mangaId={mangaId}>
-        {chapterQuery.data ? 'Obteniendo páginas…' : 'Cargando capítulo…'}
+        <LoadingText>{chapterQuery.data ? 'Obteniendo páginas…' : 'Cargando capítulo…'}</LoadingText>
       </ReaderStatus>
     );
   }
@@ -78,9 +80,9 @@ const NO_CHAPTERS: readonly ChapterListItemFragment[] = [];
 
 function ReaderStatus({ mangaId, children }: { mangaId: number | null; children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-black p-6 text-center text-sm text-neutral-400">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-black p-6 text-center text-sm text-muted">
       {children}
-      <Link to={mangaId === null ? '/' : `/manga/${mangaId}`} className="text-neutral-500 underline hover:text-white">
+      <Link to={mangaId === null ? '/' : `/manga/${mangaId}`} className={buttonClass('ghost')}>
         Volver
       </Link>
     </div>

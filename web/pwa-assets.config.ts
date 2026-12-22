@@ -6,8 +6,8 @@ export default defineConfig({
   preset: {
     ...minimal2023Preset,
     // Match the icon charcoal background behind maskable/apple icons.
-    maskable: { ...minimal2023Preset.maskable, resizeOptions: { background: '#111118' } },
-    apple: { ...minimal2023Preset.apple, resizeOptions: { background: '#111118' } },
+    maskable: { ...minimal2023Preset.maskable, resizeOptions: { background: '#0d0d14' } },
+    apple: { ...minimal2023Preset.apple, resizeOptions: { background: '#0d0d14' } },
   },
   images: ['public/icon.svg'],
 });

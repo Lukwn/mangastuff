@@ -1,6 +1,12 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Disclosure, FilterChip } from '../../components/controls';
+import { EmptyState, ErrorBanner, LoadingText, ShelfSkeleton, Spinner } from '../../components/feedback';
+import { Icon } from '../../components/icon';
+import { PageHeader } from '../../components/page-header';
+import { Shelf } from '../../components/shelf';
+import { SHELF_ITEM, TEXT_LINK, buttonClass } from '../../components/styles';
 import type { SourceItemFragment } from '../../graphql/generated/graphql';
 import { mangaQueryOptions } from '../manga/manga-queries';
 import { MigrateDialog } from '../migration/migrate-dialog';
@@ -55,127 +61,93 @@ export function GlobalSearchPage() {
   const searched = activeScope === 'pinned' ? pinnedSources : allLanguageSources;
 
   return (
-    <section className="space-y-5">
-      {migrateId === null ? (
-        <Link to="/browse" className="text-sm text-neutral-400 hover:text-white">
-          ← Explorar
-        </Link>
-      ) : (
-        <Link to={`/manga/${migrateId}`} className="text-sm text-neutral-400 hover:text-white">
-          ← Volver a la ficha
-        </Link>
-      )}
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {migrateId === null ? 'Búsqueda global' : 'Cambiar de fuente'}
-      </h1>
-      {migrateId !== null && (
-        <p className="text-sm text-neutral-400">
-          {migrating.isError
+    <section className="space-y-6">
+      <PageHeader
+        title={migrateId === null ? 'Búsqueda global' : 'Cambiar de fuente'}
+        back={
+          migrateId === null
+            ? { to: '/browse', label: 'Explorar' }
+            : { to: `/manga/${migrateId}`, label: 'Volver a la ficha' }
+        }
+      >
+        {migrateId !== null &&
+          (migrating.isError
             ? `No se pudo cargar el manga: ${migrating.error.message}`
-            : `Elige la versión a la que quieres pasar tu progreso${migrating.data ? ` de «${migrating.data.title}»` : ''}.`}
-        </p>
-      )}
-      <SearchForm
-        key={query}
-        initialQuery={query}
-        placeholder="Buscar en todas las fuentes"
-        autoFocus={!query}
-        onSearch={(value) => {
-          if (value) {
-            void navigate(searchPath(value), {
-              replace: true,
-              state: altTitles.length > 0 ? { altTitles } : undefined,
-            });
-          }
-        }}
-      />
+            : `Elige la versión a la que quieres pasar tu progreso${migrating.data ? ` de «${migrating.data.title}»` : ''}.`)}
+      </PageHeader>
 
-      {pinnedSources.length > 0 && (
-        <div role="group" aria-label="Ámbito de búsqueda" className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            aria-pressed={activeScope === 'pinned'}
-            onClick={() => setGlobalSearchScope('pinned')}
-            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-              activeScope === 'pinned'
-                ? 'border-neutral-200 bg-neutral-100 font-medium text-black'
-                : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
-            }`}
-          >
-            Solo fijadas ({pinnedSources.length})
-          </button>
-          <button
-            type="button"
-            aria-pressed={activeScope === 'all'}
-            onClick={() => setGlobalSearchScope('all')}
-            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-              activeScope === 'all'
-                ? 'border-neutral-200 bg-neutral-100 font-medium text-black'
-                : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
-            }`}
-          >
-            Todas ({allLanguageSources.length})
-          </button>
-        </div>
-      )}
+      <div className="space-y-4">
+        <SearchForm
+          key={query}
+          initialQuery={query}
+          placeholder="Buscar en todas las fuentes"
+          autoFocus={!query}
+          onSearch={(value) => {
+            if (value) {
+              void navigate(searchPath(value), {
+                replace: true,
+                state: altTitles.length > 0 ? { altTitles } : undefined,
+              });
+            }
+          }}
+        />
 
-      {altTitles.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-neutral-500">Otros títulos:</span>
-          {altTitles.map((alt) => {
-            const active = alt.toLowerCase() === query.toLowerCase();
-            return (
-              <button
+        {pinnedSources.length > 0 && (
+          <div role="group" aria-label="Ámbito de búsqueda" className="flex flex-wrap gap-2">
+            <FilterChip active={activeScope === 'pinned'} onClick={() => setGlobalSearchScope('pinned')}>
+              Solo fijadas ({pinnedSources.length})
+            </FilterChip>
+            <FilterChip active={activeScope === 'all'} onClick={() => setGlobalSearchScope('all')}>
+              Todas ({allLanguageSources.length})
+            </FilterChip>
+          </div>
+        )}
+
+        {altTitles.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[0.8125rem] text-muted">Otros títulos:</span>
+            {altTitles.map((alt) => (
+              <FilterChip
                 key={alt}
-                type="button"
-                aria-pressed={active}
-                onClick={() =>
-                  void navigate(searchPath(alt), {
-                    replace: true,
-                    state: { altTitles },
-                  })
-                }
-                className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
-                  active
-                    ? 'border-neutral-200 bg-neutral-100 text-black'
-                    : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
-                }`}
+                active={alt.toLowerCase() === query.toLowerCase()}
+                onClick={() => void navigate(searchPath(alt), { replace: true, state: { altTitles } })}
               >
                 {alt}
-              </button>
-            );
-          })}
-        </div>
-      )}
+              </FilterChip>
+            ))}
+          </div>
+        )}
 
-      {activeScope === 'all' && languages && (
-        <p className="text-xs text-neutral-500">
-          Solo en las fuentes de los idiomas elegidos en{' '}
-          <Link to="/browse" className="underline hover:text-white">
-            Explorar
-          </Link>
-          .
-        </p>
-      )}
-
-      {!query ? null : sources.isPending ? (
-        <p className="text-sm text-neutral-500">Cargando fuentes…</p>
-      ) : sources.isError ? (
-        <p className="text-sm text-neutral-400">No se pudieron cargar las fuentes: {sources.error.message}</p>
-      ) : searched.length === 0 ? (
-        <div className="space-y-2 py-8 text-center text-sm text-neutral-400">
-          <p>No hay fuentes disponibles con los filtros actuales.</p>
-          <p>
-            <Link to="/extensions" className="underline hover:text-white">
-              Instala una extensión
-            </Link>{' '}
-            o ajusta los idiomas en{' '}
-            <Link to="/browse" className="underline hover:text-white">
+        {activeScope === 'all' && languages && (
+          <p className="text-[0.8125rem] text-muted">
+            Solo en las fuentes de los idiomas elegidos en{' '}
+            <Link to="/browse" className={TEXT_LINK}>
               Explorar
             </Link>
             .
           </p>
-        </div>
+        )}
+      </div>
+
+      {!query ? null : sources.isPending ? (
+        <LoadingText>Cargando fuentes…</LoadingText>
+      ) : sources.isError ? (
+        <ErrorBanner onRetry={() => void sources.refetch()}>
+          No se pudieron cargar las fuentes: {sources.error.message}
+        </ErrorBanner>
+      ) : searched.length === 0 ? (
+        <EmptyState
+          icon="puzzle"
+          title="No hay fuentes disponibles con los filtros actuales"
+          detail="Instala una extensión o ajusta los idiomas en Explorar."
+        >
+          <Link to="/extensions" className={buttonClass('primary')}>
+            Instalar una extensión
+          </Link>
+          <Link to="/browse" className={buttonClass()}>
+            Ajustar idiomas
+          </Link>
+        </EmptyState>
       ) : (
         <SearchResultsList
           sources={searched}
@@ -234,7 +206,7 @@ function SearchResultsList({ sources, query, migrateId, onSelect }: SearchResult
   const emptyOrError = entries.filter((entry) => !entry.isPending && (entry.isError || (entry.data?.mangas.length ?? 0) === 0));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {withHits.map((entry) => (
         <SourceResultRow
           key={entry.source.id}
@@ -250,19 +222,13 @@ function SearchResultsList({ sources, query, migrateId, onSelect }: SearchResult
       ))}
 
       {emptyOrError.length > 0 && (
-        <details className="group rounded-lg border border-neutral-900">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm text-neutral-400 select-none hover:text-neutral-200">
-            <span aria-hidden="true" className="text-neutral-500 transition-transform group-open:rotate-90">
-              ›
-            </span>
-            <span>Sin resultados o error ({emptyOrError.length})</span>
-          </summary>
-          <div className="space-y-4 border-t border-neutral-900 px-3 py-3">
+        <Disclosure title="Sin resultados o con error" count={emptyOrError.length}>
+          <div className="space-y-4">
             {emptyOrError.map((entry) => (
               <SourceResultRow key={entry.source.id} entry={entry} query={query} compact />
             ))}
           </div>
-        </details>
+        </Disclosure>
       )}
     </div>
   );
@@ -286,43 +252,43 @@ function SourceResultRow({
 
   return (
     <section data-testid="global-search-source" aria-label={source.displayName}>
-      <div className={`${compact ? 'flex items-center gap-2' : 'mb-2 flex items-center gap-2'}`}>
-        <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size="size-6" />
-        <h2 className="min-w-0 truncate text-sm font-medium text-neutral-100">{source.displayName}</h2>
-        <span className="shrink-0 text-xs text-neutral-500">{languageLabel(source.lang)}</span>
+      <div className={`flex items-center gap-3 ${compact ? '' : 'mb-3'}`}>
+        <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size={compact ? 'size-7' : 'size-9'} />
+        <div className={`min-w-0 flex-1 ${compact ? 'flex items-baseline gap-2' : ''}`}>
+          <h2 className={`truncate ${compact ? 'text-sm font-medium' : 'font-bold'}`}>{source.displayName}</h2>
+          <p className="shrink-0 text-xs text-muted">{languageLabel(source.lang)}</p>
+        </div>
+        {isPending && <Spinner />}
         {mangas.length > 0 && !migrating && (
           <Link
             to={`/browse/source/${source.id}?q=${encodeURIComponent(query)}`}
-            className="ml-auto shrink-0 text-sm text-neutral-400 hover:text-white"
+            className={buttonClass('ghost', 'sm', '-mr-2')}
           >
-            Ver todo →
+            Ver todo
+            <Icon name="right" className="size-4" />
           </Link>
         )}
-        {compact && isError && (
-          <button type="button" onClick={refetch} className="ml-auto shrink-0 text-xs text-amber-400 underline">
-            Error · Reintentar
-          </button>
-        )}
-        {compact && !isError && (
-          <span className="ml-auto shrink-0 text-xs text-neutral-600">Sin resultados</span>
-        )}
+        {compact &&
+          (isError ? (
+            <button type="button" onClick={refetch} className={buttonClass('danger', 'sm')}>
+              Error · Reintentar
+            </button>
+          ) : (
+            <span className="shrink-0 text-xs text-faint">Sin resultados</span>
+          ))}
       </div>
 
       {!compact &&
         (isPending ? (
-          <div className="no-scrollbar flex gap-3 overflow-hidden" aria-busy="true">
-            {Array.from({ length: 6 }, (_, index) => (
-              <div key={index} className="aspect-[2/3] w-28 shrink-0 animate-pulse rounded-lg bg-neutral-900" />
-            ))}
-          </div>
+          <ShelfSkeleton />
         ) : (
-          <ul className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-2 sm:gap-3">
+          <Shelf>
             {mangas.map((manga) => (
-              <li key={manga.id} className="w-28 shrink-0">
+              <li key={manga.id} className={SHELF_ITEM}>
                 <BrowseMangaCard manga={manga} onSelect={onSelect} />
               </li>
             ))}
-          </ul>
+          </Shelf>
         ))}
     </section>
   );

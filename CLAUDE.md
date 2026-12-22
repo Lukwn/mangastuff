@@ -35,7 +35,8 @@ web/     Frontend (Vite + React + TS, PWA)
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
   src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, extensions, downloads, history, migration, tracking
-  src/components/                   componentes compartidos
+  src/components/                   componentes compartidos (icon, dialog, controls, shelf, feedback…) y styles.ts
+  src/assets/                       fuente M PLUS 1 (OFL, autoalojada) y trama halftone.svg
   src/lib/                          graphql-client (execute), query-client
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
   src/graphql/operations/*.graphql  queries/mutations del proyecto
@@ -85,6 +86,18 @@ Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scrapin
 Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestamps), `Cursor`, `Duration` (ISO-8601) → `string`; `Upload` → `File`.
 
 **Unidades de los timestamps (verificado):** `inLibraryAt`, `lastFetchedAt`, `chaptersLastFetchedAt`, `lastReadAt` y `fetchedAt` van en **segundos** Unix; `uploadDate` va en **milisegundos**. Convertir siempre según el campo.
+
+## Diseño de la web
+
+- **Idea: tinta y trama.** Fondo de tinta (`#0d0d14`), ilustraciones grandes que se disuelven en la página con puntos de trama (los del icono) y portadas dibujadas como tomos impresos.
+- **Un significado por color:** amarillo faja (`obi`, `#ffd447`) = nuevo, sin leer, progreso, notas y marcadores; índigo (`accent`) = acciones. No usar el amarillo en botones ni el índigo para contar cosas.
+- Los colores, radios y sombras son tokens de `@theme` en `src/index.css`; no usar `neutral-*` ni colores sueltos. Ahí están también las utilidades propias (`bleed`, `halftone`, `spine`, `skeleton`, `field`, `switch`, `range`, `sheet`…).
+- Botones, chips y rejillas de portadas: clases de `src/components/styles.ts` (`buttonClass`, `iconButtonClass`, `chipClass`, `COVER_GRID`). Diálogos siempre con `Dialog`; estados vacíos, errores y esqueletos con `feedback.tsx`.
+- **Navegación:** barra lateral (completa desde `lg`, solo iconos entre `sm` y `lg`) y barra inferior en móvil, con «Más» para historial, seguimiento, extensiones y cuenta.
+- `<ScrollRestoration/>` en `app-layout.tsx`: sin él, una página nueva se abre con el desplazamiento de la anterior.
+- La portada viaja de la tarjeta a la ficha con *view transitions* (`markCover` en `lib/view-transition.ts`): solo se nombra la pulsada, para no animar toda la rejilla. Todo respeta `prefers-reduced-motion`.
+- `useMangaArt` (`features/home/manga-art.ts`) pide a AniList el banner solo si ya se conoce su id; si no, el fondo es la portada desenfocada.
+- En listas `grid` de una columna, poner `grid-cols-1`: con la columna implícita, un nombre largo ensancha la fila y se sale en móvil.
 
 ## Reglas del lector (prioridad máxima)
 

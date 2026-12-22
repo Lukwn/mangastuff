@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router';
+import { EmptyState, ErrorBanner, LoadingText } from '../../components/feedback';
+import { buttonClass } from '../../components/styles';
+import { COVER_TRANSITION } from '../../lib/view-transition';
 import { ChapterList } from './chapter-list';
 import { fetchNeed, needsInitialFetch, readTarget } from './chapter-utils';
 import { MangaHeader } from './manga-header';
@@ -11,7 +14,7 @@ export function MangaPage() {
   const params = useParams();
   const mangaId = Number(params.mangaId);
   if (!Number.isInteger(mangaId)) {
-    return <Message>Ruta de manga no válida.</Message>;
+    return <EmptyState icon="alert" title="Ruta de manga no válida" />;
   }
   // Keyed: the one-shot automatic fetch belongs to one manga.
   return <MangaDetails key={mangaId} mangaId={mangaId} />;
@@ -40,33 +43,28 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
 
   if (manga.error) {
     return (
-      <Message>
-        <p>No se pudo cargar el manga.</p>
-        <p className="text-xs text-neutral-600">{manga.error.message}</p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => void manga.refetch()}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
-          >
-            Reintentar
-          </button>
-          <Link to="/library" className="rounded-md px-4 py-2 text-neutral-300 hover:bg-neutral-900">
-            Volver a la biblioteca
-          </Link>
-        </div>
-      </Message>
+      <EmptyState icon="alert" title="No se pudo cargar el manga" detail={manga.error.message}>
+        <button type="button" onClick={() => void manga.refetch()} className={buttonClass('primary')}>
+          Reintentar
+        </button>
+        <Link to="/library" className={buttonClass()}>
+          Volver a la biblioteca
+        </Link>
+      </EmptyState>
     );
   }
 
   if (!manga.data) {
     return (
-      <div className="flex animate-pulse flex-col gap-5 sm:flex-row" aria-busy="true" aria-label="Cargando manga">
-        <div className="mx-auto aspect-[2/3] w-40 rounded-lg bg-neutral-900 sm:mx-0 sm:w-48" />
-        <div className="flex-1 space-y-3">
-          <div className="h-8 w-2/3 rounded bg-neutral-900" />
-          <div className="h-4 w-1/3 rounded bg-neutral-900" />
-          <div className="h-20 rounded bg-neutral-900" />
+      <div className="flex items-end gap-4 pt-32 sm:gap-8 sm:pt-40" aria-busy="true" aria-label="Cargando manga">
+        <div
+          className="skeleton aspect-[2/3] w-28 shrink-0 rounded-cover sm:w-44 lg:w-56"
+          style={{ viewTransitionName: COVER_TRANSITION }}
+        />
+        <div className="flex-1 space-y-4 pb-2">
+          <div className="skeleton h-9 w-2/3 rounded-lg" />
+          <div className="skeleton h-4 w-1/3 rounded-full" />
+          <div className="skeleton h-11 w-48 rounded-lg" />
         </div>
       </div>
     );
@@ -77,7 +75,7 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
   const blockingFetch = initialFetch && (remote.isPending || remote.isIdle);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <MangaHeader
         manga={manga.data}
         readTarget={target}
@@ -86,42 +84,24 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
       />
 
       {remote.isError && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-red-900/60 bg-red-950/30 px-4 py-3 text-sm text-red-300">
-          <span className="mr-auto">No se pudo actualizar desde la fuente: {remote.error.message}</span>
-          <button
-            type="button"
-            onClick={() => fetchRemote()}
-            className="rounded-md bg-neutral-800 px-3 py-1.5 text-neutral-100 hover:bg-neutral-700"
-          >
-            Reintentar
-          </button>
-        </div>
+        <ErrorBanner onRetry={() => fetchRemote()}>
+          No se pudo actualizar desde la fuente: {remote.error.message}
+        </ErrorBanner>
       )}
 
       <SimilarMangas manga={manga.data} />
 
       {chapters.error ? (
-        <Message>
-          <p>No se pudieron cargar los capítulos.</p>
-          <button
-            type="button"
-            onClick={() => void chapters.refetch()}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
-          >
-            Reintentar
-          </button>
-        </Message>
+        <ErrorBanner onRetry={() => void chapters.refetch()}>
+          No se pudieron cargar los capítulos: {chapters.error.message}
+        </ErrorBanner>
       ) : !chapters.data || blockingFetch ? (
-        <Message>{blockingFetch ? 'Obteniendo capítulos de la fuente…' : 'Cargando capítulos…'}</Message>
+        <div className="flex justify-center py-16">
+          <LoadingText>{blockingFetch ? 'Obteniendo capítulos de la fuente…' : 'Cargando capítulos…'}</LoadingText>
+        </div>
       ) : (
         <ChapterList mangaId={mangaId} chapters={chapters.data} nextChapterId={target?.chapter.id} />
       )}
     </div>
-  );
-}
-
-function Message({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-neutral-400">{children}</div>
   );
 }

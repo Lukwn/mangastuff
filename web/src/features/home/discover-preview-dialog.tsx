@@ -1,8 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { Link } from 'react-router';
+import { Dialog } from '../../components/dialog';
+import { ErrorText } from '../../components/feedback';
+import { Icon } from '../../components/icon';
+import { MangaCover } from '../../components/manga-cover';
+import { TEXT_LINK, buttonClass, chipClass } from '../../components/styles';
 import type { LibraryManga } from '../library/library-utils';
 import type { DiscoverMedia } from './anilist-client';
+import { DiscoverCard } from './discover-shelf';
 import { mediaRecommendationsQueryOptions } from './home-queries';
 import {
   cleanDescription,
@@ -14,6 +20,9 @@ import {
 } from './home-utils';
 import { hideVariables, useHiddenMedia, useSetHidden } from './recommendation-queries';
 
+/** The screentone closes on the colour of the dialog, not of the page. */
+const SHEET_TONE = { '--tone': 'var(--color-surface)' } as CSSProperties;
+
 interface DiscoverPreviewDialogProps {
   media: DiscoverMedia;
   libraryMatch: LibraryManga | undefined;
@@ -22,7 +31,7 @@ interface DiscoverPreviewDialogProps {
 }
 
 /**
- * Quick preview of an AniList entry on a native <dialog>, with direct links to read
+ * Quick preview of an AniList entry with direct links to read
  * it from the library or search it across installed extensions (including alt titles).
  */
 export function DiscoverPreviewDialog({
@@ -31,18 +40,11 @@ export function DiscoverPreviewDialog({
   onSelectMedia,
   onClose,
 }: DiscoverPreviewDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
   const hidden = useHiddenMedia();
   const setHidden = useSetHidden();
   const isHidden = hidden.data?.has(media.id) ?? false;
   const recommendations = useQuery(mediaRecommendationsQueryOptions(media.id, true));
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
-  }, []);
 
   const similar = (recommendations.data ?? []).filter((item) => !hidden.data?.has(item.id));
   const title = preferredTitle(media);
@@ -59,252 +61,189 @@ export function DiscoverPreviewDialog({
     mediaStatusLabel(media.status),
     media.startDate?.year ? String(media.startDate.year) : null,
     media.chapters ? `${media.chapters} caps.` : null,
-    media.averageScore !== null ? `★ ${media.averageScore}%` : null,
   ].filter((item): item is string => Boolean(item));
 
   return (
-    <dialog
-      ref={dialogRef}
+    <Dialog
+      title={title}
+      width="42rem"
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
-      }}
-      aria-labelledby="discover-preview-title"
-      className="m-0 mt-auto w-full max-w-none overflow-hidden rounded-t-2xl rounded-b-none border border-x-0 border-b-0 border-neutral-800 bg-neutral-950 p-0 pb-[env(safe-area-inset-bottom)] text-neutral-100 backdrop:bg-black/75 sm:m-auto sm:w-[min(34rem,calc(100vw-2rem))] sm:rounded-xl sm:border sm:pb-0"
-    >
-      <div className="relative max-h-[85dvh] overflow-y-auto">
-        {media.bannerImage && (
-          <div aria-hidden="true" className="relative h-28 overflow-hidden sm:h-32">
-            <img src={media.bannerImage} alt="" className="h-full w-full object-cover opacity-60" />
-            <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/50 to-transparent" />
+      hero={(titleId) => (
+        <div className="relative isolate flex min-h-52 items-end px-5 pt-20 pb-5 sm:min-h-64" style={SHEET_TONE}>
+          <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
+            <img
+              src={media.bannerImage ?? media.coverImage.large ?? ''}
+              alt=""
+              className={`h-full w-full object-cover ${media.bannerImage ? '' : 'scale-125 opacity-60 blur-2xl'}`}
+            />
+            <div className="absolute inset-0 bg-linear-to-t from-surface via-surface/70 to-surface/10" />
+            <div className="halftone absolute inset-x-0 bottom-0 h-[8.25rem]" />
           </div>
-        )}
-
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Cerrar"
-          className="absolute top-3 right-3 z-10 flex size-10 items-center justify-center rounded-full bg-black/70 text-sm text-neutral-300 backdrop-blur hover:bg-neutral-800 hover:text-white"
-        >
-          ✕
-        </button>
-
-        <div className={`space-y-4 p-5 ${media.bannerImage ? '-mt-14 relative' : ''}`}>
-          <div className="flex gap-4">
-            <div className="w-24 shrink-0 sm:w-28">
-              <div className="aspect-[2/3] overflow-hidden rounded-lg bg-neutral-900 shadow-xl">
-                {media.coverImage.large ? (
-                  <img
-                    src={media.coverImage.large}
-                    alt={`Portada de ${title}`}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-3xl font-semibold text-neutral-700">
-                    {title.slice(0, 1).toUpperCase()}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="min-w-0 flex-1 space-y-1.5 pt-2">
-              <h2 id="discover-preview-title" className="text-lg font-semibold leading-snug sm:text-xl">
+          <div className="flex w-full items-end gap-4 sm:gap-5">
+            <MangaCover
+              title={title}
+              thumbnailUrl={media.coverImage.extraLarge ?? media.coverImage.large}
+              alt={`Portada de ${title}`}
+              eager
+              className="w-26 shrink-0 sm:w-32"
+            />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <h2 id={titleId} className="line-clamp-3 text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">
                 {title}
               </h2>
               {secondaryTitle && (
-                <p className="truncate text-xs text-neutral-400" title={secondaryTitle}>
+                <p className="truncate text-sm text-soft" title={secondaryTitle}>
                   {secondaryTitle}
                 </p>
               )}
-              {metadata.length > 0 && (
-                <p className="text-xs text-neutral-300">{metadata.join(' · ')}</p>
-              )}
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] font-medium text-soft">
+                {media.averageScore !== null && (
+                  <span className="flex items-center gap-1 font-bold text-obi">
+                    <Icon name="star" filled className="size-3.5" />
+                    {media.averageScore}%
+                  </span>
+                )}
+                {metadata.join(' · ')}
+              </p>
               {libraryMatch && (
-                <p className="inline-block rounded-full border border-emerald-900/70 bg-emerald-950/60 px-2 py-0.5 text-xs text-emerald-300">
-                  ✓ En tu biblioteca
+                <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-ok">
+                  <Icon name="check" className="size-4" />
+                  En tu biblioteca
                 </p>
               )}
             </div>
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            {libraryMatch ? (
-              <>
-                {libraryMatch.firstUnreadChapter && (
-                  <Link
-                    to={`/manga/${libraryMatch.id}/chapter/${libraryMatch.firstUnreadChapter.id}`}
-                    onClick={onClose}
-                    className="rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white"
-                  >
-                    Continuar leyendo
-                  </Link>
-                )}
+        </div>
+      )}
+    >
+      <div className="space-y-6">
+        <div className="flex flex-wrap gap-2">
+          {libraryMatch ? (
+            <>
+              {libraryMatch.firstUnreadChapter && (
                 <Link
-                  to={`/manga/${libraryMatch.id}`}
+                  to={`/manga/${libraryMatch.id}/chapter/${libraryMatch.firstUnreadChapter.id}`}
                   onClick={onClose}
-                  className={`rounded-md px-4 py-2 text-sm font-medium ${
-                    libraryMatch.firstUnreadChapter
-                      ? 'border border-neutral-700 text-neutral-200 hover:bg-neutral-900'
-                      : 'bg-neutral-100 text-black hover:bg-white'
-                  }`}
+                  className={buttonClass('primary')}
                 >
-                  Abrir ficha
+                  <Icon name="play" filled className="size-4" />
+                  Continuar leyendo
                 </Link>
-                <Link
-                  to={`/browse/search?q=${encodeURIComponent(primarySearch)}`}
-                  state={{ altTitles }}
-                  onClick={onClose}
-                  className="rounded-md border border-neutral-800 px-3 py-2 text-sm text-neutral-300 hover:bg-neutral-900 hover:text-white"
-                >
-                  Buscar en otras extensiones
-                </Link>
-              </>
-            ) : (
+              )}
+              <Link
+                to={`/manga/${libraryMatch.id}`}
+                onClick={onClose}
+                className={buttonClass(libraryMatch.firstUnreadChapter ? 'secondary' : 'primary')}
+              >
+                Abrir ficha
+              </Link>
               <Link
                 to={`/browse/search?q=${encodeURIComponent(primarySearch)}`}
                 state={{ altTitles }}
                 onClick={onClose}
-                className="rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white"
+                className={buttonClass()}
               >
+                Buscar en otras extensiones
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                to={`/browse/search?q=${encodeURIComponent(primarySearch)}`}
+                state={{ altTitles }}
+                onClick={onClose}
+                className={buttonClass('primary')}
+              >
+                <Icon name="search" className="size-4.5" />
                 Buscar en mis extensiones
               </Link>
-            )}
-            {!libraryMatch && (
               <button
                 type="button"
                 aria-pressed={isHidden}
                 disabled={hidden.isPending}
                 onClick={() => setHidden.mutate(hideVariables(media, !isHidden))}
-                className="rounded-md border border-neutral-800 px-3 py-2 text-sm text-neutral-300 hover:bg-neutral-900 hover:text-white disabled:opacity-50"
+                className={buttonClass()}
               >
+                <Icon name="eyeOff" className="size-4.5" />
                 {isHidden ? 'Oculto · Deshacer' : 'No me interesa'}
+              </button>
+            </>
+          )}
+        </div>
+
+        {setHidden.isError && <ErrorText>No se pudo guardar: {setHidden.error.message}</ErrorText>}
+
+        {description && (
+          <div>
+            <p
+              className={`max-w-[68ch] text-[0.9375rem] leading-relaxed text-soft ${
+                expanded || !longDescription ? 'whitespace-pre-line' : 'line-clamp-5'
+              }`}
+            >
+              {description}
+            </p>
+            {longDescription && (
+              <button type="button" onClick={() => setExpanded((value) => !value)} className={`mt-1.5 text-sm ${TEXT_LINK}`}>
+                {expanded ? 'Mostrar menos' : 'Mostrar más'}
               </button>
             )}
           </div>
+        )}
 
-          {setHidden.isError && (
-            <p role="alert" className="text-sm text-red-400">
-              No se pudo guardar: {setHidden.error.message}
-            </p>
-          )}
+        {media.genres.length > 0 && (
+          <ul className="flex flex-wrap gap-2" aria-label="Géneros">
+            {media.genres.map((genre) => (
+              <li key={genre} className="rounded-full bg-raised px-3 py-1 text-xs font-medium text-muted">
+                {genreLabel(genre)}
+              </li>
+            ))}
+          </ul>
+        )}
 
-          {altTitles.length > 1 && (
-            <div className="space-y-1.5">
-              <p className="text-xs text-neutral-500">Buscar con otro título:</p>
-              <div className="flex flex-wrap gap-1.5">
-                {altTitles.map((alt) => (
-                  <Link
-                    key={alt}
-                    to={`/browse/search?q=${encodeURIComponent(alt)}`}
-                    state={{ altTitles }}
-                    onClick={onClose}
-                    className="rounded-full border border-neutral-800 bg-neutral-900/60 px-2.5 py-1 text-xs text-neutral-300 hover:border-neutral-600 hover:text-white"
-                  >
-                    {alt}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {media.genres.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Géneros">
-              {media.genres.map((genre) => (
-                <li
-                  key={genre}
-                  className="rounded-full border border-neutral-800 px-2.5 py-0.5 text-xs text-neutral-300"
+        {altTitles.length > 1 && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold">Buscar con otro título</h3>
+            <div className="flex flex-wrap gap-2">
+              {altTitles.map((alt) => (
+                <Link
+                  key={alt}
+                  to={`/browse/search?q=${encodeURIComponent(alt)}`}
+                  state={{ altTitles }}
+                  onClick={onClose}
+                  className={`${chipClass(false)} max-w-full`}
                 >
-                  {genreLabel(genre)}
+                  <span className="truncate">{alt}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {onSelectMedia && similar.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold">Similares</h3>
+            <ul className="no-scrollbar -mx-5 flex gap-3 overflow-x-auto px-5 pt-1 pb-1">
+              {similar.map((rec) => (
+                <li key={rec.id} className="w-24 shrink-0 sm:w-28">
+                  <DiscoverCard media={rec} showOriginBadge={false} inLibrary={false} onSelect={onSelectMedia} />
                 </li>
               ))}
             </ul>
-          )}
-
-          {description && (
-            <div>
-              <p
-                className={`text-sm leading-relaxed whitespace-pre-line text-neutral-300 ${
-                  expanded || !longDescription ? '' : 'line-clamp-5'
-                }`}
-              >
-                {description}
-              </p>
-              {longDescription && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded((value) => !value)}
-                  className="mt-1 text-sm text-neutral-400 hover:text-white"
-                >
-                  {expanded ? 'Mostrar menos' : 'Mostrar más'}
-                </button>
-              )}
-            </div>
-          )}
-
-          {onSelectMedia && similar.length > 0 && (
-            <div className="space-y-2 border-t border-neutral-900 pt-3">
-              <p className="text-xs font-medium tracking-wide text-neutral-500 uppercase">Similares</p>
-              <ul className="no-scrollbar -mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1">
-                {similar.map((rec) => {
-                  const recTitle = preferredTitle(rec);
-                  return (
-                    <li key={rec.id} className="w-20 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onSelectMedia(rec)}
-                        className="group block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-neutral-200"
-                      >
-                        <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-neutral-900">
-                          {rec.coverImage.large ? (
-                            <img
-                              src={rec.coverImage.large}
-                              alt={`Portada de ${recTitle}`}
-                              loading="lazy"
-                              className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-lg font-semibold text-neutral-700">
-                              {recTitle.slice(0, 1).toUpperCase()}
-                            </div>
-                          )}
-                          {rec.averageScore !== null && (
-                            <span className="absolute top-1 left-1 rounded bg-black/75 px-1 py-0.5 text-[10px] font-medium text-neutral-100 tabular-nums">
-                              ★{rec.averageScore}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 line-clamp-2 text-[11px] leading-tight text-neutral-300">{recTitle}</p>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between border-t border-neutral-900 pt-3">
-            {media.siteUrl ? (
-              <a
-                href={media.siteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-neutral-400 underline hover:text-white"
-              >
-                Ver en AniList ↗
-              </a>
-            ) : (
-              <span />
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-md px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-900 hover:text-white"
-            >
-              Cerrar
-            </button>
           </div>
-        </div>
+        )}
+
+        {media.siteUrl && (
+          <a
+            href={media.siteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`inline-flex items-center gap-1.5 text-sm ${TEXT_LINK}`}
+          >
+            Ver en AniList
+            <Icon name="external" className="size-4" />
+          </a>
+        )}
       </div>
-    </dialog>
+    </Dialog>
   );
 }

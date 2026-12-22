@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
+import { FilterInput } from '../components/controls';
+import { Dialog } from '../components/dialog';
+import { Icon, type IconName } from '../components/icon';
 import { AccountDialog } from '../features/auth/account-dialog';
 import { downloadStatusQueryOptions } from '../features/downloads/download-queries';
 import { AboutServerDocument } from '../graphql/generated/graphql';
@@ -8,84 +11,29 @@ import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
 import { queryKeys } from '../lib/query-keys';
 
-const USER_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={1.8}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    className="size-5 shrink-0"
-  >
-    <circle cx="12" cy="8" r="4" />
-    <path d="M5 20a7 7 0 0 1 14 0" />
-  </svg>
-);
-
 interface NavItem {
   to: string;
   label: string;
-  end: boolean;
-  icon: ReactNode;
+  icon: IconName;
 }
 
-const ICON_CLASS = 'size-5 shrink-0';
-
-const NAV_ITEMS: readonly NavItem[] = [
-  {
-    to: '/',
-    label: 'Inicio',
-    end: true,
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={ICON_CLASS}>
-        <path d="M3 10.5 12 3l9 7.5" />
-        <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-        <path d="M9.5 21v-6h5v6" />
-      </svg>
-    ),
-  },
-  {
-    to: '/library',
-    label: 'Biblioteca',
-    end: false,
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={ICON_CLASS}>
-        <path d="M4 19.5V4.5A1.5 1.5 0 0 1 5.5 3H9a1.5 1.5 0 0 1 1.5 1.5v15" />
-        <path d="M10.5 6.5A1.5 1.5 0 0 1 12 5h2.5A1.5 1.5 0 0 1 16 6.5v13" />
-        <path d="m16.5 5.5 3.6 13.5" />
-        <path d="M3 19.5h18" />
-      </svg>
-    ),
-  },
-  {
-    to: '/browse',
-    label: 'Explorar',
-    end: false,
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={ICON_CLASS}>
-        <circle cx="11" cy="11" r="7" />
-        <path d="m20 20-3.5-3.5" />
-      </svg>
-    ),
-  },
-  {
-    to: '/extensions',
-    label: 'Extensiones',
-    end: false,
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={ICON_CLASS}>
-        <path d="M14.5 3.5a2 2 0 1 1 4 0V6h2a1 1 0 0 1 1 1v4h-2a2 2 0 1 0 0 4h2v4a1 1 0 0 1-1 1h-4v-2a2 2 0 1 0-4 0v2H6a1 1 0 0 1-1-1v-4h2a2 2 0 1 0 0-4H5V7a1 1 0 0 1 1-1h8.5V3.5Z" />
-      </svg>
-    ),
-  },
+const MAIN_ITEMS: readonly NavItem[] = [
+  { to: '/', label: 'Inicio', icon: 'home' },
+  { to: '/library', label: 'Biblioteca', icon: 'library' },
+  { to: '/browse', label: 'Explorar', icon: 'compass' },
+];
+const DOWNLOADS: NavItem = { to: '/downloads', label: 'Descargas', icon: 'download' };
+const OTHER_ITEMS: readonly NavItem[] = [
+  { to: '/history', label: 'Historial', icon: 'history' },
+  { to: '/tracking', label: 'Seguimiento', icon: 'tracking' },
+  { to: '/extensions', label: 'Extensiones', icon: 'puzzle' },
 ];
 
 export function AppLayout() {
   const [accountOpen, setAccountOpen] = useState(false);
-  const accessToken = useAuthStore((state) => state.accessToken);
-  const hasSession = accessToken !== null;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  const hasSession = useAuthStore((state) => state.accessToken !== null);
   const downloads = useQuery(downloadStatusQueryOptions());
   const queueCount = downloads.data?.queue.length ?? 0;
   const about = useQuery({
@@ -93,120 +41,175 @@ export function AppLayout() {
     queryFn: ({ signal }) => execute(AboutServerDocument, undefined, { signal }),
     staleTime: Infinity,
   });
+  const serverLabel = about.isError
+    ? 'Sin conexión con Suwayomi'
+    : about.data && `${about.data.aboutServer.name} ${about.data.aboutServer.version}`;
+  const inMenu = OTHER_ITEMS.some((item) => pathname.startsWith(item.to));
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header
-        className="sticky top-0 z-10 hidden border-b border-[#262638] bg-[#161621]/92 backdrop-blur sm:block"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
-      >
-        <nav className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2">
-          <NavLink to="/" end className="mr-4 inline-flex items-center gap-2 font-semibold tracking-tight text-white">
-            <img src="/icon.svg" alt="" className="size-7 rounded-lg" />
-            <span>Lector</span>
-          </NavLink>
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `rounded-md px-3 py-1.5 text-sm transition-colors ${
-                  isActive ? 'bg-indigo-500/20 text-indigo-300' : 'text-neutral-400 hover:bg-[#202030] hover:text-white'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
+    <div className="min-h-dvh sm:pl-20 lg:pl-60">
+      <ScrollRestoration />
+
+      <aside className="no-scrollbar fixed inset-y-0 left-0 z-20 hidden w-20 flex-col overflow-y-auto border-r border-line bg-ground px-2 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 sm:flex lg:w-60 lg:px-3">
+        <Link to="/" className="mb-4 flex h-11 items-center justify-center gap-3 rounded-lg lg:justify-start lg:px-2">
+          <img src="/icon.svg" alt="" className="size-9" />
+          <span className="hidden text-xl font-extrabold tracking-tight lg:block">Lector</span>
+        </Link>
+        <SidebarSearch />
+        <nav aria-label="Navegación principal" className="flex flex-col gap-1">
+          {MAIN_ITEMS.map((item) => (
+            <SidebarLink key={item.to} item={item} />
           ))}
-          <NavLink
-            to="/downloads"
-            className={({ isActive }) =>
-              `inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
-                isActive ? 'bg-indigo-500/20 text-indigo-300' : 'text-neutral-400 hover:bg-[#202030] hover:text-white'
-              }`
-            }
-          >
-            <span>Descargas</span>
-            {queueCount > 0 && (
-              <span className="rounded-full bg-indigo-500 px-1.5 text-[11px] font-semibold text-white tabular-nums">
-                {queueCount}
-              </span>
-            )}
-          </NavLink>
+          <hr className="mx-3 my-2 border-line" />
+          <SidebarLink item={DOWNLOADS} badge={queueCount} />
+          {OTHER_ITEMS.map((item) => (
+            <SidebarLink key={item.to} item={item} />
+          ))}
+        </nav>
+        <div className="mt-auto pt-4">
           {hasSession && (
-            <button
-              type="button"
-              onClick={() => setAccountOpen(true)}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-neutral-400 transition-colors hover:bg-[#202030] hover:text-white"
-            >
-              {USER_ICON}
-              <span>Mi cuenta</span>
+            <button type="button" onClick={() => setAccountOpen(true)} className={`w-full ${sidebarItemClass(false)}`}>
+              <Icon name="user" />
+              Mi cuenta
             </button>
           )}
-        </nav>
-      </header>
+          {serverLabel && <p className="hidden px-3 pt-3 text-[0.6875rem] text-faint lg:block">{serverLabel}</p>}
+        </div>
+      </aside>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-6 sm:pt-6">
+      <main className="mx-auto w-full max-w-[112rem] px-[var(--gutter)] pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pt-8 sm:pb-16">
         <Outlet />
       </main>
 
-      <footer className="px-4 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] text-center text-xs text-neutral-600 sm:pb-3">
-        {about.isSuccess && `${about.data.aboutServer.name} ${about.data.aboutServer.version}`}
-        {about.isError && 'Sin conexión con Suwayomi'}
-        {hasSession && (
-          <>
-            <span className="mx-2 text-neutral-800" aria-hidden="true">
-              ·
-            </span>
-            <button
-              type="button"
-              onClick={() => setAccountOpen(true)}
-              className="underline hover:text-neutral-300"
-            >
-              Mi cuenta
-            </button>
-          </>
-        )}
-      </footer>
-
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#262638] bg-[#161621]/95 backdrop-blur sm:hidden"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-ground/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg sm:hidden"
       >
-        <div className={`grid ${hasSession ? 'grid-cols-5' : 'grid-cols-4'}`}>
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 ${
-                  hasSession ? 'text-[10px]' : 'text-[11px]'
-                } font-medium transition-colors ${
-                  isActive ? 'text-indigo-400' : 'text-neutral-400 active:text-neutral-200'
-                }`
-              }
-            >
-              {item.icon}
-              <span className="truncate">{item.label}</span>
-            </NavLink>
-          ))}
-          {hasSession && (
-            <button
-              type="button"
-              onClick={() => setAccountOpen(true)}
-              className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-medium text-neutral-400 transition-colors active:text-neutral-200"
-            >
-              {USER_ICON}
-              <span className="truncate">Cuenta</span>
-            </button>
-          )}
-        </div>
+        {[...MAIN_ITEMS, DOWNLOADS].map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => tabClass(isActive)}>
+            {({ isActive }) => (
+              <TabContent icon={item.icon} active={isActive} badge={item === DOWNLOADS ? queueCount : 0}>
+                {item.label}
+              </TabContent>
+            )}
+          </NavLink>
+        ))}
+        <button type="button" onClick={() => setMenuOpen(true)} className={tabClass(inMenu)}>
+          <TabContent icon="menu" active={inMenu}>
+            Más
+          </TabContent>
+        </button>
       </nav>
 
-      {accountOpen && <AccountDialog open onClose={() => setAccountOpen(false)} />}
+      {menuOpen && (
+        <Dialog title="Más" onClose={() => setMenuOpen(false)}>
+          <ul className="-mx-2">
+            {OTHER_ITEMS.map((item) => (
+              <li key={item.to}>
+                <Link to={item.to} onClick={() => setMenuOpen(false)} className={MENU_ROW}>
+                  <Icon name={item.icon} className="size-5.5 text-accent-text" />
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+            {hasSession && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setAccountOpen(true);
+                  }}
+                  className={MENU_ROW}
+                >
+                  <Icon name="user" className="size-5.5 text-accent-text" />
+                  Mi cuenta
+                </button>
+              </li>
+            )}
+          </ul>
+          {serverLabel && <p className="pt-3 text-xs text-faint">{serverLabel}</p>}
+        </Dialog>
+      )}
+      {accountOpen && <AccountDialog onClose={() => setAccountOpen(false)} />}
     </div>
+  );
+}
+
+const MENU_ROW =
+  'flex h-13 w-full items-center gap-4 rounded-xl px-2 text-left text-base font-semibold transition-colors active:bg-raised';
+
+function sidebarItemClass(active: boolean): string {
+  return `relative flex flex-col items-center justify-center gap-1 rounded-[0.625rem] py-2.5 text-[0.6875rem] font-semibold transition-colors duration-150 lg:h-11 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-3 lg:py-0 lg:text-sm ${
+    active ? 'bg-raised text-fg [&>svg]:text-accent-text' : 'text-muted hover:bg-surface hover:text-fg'
+  }`;
+}
+
+function SidebarLink({ item, badge = 0 }: { item: NavItem; badge?: number }) {
+  return (
+    <NavLink to={item.to} end={item.to === '/'} className={({ isActive }) => sidebarItemClass(isActive)}>
+      <Icon name={item.icon} />
+      {item.label}
+      {badge > 0 && (
+        <span className="absolute top-1.5 right-3 rounded-full bg-obi px-1.5 text-[0.6875rem] font-bold text-ground tabular-nums lg:static lg:ml-auto">
+          {badge}
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
+/** Wide screens only: elsewhere Inicio and Explorar have their own search box. */
+function SidebarSearch() {
+  const navigate = useNavigate();
+  const [value, setValue] = useState('');
+  return (
+    <form
+      role="search"
+      className="mb-4 hidden lg:block"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const query = value.trim();
+        if (query) void navigate(`/browse/search?q=${encodeURIComponent(query)}`);
+      }}
+    >
+      <FilterInput placeholder="Buscar manga" value={value} onChange={(event) => setValue(event.target.value)} />
+    </form>
+  );
+}
+
+function tabClass(active: boolean): string {
+  return `flex min-h-15 min-w-0 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold transition-colors ${
+    active ? 'text-fg' : 'text-faint active:text-soft'
+  }`;
+}
+
+function TabContent({
+  icon,
+  active,
+  badge = 0,
+  children,
+}: {
+  icon: IconName;
+  active: boolean;
+  badge?: number;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <span
+        className={`relative flex h-7 w-13 items-center justify-center rounded-full transition-colors duration-200 ${
+          active ? 'bg-accent/30 text-accent-text' : ''
+        }`}
+      >
+        <Icon name={icon} className="size-5.5" />
+        {badge > 0 && (
+          <span className="absolute -top-1 right-1 rounded-full bg-obi px-1.25 text-[0.625rem] font-bold text-ground tabular-nums">
+            {badge}
+          </span>
+        )}
+      </span>
+      <span className="truncate">{children}</span>
+    </>
   );
 }

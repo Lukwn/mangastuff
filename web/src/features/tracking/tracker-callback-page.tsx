@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { LoadingText } from '../../components/feedback';
 import { LoginTrackerOAuthDocument } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
@@ -35,5 +36,9 @@ export function TrackerCallbackPage() {
       });
   }, [navigate, queryClient]);
 
-  return <p className="py-16 text-center text-sm text-neutral-400">Conectando tu cuenta…</p>;
+  return (
+    <div className="flex justify-center py-20">
+      <LoadingText>Conectando tu cuenta…</LoadingText>
+    </div>
+  );
 }

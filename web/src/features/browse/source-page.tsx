@@ -1,6 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { Segmented, type SegmentOption } from '../../components/controls';
+import { CoverGridSkeleton, EmptyState, LoadMore } from '../../components/feedback';
+import { Icon } from '../../components/icon';
+import { BackLink } from '../../components/page-header';
+import { COVER_GRID, TEXT_LINK, buttonClass } from '../../components/styles';
 import type { FetchSourceMangaType, FilterChangeInput } from '../../graphql/generated/graphql';
 import { BrowseMangaCard } from './browse-manga-card';
 import { sourceCatalogQueryOptions, sourceFiltersQueryOptions, sourcesQueryOptions } from './browse-queries';
@@ -11,8 +16,6 @@ import { SourceFiltersDialog } from './source-filters-dialog';
 import { SourceIcon } from './source-icon';
 import { dedupeById, languageLabel } from './source-utils';
 
-const GRID =
-  'grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-3 sm:gap-y-5';
 /** Start loading the next page this far before the end of the grid. */
 const LOAD_MORE_MARGIN = '800px';
 
@@ -86,63 +89,54 @@ function SourceCatalog({ sourceId }: { sourceId: string }) {
 
   if (sources.isSuccess && !source) {
     return (
-      <div className="space-y-3 py-16 text-center text-sm text-neutral-400">
-        <p>Esta fuente no está instalada.</p>
-        <Link to="/browse" className="text-neutral-100 underline">
+      <EmptyState icon="puzzle" title="Esta fuente no está instalada">
+        <Link to="/browse" className={buttonClass()}>
           Volver a Explorar
         </Link>
-      </div>
+      </EmptyState>
     );
   }
 
-  return (
-    <section className="space-y-5">
-      <Link to="/browse" className="text-sm text-neutral-400 hover:text-white">
-        ← Explorar
-      </Link>
-      {source && (
-        <div className="flex items-center gap-3">
-          <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size="size-12" />
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{source.displayName}</h1>
-            <p className="text-sm text-neutral-500">{languageLabel(source.lang)}</p>
-          </div>
-        </div>
-      )}
+  const tabs: SegmentOption<Mode>[] = [{ value: 'populares', label: 'Populares' }];
+  if (source?.supportsLatest) tabs.push({ value: 'recientes', label: 'Recientes' });
 
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <div role="tablist" aria-label="Catálogo" className="flex gap-1 rounded-lg bg-neutral-900 p-1 text-sm">
-          <Tab
-            selected={!hasSearchOrFilters && type === 'POPULAR'}
-            onClick={() => {
+  return (
+    <section className="space-y-6">
+      <div>
+        <BackLink to="/browse">Explorar</BackLink>
+        {source && (
+          <div className="mt-2 flex items-center gap-4">
+            <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size="size-14 sm:size-16" />
+            <div className="min-w-0">
+              <h1 className="truncate text-[1.75rem] leading-tight font-extrabold tracking-tight sm:text-4xl">
+                {source.displayName}
+              </h1>
+              <p className="text-sm text-muted">{languageLabel(source.lang)}</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="max-sm:flex-1">
+          <Segmented
+            tabs
+            label="Catálogo"
+            options={tabs}
+            value={hasSearchOrFilters ? null : type === 'LATEST' ? 'recientes' : 'populares'}
+            onChange={(value) => {
               setAppliedFilters([]);
-              setParams({ modo: 'populares' });
+              setParams({ modo: value });
             }}
-          >
-            Populares
-          </Tab>
-          {source?.supportsLatest && (
-            <Tab
-              selected={!hasSearchOrFilters && type === 'LATEST'}
-              onClick={() => {
-                setAppliedFilters([]);
-                setParams({ modo: 'recientes' });
-              }}
-            >
-              Recientes
-            </Tab>
-          )}
+          />
         </div>
         {supportsFilters && (
           <button
             type="button"
             onClick={() => setFiltersOpen(true)}
-            className={`rounded-md border px-3 py-2 text-sm transition-colors ${
-              activeFilterCount > 0
-                ? 'border-neutral-200 bg-neutral-100 font-medium text-black'
-                : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
-            }`}
+            className={buttonClass(activeFilterCount > 0 ? 'primary' : 'secondary')}
           >
+            <Icon name="tune" className="size-4.5" />
             Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
           </button>
         )}
@@ -156,84 +150,58 @@ function SourceCatalog({ sourceId }: { sourceId: string }) {
         </div>
       </div>
 
-      {(query || activeFilterCount > 0) && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-400">
-          {query && <span>Resultados de «{query}»</span>}
-          {query && activeFilterCount > 0 && <span aria-hidden="true">·</span>}
-          {activeFilterCount > 0 && (
-            <span>
-              {activeFilterCount} {activeFilterCount === 1 ? 'filtro activo' : 'filtros activos'}
-            </span>
-          )}
-          <span aria-hidden="true">·</span>
+      {hasSearchOrFilters && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+          {[
+            query && `Resultados de «${query}»`,
+            activeFilterCount > 0 &&
+              `${activeFilterCount} ${activeFilterCount === 1 ? 'filtro activo' : 'filtros activos'}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           <button
             type="button"
             onClick={() => {
               setAppliedFilters([]);
               setParams({ modo: mode });
             }}
-            className="text-neutral-100 underline"
+            className={TEXT_LINK}
           >
-            quitar todo
+            Quitar todo
           </button>
         </p>
       )}
 
       {catalog.isError && mangas.length === 0 ? (
-        <div className="space-y-3 py-12 text-center text-sm text-neutral-400">
-          <p>La fuente no respondió.</p>
-          <p className="text-xs text-neutral-600">{catalog.error.message}</p>
-          <button
-            type="button"
-            onClick={() => void catalog.refetch()}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
-          >
+        <EmptyState icon="alert" title="La fuente no respondió" detail={catalog.error.message}>
+          <button type="button" onClick={() => void catalog.refetch()} className={buttonClass()}>
             Reintentar
           </button>
-        </div>
+        </EmptyState>
       ) : catalog.isPending ? (
-        <div className={GRID} aria-busy="true" aria-label="Cargando catálogo">
-          {Array.from({ length: 12 }, (_, index) => (
-            <div key={index} className="space-y-2">
-              <div className="aspect-[2/3] animate-pulse rounded-lg bg-neutral-900" />
-              <div className="h-3 w-3/4 animate-pulse rounded bg-neutral-900" />
-            </div>
-          ))}
-        </div>
+        <CoverGridSkeleton label="Cargando catálogo" />
       ) : mangas.length === 0 ? (
-        <p className="py-12 text-center text-sm text-neutral-500">Sin resultados.</p>
+        <EmptyState icon="search" title="Sin resultados" />
       ) : (
         <>
-          <div className={GRID}>
+          <div className={COVER_GRID}>
             {mangas.map((manga) => (
               <BrowseMangaCard key={manga.id} manga={manga} />
             ))}
           </div>
-          <div ref={sentinelRef} className="flex justify-center py-6 text-sm text-neutral-500">
-            {catalog.isFetchNextPageError ? (
-              <button
-                type="button"
-                onClick={() => void fetchNextPage()}
-                className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
-              >
-                Error al cargar más · Reintentar
-              </button>
-            ) : isFetchingNextPage ? (
-              'Cargando más…'
-            ) : hasNextPage ? (
-              <button type="button" onClick={() => void fetchNextPage()} className="underline hover:text-white">
-                Cargar más
-              </button>
-            ) : (
-              'No hay más resultados.'
-            )}
+          <div ref={sentinelRef} className="flex justify-center py-6">
+            <LoadMore
+              hasNextPage={hasNextPage}
+              isFetching={isFetchingNextPage}
+              isError={catalog.isFetchNextPageError}
+              onLoad={() => void fetchNextPage()}
+            />
           </div>
         </>
       )}
 
       {filtersOpen && (
         <SourceFiltersDialog
-          open
           filters={filterDefs}
           initialChanges={appliedFilters}
           onApply={(changes) => {
@@ -244,21 +212,5 @@ function SourceCatalog({ sourceId }: { sourceId: string }) {
         />
       )}
     </section>
-  );
-}
-
-function Tab({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      onClick={onClick}
-      className={`rounded-md px-3 py-1.5 transition-colors ${
-        selected ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-white'
-      }`}
-    >
-      {children}
-    </button>
   );
 }

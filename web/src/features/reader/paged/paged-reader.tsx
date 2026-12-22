@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { LoadingText } from '../../../components/feedback';
+import { buttonClass } from '../../../components/styles';
 import type { ImageSize } from '../image-preloader';
 import { type PagedFitMode, READER_BACKGROUND_CLASS, useReaderSettings } from '../reader-settings';
 import type { ReaderViewHandle, StepDelta, StepOptions } from '../reader-view';
@@ -227,24 +229,26 @@ export function PagedReader({
       ) : null}
 
       {targetFailed !== undefined ? (
-        <div className="fixed inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 text-sm text-neutral-400">
+        <div className="fixed inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 text-sm text-muted">
           <p>No se pudo cargar la página {targetFailed + 1}</p>
           <button
             type="button"
             onClick={() => retry(pages[targetFailed] ?? '')}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
+            className={buttonClass()}
           >
             Reintentar
           </button>
         </div>
       ) : loading && shown === null ? (
-        <p className="fixed inset-0 flex items-center justify-center text-sm text-neutral-500">Cargando página…</p>
+        <div className="fixed inset-0 flex items-center justify-center">
+          <LoadingText>Cargando página…</LoadingText>
+        </div>
       ) : loading ? (
         // Only appears if loading takes noticeably long (delayed fade-in).
         <div
           role="status"
           aria-label="Cargando página"
-          className="pointer-events-none fixed top-1/2 left-1/2 size-10 -translate-1/2 animate-spin rounded-full border-2 border-neutral-600 border-t-neutral-100 opacity-100 transition-opacity delay-150 starting:opacity-0"
+          className="pointer-events-none fixed top-1/2 left-1/2 size-10 -translate-1/2 animate-spin rounded-full border-2 border-white/20 border-t-accent-text opacity-100 transition-opacity delay-150 starting:opacity-0"
         />
       ) : null}
     </div>

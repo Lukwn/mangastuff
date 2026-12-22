@@ -1,36 +1,41 @@
 import { memo } from 'react';
 import { Link } from 'react-router';
-import { MangaCover } from '../../components/manga-cover';
+import { Icon } from '../../components/icon';
+import { CoverTab, MangaCover } from '../../components/manga-cover';
+import { markCover } from '../../lib/view-transition';
 import type { LibraryManga } from './library-utils';
 
 /** Library grid cell: cover, title, unread badge and a "continue reading" shortcut. */
-export const MangaCard = memo(function MangaCard({ manga }: { manga: LibraryManga }) {
+export const MangaCard = memo(function MangaCard({
+  manga,
+  note,
+}: {
+  manga: LibraryManga;
+  /** Line under the title. */
+  note?: string | undefined;
+}) {
   const continueChapter = manga.firstUnreadChapter;
 
   return (
     <article className="group relative" data-testid="manga-card">
-      <Link to={`/manga/${manga.id}`} className="block rounded-lg focus-visible:outline-2 focus-visible:outline-neutral-200">
+      <Link to={`/manga/${manga.id}`} onClick={markCover} viewTransition className="block rounded-cover">
         <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl}>
           {manga.unreadCount > 0 && (
-            <span
-              className="absolute top-1.5 left-1.5 rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs font-semibold text-black tabular-nums"
-              title={`${manga.unreadCount} capítulos sin leer`}
-            >
+            <CoverTab tone="obi" title={`${manga.unreadCount} capítulos sin leer`}>
               {manga.unreadCount}
-            </span>
+            </CoverTab>
           )}
           {manga.downloadCount > 0 && (
-            <span
-              className="absolute top-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-xs text-neutral-200 tabular-nums"
-              title={`${manga.downloadCount} capítulos descargados`}
-            >
-              ↓{manga.downloadCount}
-            </span>
+            <CoverTab side="right" title={`${manga.downloadCount} capítulos descargados`}>
+              <Icon name="download" className="size-3.5" />
+              {manga.downloadCount}
+            </CoverTab>
           )}
         </MangaCover>
-        <h2 className="mt-1.5 line-clamp-2 text-sm leading-snug text-neutral-200" title={manga.title}>
+        <h3 className="mt-2.5 line-clamp-2 text-[0.8125rem] leading-snug font-semibold text-soft transition-colors group-hover:text-fg sm:text-sm">
           {manga.title}
-        </h2>
+        </h3>
+        {note && <p className="mt-0.5 truncate text-xs text-faint">{note}</p>}
       </Link>
       {continueChapter && (
         // Overlay matching the cover box: the button sits on the cover's bottom-right
@@ -40,11 +45,9 @@ export const MangaCard = memo(function MangaCard({ manga }: { manga: LibraryMang
             to={`/manga/${manga.id}/chapter/${continueChapter.id}`}
             aria-label={`Continuar ${manga.title}`}
             title="Continuar leyendo"
-            className="pointer-events-auto absolute right-1.5 bottom-1.5 flex size-9 items-center justify-center rounded-full bg-black/75 text-neutral-100 backdrop-blur transition-opacity hover:bg-neutral-100 hover:text-black sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+            className="pointer-events-auto absolute right-2 bottom-2 z-1 flex size-9 items-center justify-center rounded-full bg-ground/85 text-fg transition-[opacity,background-color,translate] duration-200 hover:bg-accent pointer-fine:size-10 pointer-fine:translate-y-1 pointer-fine:opacity-0 pointer-fine:group-hover:translate-y-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:translate-y-0 pointer-fine:focus-visible:opacity-100"
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true" className="ml-0.5 size-3.5 fill-current">
-              <path d="M3 1.5v13l11-6.5z" />
-            </svg>
+            <Icon name="play" filled className="ml-0.5 size-4" />
           </Link>
         </div>
       )}

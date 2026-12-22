@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { Dialog } from '../../components/dialog';
+import { Icon, type IconName } from '../../components/icon';
+import { buttonClass, iconButtonClass } from '../../components/styles';
 import type {
   FilterChangeInput,
   FilterLeafFieldsFragment,
@@ -22,44 +25,27 @@ function nextTriState(current: TriState): TriState {
   return 'IGNORE';
 }
 
-function triStateBadge(state: TriState): { symbol: string; classes: string } {
-  if (state === 'INCLUDE') {
-    return { symbol: '+', classes: 'border-emerald-700 bg-emerald-950/70 text-emerald-300' };
-  }
-  if (state === 'EXCLUDE') {
-    return { symbol: '−', classes: 'border-red-800 bg-red-950/70 text-red-300' };
-  }
-  return { symbol: '·', classes: 'border-neutral-800 bg-black text-neutral-600' };
-}
+const TRI_STATE: Record<TriState, { icon: IconName | null; label: string; className: string }> = {
+  IGNORE: { icon: null, label: '', className: 'border-edge' },
+  INCLUDE: { icon: 'plus', label: 'Incluir', className: 'border-ok bg-ok text-ground' },
+  EXCLUDE: { icon: 'close', label: 'Excluir', className: 'border-danger bg-danger text-ground' },
+};
 
 interface SourceFiltersDialogProps {
-  open: boolean;
   filters: readonly SourceFilter[];
   initialChanges: readonly FilterChangeInput[];
   onApply: (changes: FilterChangeInput[]) => void;
   onClose: () => void;
 }
 
-/**
- * Native <dialog> (bottom sheet on mobile, centered modal on desktop) rendering
- * the dynamic filter schema declared by a Suwayomi source extension.
- */
+/** The filters a source extension declares, whatever they are. */
 export function SourceFiltersDialog({
-  open,
   filters,
   initialChanges,
   onApply,
   onClose,
 }: SourceFiltersDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<FilterDraftState>(() => hydrateStateFromChanges(filters, initialChanges));
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
 
   const setLeaf = (key: string, value: FilterLeafValue) => {
     setDraft((prev) => ({ values: { ...prev.values, [key]: value } }));
@@ -73,101 +59,76 @@ export function SourceFiltersDialog({
     }, 0);
 
   return (
-    <dialog
-      ref={dialogRef}
+    <Dialog
+      title="Filtros de la fuente"
+      width="32rem"
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
-      }}
-      aria-labelledby="source-filters-title"
-      className="m-0 mt-auto w-full max-w-none overflow-hidden rounded-t-2xl rounded-b-none border border-x-0 border-b-0 border-neutral-800 bg-neutral-950 p-0 pb-[env(safe-area-inset-bottom)] text-neutral-100 backdrop:bg-black/75 sm:m-auto sm:w-[min(30rem,calc(100vw-2rem))] sm:rounded-xl sm:border sm:pb-0"
-    >
-      <div className="flex max-h-[82dvh] flex-col">
-        <div className="flex items-center justify-between border-b border-neutral-900 px-5 py-3.5">
-          <h2 id="source-filters-title" className="text-lg font-semibold">
-            Filtros de la fuente
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="flex size-9 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-900 hover:text-white"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
-          {filters.map((filter, position) => {
-            if (filter.__typename === 'GroupFilter') {
-              const activeCount = countGroupChanges(position, filter.filters);
-              return (
-                <details
-                  key={`${position}-${filter.name}`}
-                  open={activeCount > 0}
-                  className="group rounded-lg border border-neutral-900"
-                >
-                  <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium select-none">
-                    <span aria-hidden="true" className="text-neutral-500 transition-transform group-open:rotate-90">
-                      ›
-                    </span>
-                    <span className="flex-1">{filter.name}</span>
-                    {activeCount > 0 && (
-                      <span className="rounded-full bg-neutral-100 px-1.5 text-[11px] font-semibold text-black tabular-nums">
-                        {activeCount}
-                      </span>
-                    )}
-                  </summary>
-                  <div className="space-y-2 border-t border-neutral-900 px-3 py-2.5">
-                    {filter.filters.map((child, childPosition) => (
-                      <LeafFilterControl
-                        key={`${position}:${childPosition}`}
-                        filter={child}
-                        value={draft.values[filterKey(position, childPosition)]}
-                        onChange={(value) => setLeaf(filterKey(position, childPosition), value)}
-                      />
-                    ))}
-                  </div>
-                </details>
-              );
-            }
-
-            return (
-              <LeafFilterControl
-                key={`${position}-${filter.name}`}
-                filter={filter}
-                value={draft.values[filterKey(position)]}
-                onChange={(value) => setLeaf(filterKey(position), value)}
-              />
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-2 border-t border-neutral-900 px-5 py-3">
+      footer={
+        <>
           <button
             type="button"
             onClick={() => setDraft(createInitialFilterState(filters))}
-            className="mr-auto rounded-md px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-900 hover:text-white"
+            className={buttonClass('ghost', 'md', '-ml-3 mr-auto px-3')}
           >
             Restablecer
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-3 py-2 text-sm text-neutral-300 hover:bg-neutral-900 hover:text-white"
-          >
+          <button type="button" onClick={onClose} className={buttonClass('ghost', 'md', 'px-3')}>
             Cancelar
           </button>
           <button
             type="button"
             onClick={() => onApply(buildFilterChanges(filters, draft))}
-            className="rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white"
+            className={buttonClass('primary')}
           >
             Aplicar
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {filters.map((filter, position) => {
+          if (filter.__typename === 'GroupFilter') {
+            const activeCount = countGroupChanges(position, filter.filters);
+            return (
+              <details
+                key={`${position}-${filter.name}`}
+                open={activeCount > 0}
+                className="group/fold rounded-xl bg-raised/60"
+              >
+                <summary className="flex min-h-12 list-none items-center gap-2.5 rounded-xl px-4 text-sm font-semibold select-none">
+                  <span className="flex-1">{filter.name}</span>
+                  {activeCount > 0 && (
+                    <span className="rounded-full bg-accent px-2 text-xs font-bold text-white tabular-nums">
+                      {activeCount}
+                    </span>
+                  )}
+                  <Icon name="down" className="size-4.5 text-faint transition-transform duration-200 group-open/fold:rotate-180" />
+                </summary>
+                <div className="space-y-1 px-2.5 pb-3">
+                  {filter.filters.map((child, childPosition) => (
+                    <LeafFilterControl
+                      key={`${position}:${childPosition}`}
+                      filter={child}
+                      value={draft.values[filterKey(position, childPosition)]}
+                      onChange={(value) => setLeaf(filterKey(position, childPosition), value)}
+                    />
+                  ))}
+                </div>
+              </details>
+            );
+          }
+
+          return (
+            <LeafFilterControl
+              key={`${position}-${filter.name}`}
+              filter={filter}
+              value={draft.values[filterKey(position)]}
+              onChange={(value) => setLeaf(filterKey(position), value)}
+            />
+          );
+        })}
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -184,52 +145,50 @@ function LeafFilterControl({
     case 'GroupFilter':
       return null;
     case 'HeaderFilter':
-      return <p className="pt-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{filter.name}</p>;
+      return <p className="pt-2 text-sm font-bold">{filter.name}</p>;
     case 'SeparatorFilter':
-      return <hr className="border-neutral-900" />;
+      return <hr className="border-line" />;
     case 'CheckBoxFilter':
       return (
-        <label className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-1.5 text-sm hover:bg-neutral-900/60">
+        <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-1.5 text-sm hover:bg-hover/60">
           <input
             type="checkbox"
             checked={typeof value === 'boolean' ? value : filter.defaultBool}
             onChange={(event) => onChange(event.target.checked)}
-            className="size-4 accent-neutral-200"
+            className="checkbox"
           />
-          <span className="text-neutral-200">{filter.name}</span>
+          <span className="font-medium">{filter.name}</span>
         </label>
       );
     case 'TriStateFilter': {
       const state: TriState =
         value === 'INCLUDE' || value === 'EXCLUDE' || value === 'IGNORE' ? value : filter.defaultTriState;
-      const badge = triStateBadge(state);
+      const look = TRI_STATE[state];
       return (
         <button
           type="button"
           onClick={() => onChange(nextTriState(state))}
-          className="flex w-full items-center gap-3 rounded-md px-1 py-1.5 text-left text-sm hover:bg-neutral-900/60"
+          className="flex min-h-10 w-full items-center gap-3 rounded-lg px-1.5 text-left text-sm hover:bg-hover/60"
         >
           <span
             aria-hidden="true"
-            className={`flex size-5 shrink-0 items-center justify-center rounded border text-xs font-bold ${badge.classes}`}
+            className={`flex size-5 shrink-0 items-center justify-center rounded-md border-[1.5px] ${look.className}`}
           >
-            {badge.symbol}
+            {look.icon && <Icon name={look.icon} className="size-3.5" />}
           </span>
-          <span className="flex-1 text-neutral-200">{filter.name}</span>
-          <span className="text-xs text-neutral-500">
-            {state === 'INCLUDE' ? 'Incluir' : state === 'EXCLUDE' ? 'Excluir' : ''}
-          </span>
+          <span className="flex-1 font-medium">{filter.name}</span>
+          <span className="text-xs text-muted">{look.label}</span>
         </button>
       );
     }
     case 'SelectFilter':
       return (
-        <label className="block space-y-1">
-          <span className="text-xs text-neutral-400">{filter.name}</span>
+        <label className="block space-y-1.5 px-1.5">
+          <span className="text-[0.8125rem] font-medium text-muted">{filter.name}</span>
           <select
             value={typeof value === 'number' ? value : filter.defaultSelect}
             onChange={(event) => onChange(Number(event.target.value))}
-            className="w-full rounded-md border border-neutral-800 bg-black px-2.5 py-2 text-sm text-neutral-100"
+            className="field select"
           >
             {filter.values.map((option, index) => (
               <option key={`${index}-${option}`} value={index}>
@@ -247,13 +206,13 @@ function LeafFilterControl({
             ? { index: filter.defaultSort.index, ascending: filter.defaultSort.ascending }
             : { index: 0, ascending: false };
       return (
-        <div className="space-y-1">
-          <span className="block text-xs text-neutral-400">{filter.name}</span>
+        <div className="space-y-1.5 px-1.5">
+          <span className="block text-[0.8125rem] font-medium text-muted">{filter.name}</span>
           <div className="flex items-center gap-1.5">
             <select
               value={current.index}
               onChange={(event) => onChange({ index: Number(event.target.value), ascending: current.ascending })}
-              className="min-w-0 flex-1 rounded-md border border-neutral-800 bg-black px-2.5 py-2 text-sm text-neutral-100"
+              className="field select"
             >
               {filter.values.map((option, index) => (
                 <option key={`${index}-${option}`} value={index}>
@@ -266,9 +225,9 @@ function LeafFilterControl({
               onClick={() => onChange({ index: current.index, ascending: !current.ascending })}
               aria-label={current.ascending ? 'Orden ascendente' : 'Orden descendente'}
               title={current.ascending ? 'Ascendente' : 'Descendente'}
-              className="shrink-0 rounded-md border border-neutral-800 px-3 py-2 text-sm text-neutral-300 hover:text-white"
+              className={iconButtonClass('secondary')}
             >
-              {current.ascending ? '↑' : '↓'}
+              <Icon name={current.ascending ? 'arrowUp' : 'arrowDown'} className="size-4.5" />
             </button>
           </div>
         </div>
@@ -276,13 +235,13 @@ function LeafFilterControl({
     }
     case 'TextFilter':
       return (
-        <label className="block space-y-1">
-          <span className="text-xs text-neutral-400">{filter.name}</span>
+        <label className="block space-y-1.5 px-1.5">
+          <span className="text-[0.8125rem] font-medium text-muted">{filter.name}</span>
           <input
             type="text"
             value={typeof value === 'string' ? value : filter.defaultText}
             onChange={(event) => onChange(event.target.value)}
-            className="w-full rounded-md border border-neutral-800 bg-black px-2.5 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none"
+            className="field"
           />
         </label>
       );

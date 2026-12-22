@@ -12,6 +12,7 @@ export const queryKeys = {
   discoverBrowse: (origin: string, genresKey: string, tagsKey: string, status: string, sort: string) =>
     ['discoverBrowse', origin, genresKey, tagsKey, status, sort] as const,
   mediaRecommendations: (mediaId: number) => ['mediaRecommendations', mediaId] as const,
+  mediaArt: (mediaId: number) => ['mediaArt', mediaId] as const,
   /** Recommendations computed from the mangas that weigh most (`seedsKey`). */
   personalRecommendations: (seedsKey: string) => ['personalRecommendations', seedsKey] as const,
   aniListId: (mangaId: number) => ['aniListId', mangaId] as const,

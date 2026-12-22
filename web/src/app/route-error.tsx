@@ -1,4 +1,6 @@
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
+import { EmptyState } from '../components/feedback';
+import { buttonClass } from '../components/styles';
 
 export function RouteError() {
   const error = useRouteError();
@@ -9,12 +11,12 @@ export function RouteError() {
       : 'Error desconocido';
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="text-lg font-medium">Algo ha fallado</p>
-      <p className="max-w-md text-sm text-neutral-400">{message}</p>
-      <Link to="/" className="rounded-md bg-neutral-800 px-4 py-2 text-sm hover:bg-neutral-700">
-        Volver al inicio
-      </Link>
+    <div className="flex min-h-dvh flex-col justify-center">
+      <EmptyState icon="alert" title="Algo ha fallado" detail={message}>
+        <Link to="/" className={buttonClass('primary')}>
+          Volver al inicio
+        </Link>
+      </EmptyState>
     </div>
   );
 }

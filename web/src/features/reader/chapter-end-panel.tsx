@@ -1,4 +1,6 @@
 import { Link } from 'react-router';
+import { Icon } from '../../components/icon';
+import { buttonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 
 interface ChapterEndPanelProps {
@@ -13,20 +15,21 @@ interface ChapterEndPanelProps {
  */
 export function ChapterEndPanel({ mangaId, chapterName, next }: ChapterEndPanelProps) {
   return (
-    <section className="flex min-h-[70dvh] flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="text-sm text-neutral-500">Fin de {chapterName}</p>
+    <section className="flex min-h-[70dvh] flex-col items-center justify-center gap-5 px-6 text-center text-fg">
+      <p className="text-sm text-faint">Fin de {chapterName}</p>
       {next ? (
         <Link
           to={`/manga/${mangaId}/chapter/${next.id}`}
           replace
-          className="rounded-lg bg-neutral-100 px-6 py-3 font-medium text-black hover:bg-white"
+          className={buttonClass('primary', 'lg', 'h-14 px-7 text-base')}
         >
-          Siguiente: {next.name}
+          <span className="truncate">Siguiente: {next.name}</span>
+          <Icon name="right" />
         </Link>
       ) : (
-        <p className="text-neutral-300">No hay más capítulos</p>
+        <p className="text-2xl font-extrabold tracking-tight">No hay más capítulos</p>
       )}
-      <Link to={`/manga/${mangaId}`} className="text-sm text-neutral-500 underline hover:text-neutral-200">
+      <Link to={`/manga/${mangaId}`} className={buttonClass('ghost')}>
         Volver a la ficha
       </Link>
     </section>

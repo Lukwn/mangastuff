@@ -428,6 +428,28 @@ query MediaById($ids: [Int]) {
 }
 `;
 
+const MEDIA_ART_QUERY = `
+query MediaArt($id: Int!) {
+  media: Media(id: $id, type: MANGA) {
+    bannerImage
+    coverImage {
+      extraLarge
+    }
+  }
+}
+`;
+
+export interface MediaArt {
+  bannerImage: string | null;
+  coverImage: { extraLarge: string | null };
+}
+
+/** Large images of one entry. */
+export async function fetchMediaArt(mediaId: number, signal?: AbortSignal): Promise<MediaArt> {
+  const { media } = await anilistRequest<{ media?: MediaArt | null }>(MEDIA_ART_QUERY, { id: mediaId }, signal);
+  return media ?? { bannerImage: null, coverImage: { extraLarge: null } };
+}
+
 /** Up to 50 entries by id, in no particular order. */
 export async function fetchMediaByIds(ids: readonly number[], signal?: AbortSignal): Promise<DiscoverMedia[]> {
   if (ids.length === 0) return [];

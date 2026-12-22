@@ -1,4 +1,5 @@
 import { memo, useCallback } from 'react';
+import { buttonClass } from '../../../components/styles';
 import type { ImageSize, PreloadStatus } from '../image-preloader';
 import type { CascadeWidthMode } from '../reader-settings';
 
@@ -58,19 +59,19 @@ export const CascadePage = memo(function CascadePage({
         />
       )}
       {inWindow && status === 'error' && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-neutral-400">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-muted">
           <p>No se pudo cargar la página {index + 1}</p>
           <button
             type="button"
             onClick={() => onRetry(url)}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
+            className={buttonClass()}
           >
             Reintentar
           </button>
         </div>
       )}
       {!showImage && status !== 'error' && (
-        <div className="absolute inset-0 flex items-center justify-center text-4xl font-semibold text-neutral-800">
+        <div className="absolute inset-0 flex items-center justify-center text-5xl font-extrabold text-raised tabular-nums">
           {index + 1}
         </div>
       )}

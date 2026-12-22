@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { ErrorText, LoadingText } from '../../components/feedback';
+import { buttonClass } from '../../components/styles';
 import {
   isTokenStale,
   jwtExpiryMs,
@@ -67,9 +69,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (refreshing) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#111118] px-4 text-sm text-neutral-400">
-        <img src="/icon.svg" alt="" className="size-12 rounded-xl" />
-        <span>Comprobando sesión…</span>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4">
+        <img src="/icon.svg" alt="" className="size-14" />
+        <LoadingText>Comprobando sesión…</LoadingText>
       </div>
     );
   }
@@ -101,17 +103,20 @@ function LoginScreen() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#111118] px-4 py-8">
-      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-[#2B2B3F] bg-[#161621] p-6">
-        <div className="flex flex-col items-center space-y-2 text-center">
-          <img src="/icon.svg" alt="Lector Manga" className="size-16 rounded-2xl shadow-lg shadow-indigo-950/50" />
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-100">Lector</h1>
-          <p className="text-sm text-neutral-400">Inicia sesión para acceder a tu biblioteca.</p>
-        </div>
+    <div className="relative isolate flex min-h-dvh flex-col justify-center overflow-hidden px-6 py-10">
+      {/* The app's disc as a printed sun, dissolving into the page. */}
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[62dvh] overflow-hidden">
+        <div className="absolute top-[-32rem] left-1/2 size-[52rem] -translate-x-1/2 rounded-full bg-linear-to-b from-accent to-[#4038c9]" />
+        <div className="halftone absolute inset-x-0 top-0 h-80" />
+      </div>
+      <div className="mx-auto w-full max-w-sm">
+        <img src="/icon.svg" alt="" className="mb-5 size-20" />
+        <h1 className="text-5xl font-extrabold tracking-tight">Lector</h1>
+        <p className="mt-2 text-muted">Inicia sesión para acceder a tu biblioteca.</p>
 
-        <form onSubmit={(event) => void onSubmit(event)} className="space-y-4">
+        <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-neutral-400">Usuario</span>
+            <span className="text-sm font-medium text-soft">Usuario</span>
             <input
               type="text"
               required
@@ -119,33 +124,25 @@ function LoginScreen() {
               autoCapitalize="none"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
-              className="w-full rounded-lg border border-[#2B2B3F] bg-[#111118] px-3 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-indigo-400 focus:outline-none"
+              className="field h-12"
             />
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-neutral-400">Contraseña</span>
+            <span className="text-sm font-medium text-soft">Contraseña</span>
             <input
               type="password"
               required
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border border-[#2B2B3F] bg-[#111118] px-3 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-indigo-400 focus:outline-none"
+              className="field h-12"
             />
           </label>
 
-          {error && (
-            <p role="alert" className="text-sm text-red-400">
-              {error}
-            </p>
-          )}
+          {error && <ErrorText>{error}</ErrorText>}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-400 disabled:opacity-50"
-          >
+          <button type="submit" disabled={submitting} className={buttonClass('primary', 'lg', 'w-full')}>
             {submitting ? 'Entrando…' : 'Iniciar sesión'}
           </button>
         </form>

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { FilterInput } from '../../components/controls';
+import { buttonClass } from '../../components/styles';
 
 interface SearchFormProps {
   initialQuery: string;
@@ -19,20 +21,15 @@ export function SearchForm({ initialQuery, placeholder, onSearch, autoFocus = fa
       }}
       className="flex gap-2"
     >
-      <input
-        type="search"
+      <FilterInput
+        className="flex-1"
+        placeholder={placeholder}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- search pages exist to type in
         autoFocus={autoFocus}
-        className="min-w-0 flex-1 rounded-md border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none"
       />
-      <button
-        type="submit"
-        className="shrink-0 rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white"
-      >
+      <button type="submit" className={buttonClass()}>
         Buscar
       </button>
     </form>

@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
+import { ErrorBanner, ErrorText, LoadingText } from '../../components/feedback';
+import { PageHeader } from '../../components/page-header';
+import { buttonClass } from '../../components/styles';
 import type { TrackerItemFragment } from '../../graphql/generated/graphql';
 import { trackersQueryOptions, useConnectTracker, useDisconnectTracker } from './tracking-queries';
 import { isTrackerReady, oauthUrl } from './tracking-utils';
@@ -12,30 +15,22 @@ export function TrackersPage() {
   const failed: unknown = (location.state as { trackerError?: unknown } | null)?.trackerError;
 
   return (
-    <section className="mx-auto max-w-2xl space-y-5">
-      <Link to="/" className="text-sm text-neutral-400 hover:text-white">
-        ← Inicio
-      </Link>
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Seguimiento</h1>
-        <p className="text-sm text-neutral-400">
-          Conecta tu cuenta y, en la ficha de cada manga, pulsa «Seguimiento» para enlazarlo. Cuando termines un
-          capítulo, aquí o en la app de Android, se apunta en tu lista.
-        </p>
-      </div>
+    <section className="max-w-3xl space-y-7">
+      <PageHeader title="Seguimiento">
+        Conecta tu cuenta y, en la ficha de cada manga, pulsa «Seguimiento» para enlazarlo. Cuando termines un capítulo,
+        aquí o en la app de Android, se apunta en tu lista.
+      </PageHeader>
 
-      {typeof failed === 'string' && (
-        <p role="alert" className="rounded-lg border border-red-900/60 bg-red-950/30 px-4 py-3 text-sm text-red-300">
-          No se pudo conectar: {failed}
-        </p>
-      )}
+      {typeof failed === 'string' && <ErrorBanner>No se pudo conectar: {failed}</ErrorBanner>}
 
       {trackers.isPending ? (
-        <p className="text-sm text-neutral-500">Cargando…</p>
+        <LoadingText>Cargando…</LoadingText>
       ) : trackers.isError ? (
-        <p className="text-sm text-neutral-400">No se pudieron cargar las webs: {trackers.error.message}</p>
+        <ErrorBanner onRetry={() => void trackers.refetch()}>
+          No se pudieron cargar las webs: {trackers.error.message}
+        </ErrorBanner>
       ) : (
-        <ul className="divide-y divide-neutral-900 rounded-lg border border-neutral-900">
+        <ul className="space-y-2.5">
           {trackers.data.map((tracker) => (
             <TrackerRow key={tracker.id} tracker={tracker} />
           ))}
@@ -52,15 +47,15 @@ function TrackerRow({ tracker }: { tracker: TrackerItemFragment }) {
   const ready = isTrackerReady(tracker);
 
   return (
-    <li className="space-y-3 px-4 py-3" data-testid="tracker-row">
-      <div className="flex items-center gap-3">
-        <img src={tracker.icon} alt="" className="size-9 shrink-0 rounded-md bg-neutral-900" />
+    <li className="space-y-4 rounded-2xl bg-surface p-4" data-testid="tracker-row">
+      <div className="flex items-center gap-4">
+        <img src={tracker.icon} alt="" className="size-11 shrink-0 rounded-xl bg-raised" />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-medium">{tracker.name}</h2>
+          <h2 className="truncate text-[0.9375rem] font-semibold">{tracker.name}</h2>
           {ready ? (
-            <p className="text-xs text-emerald-400">Conectado</p>
+            <p className="text-[0.8125rem] font-medium text-ok">Conectado</p>
           ) : (
-            tracker.isLoggedIn && <p className="text-xs text-amber-400">El permiso ha caducado</p>
+            tracker.isLoggedIn && <p className="text-[0.8125rem] font-medium text-danger">El permiso ha caducado</p>
           )}
         </div>
         {tracker.isLoggedIn && (
@@ -68,7 +63,7 @@ function TrackerRow({ tracker }: { tracker: TrackerItemFragment }) {
             type="button"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate(tracker.id)}
-            className="rounded-md px-3 py-1.5 text-sm text-neutral-400 hover:text-white disabled:opacity-50"
+            className={buttonClass('ghost', 'sm')}
           >
             Desconectar
           </button>
@@ -79,7 +74,7 @@ function TrackerRow({ tracker }: { tracker: TrackerItemFragment }) {
               type="button"
               // Same tab: the site comes back to this one.
               onClick={() => window.location.assign(oauthUrl({ ...tracker, authUrl }, window.location.origin))}
-              className="rounded-md bg-neutral-100 px-3 py-1.5 text-sm font-medium text-black hover:bg-white"
+              className={buttonClass('secondary', 'sm')}
             >
               Conectar
             </button>
@@ -88,20 +83,17 @@ function TrackerRow({ tracker }: { tracker: TrackerItemFragment }) {
               type="button"
               aria-expanded={formOpen}
               onClick={() => setFormOpen((open) => !open)}
-              className="rounded-md bg-neutral-100 px-3 py-1.5 text-sm font-medium text-black hover:bg-white"
+              className={buttonClass('secondary', 'sm')}
             >
               Conectar
             </button>
           ))}
       </div>
-      {disconnect.isError && <p className="text-xs text-red-400">{disconnect.error.message}</p>}
+      {disconnect.isError && <ErrorText>{disconnect.error.message}</ErrorText>}
       {formOpen && !ready && <CredentialsForm tracker={tracker} onDone={() => setFormOpen(false)} />}
     </li>
   );
 }
-
-const FIELD =
-  'w-full rounded-md border border-neutral-800 bg-black px-3 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none';
 
 function CredentialsForm({ tracker, onDone }: { tracker: TrackerItemFragment; onDone: () => void }) {
   const connect = useConnectTracker();
@@ -114,8 +106,8 @@ function CredentialsForm({ tracker, onDone }: { tracker: TrackerItemFragment; on
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2">
-      <p className="text-xs text-neutral-500">
+    <form onSubmit={submit} className="space-y-3">
+      <p className="text-[0.8125rem] text-muted">
         Usuario y contraseña de {tracker.name}, no los de este lector. Se guardan en tu servidor.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -126,7 +118,7 @@ function CredentialsForm({ tracker, onDone }: { tracker: TrackerItemFragment; on
           autoComplete="off"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
-          className={FIELD}
+          className="field"
         />
         <input
           required
@@ -136,20 +128,18 @@ function CredentialsForm({ tracker, onDone }: { tracker: TrackerItemFragment; on
           autoComplete="off"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className={FIELD}
+          className="field"
         />
         <button
           type="submit"
           disabled={connect.isPending}
-          className="shrink-0 rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
+          className={buttonClass('primary')}
         >
           {connect.isPending ? 'Conectando…' : 'Entrar'}
         </button>
       </div>
       {connect.isError && (
-        <p role="alert" className="text-xs text-red-400">
-          No se pudo conectar: {connect.error.message}
-        </p>
+        <ErrorText>No se pudo conectar: {connect.error.message}</ErrorText>
       )}
     </form>
   );

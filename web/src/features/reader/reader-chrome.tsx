@@ -1,6 +1,9 @@
 import { type PointerEvent, useMemo } from 'react';
 import { Link } from 'react-router';
+import { Icon } from '../../components/icon';
+import { iconButtonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
+import { rangeFill } from './range-fill';
 import { ReaderSettingsPanel } from './reader-settings-panel';
 
 interface ReaderChromeProps {
@@ -26,7 +29,8 @@ interface ReaderChromeProps {
   onInteract: () => void;
 }
 
-const BAR = 'fixed inset-x-0 z-20 bg-black/85 backdrop-blur transition-[opacity,transform] duration-200';
+const BAR =
+  'fixed inset-x-0 z-20 from-black via-black/75 to-transparent text-white transition-[opacity,translate] duration-250 ease-out';
 
 /** Pointer use of a control drops its focus, so Space / arrows go back to the reader. */
 const blurAfterPointer = (event: PointerEvent<HTMLElement>) => event.currentTarget.blur();
@@ -66,20 +70,16 @@ export function ReaderChrome({
   return (
     <>
       <header
-        className={`${BAR} top-0 border-b border-neutral-900 ${hidden} ${visible ? '' : '-translate-y-full'}`}
+        className={`${BAR} top-0 bg-linear-to-b ${hidden} ${visible ? '' : '-translate-y-full'}`}
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
         onPointerDown={onInteract}
       >
-        <div className="mx-auto flex max-w-4xl items-center gap-2 px-2 py-2 sm:gap-3 sm:px-3">
-          <Link
-            to={`/manga/${mangaId}`}
-            aria-label="Volver a la ficha"
-            className="flex size-10 shrink-0 items-center justify-center rounded-md text-lg text-neutral-300 hover:bg-neutral-800 hover:text-white"
-          >
-            ←
+        <div className="flex items-center gap-2 px-2 pt-2 pb-8 sm:gap-3 sm:px-4 sm:pt-3">
+          <Link to={`/manga/${mangaId}`} aria-label="Volver a la ficha" className={iconButtonClass('glass', 'size-11')}>
+            <Icon name="back" />
           </Link>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{mangaTitle}</p>
+            <p className="truncate px-1 text-[0.9375rem] leading-tight font-bold">{mangaTitle}</p>
             <select
               aria-label="Capítulo"
               value={chapter.id}
@@ -87,10 +87,10 @@ export function ReaderChrome({
                 const target = orderedChapters.find((item) => item.id === Number(event.target.value));
                 if (target && target.id !== chapter.id) onSelectChapter(target);
               }}
-              className="-ml-1 max-w-full truncate rounded bg-transparent px-1 text-xs text-neutral-400 hover:text-neutral-100 focus:text-neutral-100"
+              className="select max-w-full truncate rounded-md bg-transparent bg-position-[right_0.25rem_center] py-0.5 pr-6 pl-1 text-[0.8125rem] text-soft hover:text-white"
             >
               {orderedChapters.map((item) => (
-                <option key={item.id} value={item.id} className="bg-neutral-900 text-neutral-100">
+                <option key={item.id} value={item.id}>
                   {item.name}
                   {item.isRead && item.id !== chapter.id ? ' ✓' : ''}
                 </option>
@@ -100,39 +100,36 @@ export function ReaderChrome({
           <button
             type="button"
             aria-expanded={settingsOpen}
+            aria-label="Ajustes"
+            title="Ajustes de lectura"
             onClick={(event) => {
               onToggleSettings();
               // Pointer clicks drop focus, or Space would press this button instead of
               // turning the page. Keyboard activation (detail 0) keeps it.
               if (event.detail > 0) event.currentTarget.blur();
             }}
-            className={`rounded-md px-3 py-1.5 text-sm ${
-              settingsOpen ? 'bg-neutral-700 text-white' : 'text-neutral-300 hover:bg-neutral-800 hover:text-white'
-            }`}
+            className={iconButtonClass(settingsOpen ? 'primary' : 'glass', 'size-11')}
           >
-            Ajustes
+            <Icon name={settingsOpen ? 'close' : 'tune'} />
           </button>
         </div>
         {settingsOpen && (
-          <div className="mx-auto max-h-[70dvh] max-w-4xl overflow-y-auto border-t border-neutral-900 px-4 py-4">
-            <div className="ml-auto max-w-sm">
-              <ReaderSettingsPanel mangaId={mangaId} />
-            </div>
+          <div className="absolute inset-x-2 top-[calc(4rem+env(safe-area-inset-top))] max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain rounded-2xl bg-surface p-5 shadow-pop sm:right-4 sm:left-auto sm:w-96">
+            <ReaderSettingsPanel mangaId={mangaId} />
           </div>
         )}
       </header>
 
       <footer
-        className={`${BAR} bottom-0 border-t border-neutral-900 ${hidden} ${visible ? '' : 'translate-y-full'}`}
+        className={`${BAR} bottom-0 bg-linear-to-t ${hidden} ${visible ? '' : 'translate-y-full'}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         onPointerDown={onInteract}
       >
         <div
-          className={`mx-auto flex max-w-4xl flex-col gap-1.5 px-3 py-2 text-sm sm:flex-row sm:items-center sm:gap-3 ${
-            rtl ? 'sm:flex-row-reverse' : ''
-          }`}
+          className={`mx-auto flex max-w-5xl items-center gap-3 px-2 pt-10 pb-2 sm:gap-4 sm:px-4 sm:pb-4 ${rtl ? 'flex-row-reverse' : ''}`}
         >
-          <div className={`flex min-w-0 flex-1 items-center gap-3 sm:order-2 ${rtl ? 'flex-row-reverse' : ''}`}>
+          <ChapterLink mangaId={mangaId} chapter={previous} label="Anterior" icon={rtl ? 'right' : 'left'} />
+          <div className={`flex min-w-0 flex-1 items-center gap-3 sm:gap-4 ${rtl ? 'flex-row-reverse' : ''}`}>
             <input
               type="range"
               aria-label="Página"
@@ -143,28 +140,14 @@ export function ReaderChrome({
               dir={rtl ? 'rtl' : 'ltr'}
               onChange={(event) => onSeek(Number(event.target.value))}
               onPointerUp={blurAfterPointer}
-              className="h-8 min-w-0 flex-1 accent-neutral-200 sm:h-auto"
+              className="range min-w-0 flex-1"
+              style={rangeFill(currentPage, 0, pageCount - 1, rtl)}
             />
-            <span className="shrink-0 tabular-nums text-neutral-300" data-testid="page-indicator">
+            <span className="shrink-0 text-sm font-semibold tabular-nums" data-testid="page-indicator">
               {pageLabel}
             </span>
           </div>
-          <div
-            className={`flex items-center justify-between gap-2 sm:contents ${rtl ? 'flex-row-reverse' : ''}`}
-          >
-            <ChapterLink
-              mangaId={mangaId}
-              chapter={previous}
-              label={rtl ? 'Anterior ›' : '‹ Anterior'}
-              className="sm:order-1"
-            />
-            <ChapterLink
-              mangaId={mangaId}
-              chapter={next}
-              label={rtl ? '‹ Siguiente' : 'Siguiente ›'}
-              className="sm:order-3"
-            />
-          </div>
+          <ChapterLink mangaId={mangaId} chapter={next} label="Siguiente" icon={rtl ? 'left' : 'right'} />
         </div>
       </footer>
     </>
@@ -175,28 +158,26 @@ function ChapterLink({
   mangaId,
   chapter,
   label,
-  className = '',
+  icon,
 }: {
   mangaId: number;
   chapter: ChapterListItemFragment | undefined;
   label: string;
-  className?: string;
+  /** The side it is on, which depends on the reading direction. */
+  icon: 'left' | 'right';
 }) {
-  if (!chapter) {
-    return (
-      <span className={`min-w-24 shrink-0 px-2 py-1.5 text-center text-neutral-700 sm:w-24 sm:py-1 ${className}`}>
-        {label}
-      </span>
-    );
-  }
-  return (
-    <Link
-      to={`/manga/${mangaId}/chapter/${chapter.id}`}
-      replace
-      title={chapter.name}
-      className={`min-w-24 shrink-0 rounded-md px-2 py-1.5 text-center text-neutral-300 hover:bg-neutral-800 hover:text-white sm:w-24 sm:py-1 ${className}`}
-    >
-      {label}
+  const className = iconButtonClass('glass', `h-11 min-w-11 gap-1 text-sm sm:px-4 ${icon === 'right' ? 'flex-row-reverse' : ''}`);
+  const content = (
+    <>
+      <Icon name={icon} />
+      <span className="max-sm:sr-only">{label}</span>
+    </>
+  );
+  return chapter ? (
+    <Link to={`/manga/${mangaId}/chapter/${chapter.id}`} replace title={chapter.name} className={className}>
+      {content}
     </Link>
+  ) : (
+    <span className={`${className} pointer-events-none opacity-30`}>{content}</span>
   );
 }

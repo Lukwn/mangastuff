@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useState } from 'react';
+import { Disclosure, FilterInput } from '../../components/controls';
+import { EmptyState, ErrorBanner, ErrorText, LoadingText } from '../../components/feedback';
+import { Icon } from '../../components/icon';
+import { PageHeader, SectionTitle } from '../../components/page-header';
+import { buttonClass } from '../../components/styles';
 import { useBrowseSettings } from '../browse/browse-settings';
 import { LanguageFilter } from '../browse/language-filter';
 import { ExtensionRow } from './extension-row';
@@ -50,113 +55,103 @@ export function ExtensionsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Extensiones</h1>
-        {hasStores && (
-          <button
-            type="button"
-            disabled={fetchingIndex}
-            onClick={() => fetchRemote()}
-            className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white disabled:opacity-60"
-          >
-            {fetchingIndex ? 'Buscando actualizaciones…' : 'Buscar actualizaciones'}
-          </button>
-        )}
-      </div>
-      {remote.isError && (
-        <p role="alert" className="text-sm text-red-400">
-          No se pudieron consultar los repositorios: {remote.error.message}
-        </p>
-      )}
+      <PageHeader
+        title="Extensiones"
+        actions={
+          hasStores && (
+            <button
+              type="button"
+              disabled={fetchingIndex}
+              onClick={() => fetchRemote()}
+              className={buttonClass('secondary', 'sm')}
+            >
+              <Icon name="refresh" className={`size-4 ${fetchingIndex ? 'animate-spin' : ''}`} />
+              {fetchingIndex ? 'Buscando actualizaciones…' : 'Buscar actualizaciones'}
+            </button>
+          )
+        }
+      />
+      {remote.isError && <ErrorBanner>No se pudieron consultar los repositorios: {remote.error.message}</ErrorBanner>}
 
-      <details
-        open={reposOpen ?? false}
-        onToggle={(event) => setReposOpen(event.currentTarget.open)}
-        className="group rounded-lg border border-neutral-900"
-      >
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium select-none">
-          <span aria-hidden="true" className="text-neutral-500 transition-transform group-open:rotate-90">
-            ›
-          </span>
-          Repositorios
-          <span className="font-normal text-neutral-500">{stores.data?.length ?? ''}</span>
-        </summary>
-        <div className="space-y-3 px-3 pb-3">
-          <p className="text-xs text-neutral-500">
+      <Disclosure title="Repositorios" count={stores.data?.length} open={reposOpen ?? false} onToggle={setReposOpen}>
+        <div className="space-y-4">
+          <p className="max-w-[70ch] text-[0.8125rem] leading-relaxed text-muted">
             Las extensiones vienen de repositorios de Mihon. Añade la URL de su índice; las extensiones se descargan y
             ejecutan en el servidor de Suwayomi, así que usa solo repositorios de confianza.
           </p>
           {stores.isError ? (
-            <p className="text-sm text-red-400">No se pudieron cargar los repositorios: {stores.error.message}</p>
+            <ErrorText>No se pudieron cargar los repositorios: {stores.error.message}</ErrorText>
           ) : (
             <StoreList stores={stores.data ?? []} />
           )}
         </div>
-      </details>
+      </Disclosure>
 
       {extensions.isPending ? (
-        <p className="text-sm text-neutral-500">Cargando extensiones…</p>
+        <LoadingText>Cargando extensiones…</LoadingText>
       ) : extensions.isError ? (
-        <div className="space-y-3 text-sm text-neutral-400">
-          <p>No se pudieron cargar las extensiones: {extensions.error.message}</p>
-          <button
-            type="button"
-            onClick={() => void extensions.refetch()}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
-          >
-            Reintentar
-          </button>
-        </div>
+        <ErrorBanner onRetry={() => void extensions.refetch()}>
+          No se pudieron cargar las extensiones: {extensions.error.message}
+        </ErrorBanner>
       ) : extensions.data.length === 0 ? (
-        <p className="py-8 text-center text-sm text-neutral-500">
-          {hasStores
-            ? fetchingIndex
-              ? 'Obteniendo la lista de extensiones…'
-              : 'Los repositorios no tienen extensiones.'
-            : 'Añade un repositorio para ver sus extensiones.'}
-        </p>
+        <EmptyState
+          icon="puzzle"
+          title={
+            hasStores
+              ? fetchingIndex
+                ? 'Obteniendo la lista de extensiones…'
+                : 'Los repositorios no tienen extensiones'
+              : 'Añade un repositorio para ver sus extensiones'
+          }
+        />
       ) : (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar extensión"
-              aria-label="Buscar extensión"
-              className="min-w-0 flex-1 rounded-md border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none"
-            />
-            <label className="flex shrink-0 items-center gap-2 text-sm text-neutral-300">
-              <input
-                type="checkbox"
-                checked={showNsfw}
-                onChange={(event) => setShowNsfw(event.target.checked)}
-                className="accent-neutral-200"
+        <div className="space-y-8">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <FilterInput
+                placeholder="Buscar extensión"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="flex-1 basis-56"
               />
-              Mostrar +18
-            </label>
+              <label className="flex shrink-0 cursor-pointer items-center gap-3 text-sm font-medium text-soft">
+                Mostrar +18
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={showNsfw}
+                  onChange={(event) => setShowNsfw(event.target.checked)}
+                  className="switch"
+                />
+              </label>
+            </div>
+            <LanguageFilter languages={allLanguages} />
           </div>
-          <LanguageFilter languages={allLanguages} />
 
-          {sections.length === 0 && <p className="py-8 text-center text-sm text-neutral-500">Sin resultados.</p>}
+          {updateAll.isError && <ErrorBanner>No se pudieron actualizar: {updateAll.error.message}</ErrorBanner>}
+          {sections.length === 0 && <EmptyState icon="search" title="Sin resultados" />}
           {sections.map((section) => (
-            <section key={section.id} aria-labelledby={`ext-${section.id}`} className="space-y-1">
-              <div className="flex items-center justify-between px-1">
-                <h2 id={`ext-${section.id}`} className="text-xs font-medium tracking-wide text-neutral-500 uppercase">
-                  {section.title} <span className="font-normal normal-case">({section.extensions.length})</span>
-                </h2>
-                {section.id === 'updates' && pendingUpdates.length > 1 && (
-                  <button
-                    type="button"
-                    disabled={updateAll.isPending}
-                    onClick={() => updateAll.mutate(pendingUpdates.map((extension) => extension.pkgName))}
-                    className="text-sm text-neutral-300 hover:text-white disabled:opacity-60"
-                  >
-                    {updateAll.isPending ? 'Actualizando…' : 'Actualizar todas'}
-                  </button>
-                )}
-              </div>
-              <ul className="divide-y divide-neutral-900 rounded-lg border border-neutral-900">
+            <section key={section.id} aria-labelledby={`ext-${section.id}`} className="space-y-3">
+              <SectionTitle
+                id={`ext-${section.id}`}
+                action={
+                  section.id === 'updates' &&
+                  pendingUpdates.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={updateAll.isPending}
+                      onClick={() => updateAll.mutate(pendingUpdates.map((extension) => extension.pkgName))}
+                      className={buttonClass('primary', 'sm')}
+                    >
+                      {updateAll.isPending ? 'Actualizando…' : 'Actualizar todas'}
+                    </button>
+                  )
+                }
+              >
+                {section.title}
+                <span className="ml-2 text-sm font-medium text-faint tabular-nums">{section.extensions.length}</span>
+              </SectionTitle>
+              <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2 lg:gap-3 2xl:grid-cols-3">
                 {section.extensions.map((extension) => (
                   <ExtensionRow
                     key={extension.pkgName}
@@ -167,11 +162,6 @@ export function ExtensionsPage() {
               </ul>
             </section>
           ))}
-          {updateAll.isError && (
-            <p role="alert" className="text-sm text-red-400">
-              No se pudieron actualizar: {updateAll.error.message}
-            </p>
-          )}
         </div>
       )}
     </section>

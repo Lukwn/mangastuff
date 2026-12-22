@@ -21,12 +21,12 @@ export default defineConfig({
         lang: 'es',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#111118',
-        theme_color: '#111118',
+        background_color: '#0d0d14',
+        theme_color: '#0d0d14',
       },
       workbox: {
         // App shell only. API responses and page images are never precached here.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
       },

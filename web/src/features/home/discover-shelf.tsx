@@ -1,4 +1,9 @@
 import { memo } from 'react';
+import { Icon } from '../../components/icon';
+import { CoverTab, MangaCover } from '../../components/manga-cover';
+import { SectionTitle } from '../../components/page-header';
+import { Shelf } from '../../components/shelf';
+import { SHELF_ITEM, buttonClass } from '../../components/styles';
 import type { LibraryManga } from '../library/library-utils';
 import type { DiscoverMedia, DiscoverOrigin } from './anilist-client';
 import { findInLibrary, originLabel, preferredTitle } from './home-utils';
@@ -30,25 +35,24 @@ export function DiscoverShelf({
   return (
     <section aria-label={title} className="space-y-3">
       {title && (
-        <div className="flex items-end justify-between gap-2">
-          <div>
-            <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
-            {subtitle && <p className="text-xs text-neutral-500">{subtitle}</p>}
-          </div>
-          {onSeeAll && (
-            <button
-              type="button"
-              onClick={onSeeAll}
-              className="shrink-0 text-sm text-neutral-400 hover:text-white"
-            >
-              Ver todo →
-            </button>
-          )}
-        </div>
+        <SectionTitle
+          as="h3"
+          subtitle={subtitle}
+          action={
+            onSeeAll && (
+              <button type="button" onClick={onSeeAll} className={buttonClass('ghost', 'sm', '-mr-2')}>
+                Ver todo
+                <Icon name="right" className="size-4" />
+              </button>
+            )
+          }
+        >
+          {title}
+        </SectionTitle>
       )}
-      <ul className="no-scrollbar -mx-4 flex snap-x snap-proximity scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 sm:gap-3">
+      <Shelf>
         {items.map((media) => (
-          <li key={media.id} className="w-28 shrink-0 snap-start sm:w-36">
+          <li key={media.id} className={SHELF_ITEM}>
             <DiscoverCard
               media={media}
               showOriginBadge={originFilter === 'ALL' && (media.countryOfOrigin === 'KR' || media.countryOfOrigin === 'CN')}
@@ -58,7 +62,7 @@ export function DiscoverShelf({
             />
           </li>
         ))}
-      </ul>
+      </Shelf>
     </section>
   );
 }
@@ -73,55 +77,37 @@ export const DiscoverCard = memo(function DiscoverCard({
   media: DiscoverMedia;
   showOriginBadge: boolean;
   inLibrary: boolean;
-  note?: string;
+  note?: string | undefined;
   onSelect: (media: DiscoverMedia) => void;
 }) {
   const title = preferredTitle(media);
   const badge = showOriginBadge ? originLabel(media.countryOfOrigin) : null;
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(media)}
-      className="group block w-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-neutral-200"
-    >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-neutral-900">
-        {media.coverImage.large ? (
-          <img
-            src={media.coverImage.large}
-            alt={`Portada de ${title}`}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-3xl font-semibold text-neutral-700">
-            {title.slice(0, 1).toUpperCase()}
-          </div>
-        )}
+    <button type="button" onClick={() => onSelect(media)} className="group block w-full rounded-cover text-left">
+      <MangaCover title={title} thumbnailUrl={media.coverImage.large}>
         {media.averageScore !== null && (
-          <span className="absolute top-1.5 left-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-medium text-neutral-100 tabular-nums backdrop-blur">
-            ★ {media.averageScore}
-          </span>
+          <CoverTab title="Nota media en AniList">
+            <Icon name="star" filled className="size-3 text-obi" />
+            {media.averageScore}
+          </CoverTab>
         )}
         {inLibrary && (
-          <span
-            title="En tu biblioteca"
-            className="absolute top-1.5 right-1.5 rounded-md bg-emerald-950/90 px-1.5 py-0.5 text-xs font-semibold text-emerald-300 backdrop-blur"
-          >
-            ✓
-          </span>
+          <CoverTab side="right" title="En tu biblioteca">
+            <Icon name="check" className="size-3.5 text-ok" />
+          </CoverTab>
         )}
         {badge && (
-          <span className="absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-neutral-200 uppercase backdrop-blur">
+          <span className="absolute bottom-2 left-2 z-1 rounded-[0.3125rem] bg-ground/85 px-1.5 py-0.5 text-[0.6875rem] font-semibold">
             {badge}
           </span>
         )}
-      </div>
-      <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-neutral-200" title={title}>
+      </MangaCover>
+      <p className="mt-2.5 line-clamp-2 text-[0.8125rem] leading-snug font-semibold text-soft transition-colors group-hover:text-fg sm:text-sm">
         {title}
       </p>
       {note && (
-        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-neutral-500" title={note}>
+        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-faint" title={note}>
           {note}
         </p>
       )}

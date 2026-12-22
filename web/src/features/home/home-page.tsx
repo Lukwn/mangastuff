@@ -1,14 +1,22 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { FilterChip, Segmented } from '../../components/controls';
+import { CoverGridSkeleton, EmptyState, ErrorBanner, LoadMore, ShelfSkeleton } from '../../components/feedback';
+import { Icon } from '../../components/icon';
+import { MangaCover } from '../../components/manga-cover';
+import { SectionTitle } from '../../components/page-header';
+import { Shelf } from '../../components/shelf';
+import { COVER_GRID, SHELF_ITEM, TEXT_LINK, buttonClass, chipClass } from '../../components/styles';
+import { relativeDay } from '../../lib/relative-day';
 import { SearchForm } from '../browse/search-form';
 import { categoriesQueryOptions, libraryMangasQueryOptions } from '../library/library-queries';
 import { type LibraryManga, buildTabs, categoryIdsOf } from '../library/library-utils';
 import { MangaCard } from '../library/manga-card';
 import type { DiscoverMedia, DiscoverOrigin, DiscoverSort, DiscoverStatus } from './anilist-client';
+import { ContinueHero } from './continue-hero';
 import { DiscoverPreviewDialog } from './discover-preview-dialog';
 import { DiscoverCard, DiscoverShelf } from './discover-shelf';
-import { FilterChip } from './filter-chip';
 import { HiddenMediaDialog } from './hidden-media-dialog';
 import { discoverBrowseQueryOptions, discoverHomeQueryOptions } from './home-queries';
 import { useHomeSettings } from './home-settings';
@@ -53,9 +61,6 @@ const NOTHING_HIDDEN: ReadonlyMap<number, string> = new Map();
 
 /** With fewer, «Para ti» falls back to the genres of the library. */
 const MIN_FOR_YOU = 4;
-
-const CATALOG_GRID =
-  'grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-3 sm:gap-y-5';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -143,28 +148,48 @@ export function HomePage() {
     setCatalogSort(null);
   };
 
+  const latest = useMemo(() => continueReadingMangas(libraryList, 1)[0], [libraryList]);
+  // The latest one has the whole top of the page: here, only when filtering.
+  const alsoReading = selectedCategoryId === null ? continueReading.filter((manga) => manga !== latest) : continueReading;
+  const genreCount = selectedGenres.length + selectedTags.length;
+
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Inicio</h1>
-        <div className="w-full sm:w-80">
-          <SearchForm
-            initialQuery=""
-            placeholder="Buscar manga en tus extensiones…"
-            onSearch={(value) => {
-              if (value) void navigate(`/browse/search?q=${encodeURIComponent(value)}`);
-            }}
-          />
-        </div>
+    <div className="space-y-8 sm:space-y-10">
+      <h1 className="sr-only">Inicio</h1>
+      {latest && <ContinueHero manga={latest} />}
+
+      <div className="lg:hidden">
+        <SearchForm
+          initialQuery=""
+          placeholder="Buscar manga en tus extensiones"
+          onSearch={(value) => {
+            if (value) void navigate(`/browse/search?q=${encodeURIComponent(value)}`);
+          }}
+        />
       </div>
 
+      {mangas.isSuccess && libraryList.length === 0 && (
+        <EmptyState
+          icon="library"
+          title="Tu biblioteca está vacía"
+          detail="Instala una extensión, busca un manga y añádelo. Desde aquí seguirás por donde lo dejaste."
+        >
+          <Link to="/browse" className={buttonClass('primary')}>
+            Explorar fuentes
+          </Link>
+          <Link to="/extensions" className={buttonClass()}>
+            Ver extensiones
+          </Link>
+        </EmptyState>
+      )}
+
       {libraryList.length > 0 && (
-        <div className="space-y-5">
+        <div className="space-y-7">
           {libraryTabs.length > 1 && (
             <div
               role="group"
               aria-label="Filtrar biblioteca por categoría"
-              className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4"
+              className="bleed no-scrollbar flex gap-2 overflow-x-auto"
             >
               <FilterChip active={selectedCategoryId === null} onClick={() => setSelectedCategoryId(null)}>
                 Todas
@@ -175,32 +200,45 @@ export function HomePage() {
                   active={selectedCategoryId === tab.id}
                   onClick={() => setSelectedCategoryId(tab.id)}
                 >
-                  {`${tab.name} (${tab.count})`}
+                  {tab.name}
+                  <span className="opacity-60 tabular-nums">{tab.count}</span>
                 </FilterChip>
               ))}
             </div>
           )}
 
-          {continueReading.length > 0 && (
+          {alsoReading.length > 0 && (
             <LibraryRail
               title="Seguir leyendo"
-              mangas={continueReading}
+              mangas={alsoReading}
+              noteOf={(manga) => {
+                const chapter = manga.latestReadChapter?.chapterNumber ?? -1;
+                return chapter >= 0 ? `Vas por el ${chapter}` : undefined;
+              }}
               action={
-                <Link to="/history" className="text-sm text-neutral-400 hover:text-white">
-                  Historial →
+                <Link to="/history" className={buttonClass('ghost', 'sm', '-mr-2')}>
+                  Historial
+                  <Icon name="right" className="size-4" />
                 </Link>
               }
             />
           )}
 
           {recentUpdates.length > 0 && (
-            <LibraryRail title="Novedades en tu biblioteca" mangas={recentUpdates} />
+            <LibraryRail
+              title="Novedades en tu biblioteca"
+              mangas={recentUpdates}
+              noteOf={(manga) => {
+                const uploaded = Number(manga.latestUploadedChapter?.uploadDate ?? 0);
+                return uploaded > 0 ? relativeDay(uploaded) : undefined;
+              }}
+            />
           )}
 
-          {selectedCategoryId !== null && continueReading.length === 0 && recentUpdates.length === 0 && (
-            <p className="text-sm text-neutral-500">
+          {selectedCategoryId !== null && alsoReading.length === 0 && recentUpdates.length === 0 && (
+            <p className="text-sm text-muted">
               No hay lecturas recientes ni capítulos sin leer en esta categoría.{' '}
-              <Link to={`/library?categoria=${selectedCategoryId}`} className="underline hover:text-white">
+              <Link to={`/library?categoria=${selectedCategoryId}`} className={TEXT_LINK}>
                 Ver en Biblioteca
               </Link>
             </p>
@@ -208,23 +246,19 @@ export function HomePage() {
         </div>
       )}
 
-      <section aria-labelledby="discover-heading" className="space-y-5">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id="discover-heading" className="mr-auto text-xl font-semibold tracking-tight">
+      <section aria-labelledby="discover-heading" className="space-y-7 border-t border-line pt-8">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <h2 id="discover-heading" className="mr-auto text-2xl font-extrabold tracking-tight sm:text-3xl">
               Descubrir
             </h2>
-            <div role="group" aria-label="Filtrar por origen" className="flex flex-wrap gap-1.5">
-              {ORIGIN_OPTIONS.map((option) => (
-                <FilterChip key={option.value} active={origin === option.value} onClick={() => setOrigin(option.value)}>
-                  {option.label}
-                </FilterChip>
-              ))}
+            <div className="w-full sm:w-auto">
+              <Segmented label="Filtrar por origen" options={ORIGIN_OPTIONS} value={origin} onChange={setOrigin} />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-1.5">
+          <div className="bleed no-scrollbar flex items-center gap-2 overflow-x-auto">
+            <div role="group" aria-label="Filtrar por estado" className="flex gap-2">
               {STATUS_OPTIONS.map((option) => (
                 <FilterChip
                   key={option.value}
@@ -239,31 +273,22 @@ export function HomePage() {
               type="button"
               aria-expanded={genresOpen}
               onClick={() => setGenresOpen((open) => !open)}
-              className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-                selectedGenres.length + selectedTags.length > 0 || genresOpen
-                  ? 'border-neutral-400 bg-neutral-900 text-white'
-                  : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
-              }`}
+              className={chipClass(genreCount > 0)}
             >
+              <Icon name="tune" className="size-4" />
               Géneros y temas
-              {selectedGenres.length + selectedTags.length > 0
-                ? ` (${selectedGenres.length + selectedTags.length})`
-                : ''}
+              {genreCount > 0 && ` (${genreCount})`}
             </button>
             {catalogMode && (
-              <button
-                type="button"
-                onClick={resetDiscover}
-                className="text-xs text-neutral-400 underline hover:text-white"
-              >
+              <button type="button" onClick={resetDiscover} className={buttonClass('ghost', 'sm')}>
                 Volver a carriles
               </button>
             )}
           </div>
 
-          {(genresOpen || selectedGenres.length + selectedTags.length > 0) && (
-            <div className="space-y-2.5 rounded-lg border border-neutral-900 bg-neutral-950/60 p-2.5">
-              <div role="group" aria-label="Filtrar por género" className="flex flex-wrap gap-1.5">
+          {(genresOpen || genreCount > 0) && (
+            <div className="space-y-4 rounded-2xl bg-surface p-4">
+              <div role="group" aria-label="Filtrar por género" className="flex flex-wrap gap-2">
                 {DISCOVER_GENRES.map((genre) => (
                   <FilterChip
                     key={genre}
@@ -274,17 +299,9 @@ export function HomePage() {
                   </FilterChip>
                 ))}
               </div>
-              <div
-                role="group"
-                aria-label="Filtrar por tema"
-                className="flex flex-wrap gap-1.5 border-t border-neutral-900 pt-2.5"
-              >
+              <div role="group" aria-label="Filtrar por tema" className="flex flex-wrap gap-2 border-t border-line pt-4">
                 {DISCOVER_TAGS.map(({ tag, label }) => (
-                  <FilterChip
-                    key={tag}
-                    active={selectedTags.includes(tag)}
-                    onClick={() => setSelectedTags(toggle(tag))}
-                  >
+                  <FilterChip key={tag} active={selectedTags.includes(tag)} onClick={() => setSelectedTags(toggle(tag))}>
                     {label}
                   </FilterChip>
                 ))}
@@ -309,21 +326,11 @@ export function HomePage() {
         ) : discover.isPending ? (
           <DiscoverSkeleton />
         ) : discover.isError ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-3 rounded-lg border border-red-900/60 bg-red-950/30 px-4 py-3 text-sm text-red-300"
-          >
-            <span className="mr-auto">No se pudieron cargar las sugerencias: {discover.error.message}</span>
-            <button
-              type="button"
-              onClick={() => void discover.refetch()}
-              className="rounded-md bg-neutral-800 px-3 py-1.5 text-neutral-100 hover:bg-neutral-700"
-            >
-              Reintentar
-            </button>
-          </div>
+          <ErrorBanner onRetry={() => void discover.refetch()}>
+            No se pudieron cargar las sugerencias: {discover.error.message}
+          </ErrorBanner>
         ) : (
-          <div className="space-y-7">
+          <div className="space-y-9">
             {featured && (
               <FeaturedHero
                 media={featured}
@@ -412,8 +419,9 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => setHiddenOpen(true)}
-            className="text-sm text-neutral-500 underline hover:text-white"
+            className={buttonClass('ghost', 'sm', '-ml-3')}
           >
+            <Icon name="eyeOff" className="size-4" />
             No me interesan ({hidden.size})
           </button>
         )}
@@ -492,60 +500,37 @@ function DiscoverCatalog({
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <label htmlFor="discover-sort" className="text-xs text-neutral-500">
-            Ordenar
-          </label>
-          <select
-            id="discover-sort"
-            value={sort}
-            onChange={(event) => onChangeSort(event.target.value as DiscoverSort)}
-            className="rounded-md border border-neutral-800 bg-neutral-950 px-2.5 py-1.5 text-sm"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button type="button" onClick={onReset} className="text-sm text-neutral-400 hover:text-white">
+        <select
+          aria-label="Ordenar"
+          value={sort}
+          onChange={(event) => onChangeSort(event.target.value as DiscoverSort)}
+          className="field select w-auto"
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={onReset} className={buttonClass('ghost', 'sm')}>
+          <Icon name="close" className="size-4" />
           Quitar filtros
         </button>
       </div>
 
       {catalog.isPending ? (
-        <div className={CATALOG_GRID} aria-busy="true" aria-label="Cargando catálogo">
-          {Array.from({ length: 12 }, (_, index) => (
-            <div key={index} className="space-y-2">
-              <div className="aspect-[2/3] animate-pulse rounded-lg bg-neutral-900" />
-              <div className="h-3 w-3/4 animate-pulse rounded bg-neutral-900" />
-            </div>
-          ))}
-        </div>
+        <CoverGridSkeleton label="Cargando catálogo" />
       ) : catalog.isError && items.length === 0 ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-red-900/60 bg-red-950/30 px-4 py-3 text-sm text-red-300"
-        >
-          <span className="mr-auto">No se pudo cargar el catálogo: {catalog.error.message}</span>
-          <button
-            type="button"
-            onClick={() => void catalog.refetch()}
-            className="rounded-md bg-neutral-800 px-3 py-1.5 text-neutral-100 hover:bg-neutral-700"
-          >
-            Reintentar
-          </button>
-        </div>
+        <ErrorBanner onRetry={() => void catalog.refetch()}>
+          No se pudo cargar el catálogo: {catalog.error.message}
+        </ErrorBanner>
       ) : items.length === 0 ? (
-        <p className="py-12 text-center text-sm text-neutral-500">
-          Ningún manga coincide con estos filtros.
-        </p>
+        <EmptyState icon="search" title="Ningún manga coincide con estos filtros" />
       ) : (
         <>
-          <div className={CATALOG_GRID}>
+          <div className={COVER_GRID}>
             {items.map((media) => (
               <DiscoverCard
                 key={media.id}
@@ -556,24 +541,13 @@ function DiscoverCatalog({
               />
             ))}
           </div>
-          <div ref={sentinelRef} className="flex justify-center py-6 text-sm text-neutral-500">
-            {catalog.isFetchNextPageError ? (
-              <button
-                type="button"
-                onClick={() => void fetchNextPage()}
-                className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
-              >
-                Error al cargar más · Reintentar
-              </button>
-            ) : isFetchingNextPage ? (
-              'Cargando más…'
-            ) : hasNextPage ? (
-              <button type="button" onClick={() => void fetchNextPage()} className="underline hover:text-white">
-                Cargar más
-              </button>
-            ) : (
-              'No hay más resultados.'
-            )}
+          <div ref={sentinelRef} className="flex justify-center py-6">
+            <LoadMore
+              hasNextPage={hasNextPage}
+              isFetching={isFetchingNextPage}
+              isError={catalog.isFetchNextPageError}
+              onLoad={() => void fetchNextPage()}
+            />
           </div>
         </>
       )}
@@ -584,25 +558,24 @@ function DiscoverCatalog({
 function LibraryRail({
   title,
   mangas,
+  noteOf,
   action,
 }: {
   title: string;
   mangas: readonly LibraryManga[];
+  noteOf: (manga: LibraryManga) => string | undefined;
   action?: React.ReactNode;
 }) {
   return (
     <section aria-label={title} className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-        {action}
-      </div>
-      <ul className="no-scrollbar -mx-4 flex snap-x snap-proximity scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 sm:gap-3">
+      <SectionTitle action={action}>{title}</SectionTitle>
+      <Shelf>
         {mangas.map((manga) => (
-          <li key={manga.id} className="w-28 shrink-0 snap-start sm:w-36">
-            <MangaCard manga={manga} />
+          <li key={manga.id} className={SHELF_ITEM}>
+            <MangaCard manga={manga} note={noteOf(manga)} />
           </li>
         ))}
-      </ul>
+      </Shelf>
     </section>
   );
 }
@@ -620,84 +593,51 @@ function FeaturedHero({
   const synopsis = cleanDescription(media.description);
   const altTitles = searchTitles(media);
   const primarySearch = altTitles[0] ?? title;
+  const image = media.bannerImage ?? media.coverImage.extraLarge;
+  const details = [originLabel(media.countryOfOrigin), ...media.genres.slice(0, 3).map(genreLabel)].filter(Boolean);
 
   return (
-    <article className="relative isolate overflow-hidden rounded-xl border border-neutral-800/80 bg-neutral-950">
-      {(media.bannerImage || media.coverImage.extraLarge) && (
+    <article className="relative isolate flex min-h-72 items-end overflow-hidden rounded-2xl bg-surface sm:min-h-80">
+      {image && (
         <div aria-hidden="true" className="absolute inset-0 -z-10">
-          <img
-            src={media.bannerImage ?? media.coverImage.extraLarge ?? ''}
-            alt=""
-            className="h-full w-full object-cover opacity-35"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/75 to-black/30" />
+          <img src={image} alt="" loading="lazy" className="h-full w-full object-cover object-[50%_25%]" />
+          <div className="absolute inset-0 bg-linear-to-t from-ground via-ground/75 to-ground/10 sm:bg-linear-to-r sm:from-ground sm:from-15% sm:via-ground/85 sm:via-55% sm:to-ground/10" />
         </div>
       )}
-
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:gap-4 sm:p-6">
-        <div className="flex items-start gap-3 sm:contents">
-          <button
-            type="button"
-            onClick={onOpenPreview}
-            className="w-20 shrink-0 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl sm:w-28 md:w-32"
-          >
-            <div className="aspect-[2/3]">
-              {media.coverImage.large && (
-                <img src={media.coverImage.large} alt={`Portada de ${title}`} className="h-full w-full object-cover" />
-              )}
-            </div>
-          </button>
-
-          <div className="min-w-0 flex-1 space-y-1.5 sm:hidden">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300">
-              <span className="rounded-full border border-neutral-700 bg-black/50 px-2 py-0.5 font-medium">
-                Destacado
+      <div className="flex w-full items-end gap-4 p-4 pt-28 sm:gap-7 sm:p-7">
+        <button
+          type="button"
+          onClick={onOpenPreview}
+          aria-label={`Ver detalles de ${title}`}
+          className="group w-24 shrink-0 rounded-cover max-sm:self-start sm:w-40"
+        >
+          <MangaCover title={title} thumbnailUrl={media.coverImage.extraLarge ?? media.coverImage.large} />
+        </button>
+        <div className="min-w-0 max-w-2xl flex-1 space-y-2.5">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] font-medium text-soft">
+            {media.averageScore !== null && (
+              <span className="flex items-center gap-1 font-bold text-obi">
+                <Icon name="star" filled className="size-3.5" />
+                {media.averageScore}%
               </span>
-              {media.averageScore !== null && <span>★ {media.averageScore}%</span>}
-              {originLabel(media.countryOfOrigin) && <span>{originLabel(media.countryOfOrigin)}</span>}
-            </div>
-            <h3 className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight">{title}</h3>
-            {media.genres.length > 0 && (
-              <p className="line-clamp-1 text-xs text-neutral-400">{media.genres.slice(0, 3).map(genreLabel).join(' · ')}</p>
             )}
-          </div>
-        </div>
-
-        <div className="min-w-0 flex-1 space-y-2.5">
-          <div className="hidden flex-wrap items-center gap-2 text-xs text-neutral-300 sm:flex">
-            <span className="rounded-full border border-neutral-700 bg-black/50 px-2 py-0.5 font-medium">
-              Destacado
-            </span>
-            {media.averageScore !== null && <span>★ {media.averageScore}%</span>}
-            {originLabel(media.countryOfOrigin) && <span>{originLabel(media.countryOfOrigin)}</span>}
-          </div>
-          <h3 className="hidden text-xl font-semibold tracking-tight sm:block sm:text-2xl">{title}</h3>
-          {media.genres.length > 0 && (
-            <p className="hidden text-xs text-neutral-400 sm:block">{media.genres.slice(0, 4).map(genreLabel).join(' · ')}</p>
-          )}
-          {synopsis && (
-            <p className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-neutral-300">{synopsis}</p>
-          )}
-          <div className="flex flex-wrap gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onOpenPreview}
-              className="rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white"
-            >
+            {details.join(' · ')}
+          </p>
+          <h3 className="line-clamp-2 pb-[0.1em] text-2xl leading-tight font-extrabold tracking-tight sm:text-4xl">{title}</h3>
+          {synopsis && <p className="line-clamp-2 text-sm leading-relaxed text-soft sm:line-clamp-3">{synopsis}</p>}
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button type="button" onClick={onOpenPreview} className={buttonClass('primary')}>
               Ver detalles
             </button>
             {libraryMatch ? (
-              <Link
-                to={`/manga/${libraryMatch.id}`}
-                className="rounded-md border border-neutral-700 bg-black/40 px-4 py-2 text-sm text-neutral-100 hover:bg-neutral-900"
-              >
+              <Link to={`/manga/${libraryMatch.id}`} className={buttonClass('glass')}>
                 Abrir en biblioteca
               </Link>
             ) : (
               <Link
                 to={`/browse/search?q=${encodeURIComponent(primarySearch)}`}
                 state={{ altTitles }}
-                className="rounded-md border border-neutral-700 bg-black/40 px-4 py-2 text-sm text-neutral-100 hover:bg-neutral-900"
+                className={buttonClass('glass')}
               >
                 Buscar en extensiones
               </Link>
@@ -711,19 +651,12 @@ function FeaturedHero({
 
 function DiscoverSkeleton() {
   return (
-    <div className="space-y-7" aria-busy="true" aria-label="Cargando sugerencias">
-      <div className="h-44 animate-pulse rounded-xl bg-neutral-900 sm:h-52" />
+    <div className="space-y-9" aria-busy="true" aria-label="Cargando sugerencias">
+      <div className="skeleton h-72 rounded-2xl sm:h-80" />
       {Array.from({ length: 2 }, (_, shelf) => (
-        <div key={shelf} className="space-y-3">
-          <div className="h-5 w-40 animate-pulse rounded bg-neutral-900" />
-          <div className="flex gap-3 overflow-hidden">
-            {Array.from({ length: 8 }, (_, index) => (
-              <div key={index} className="w-28 shrink-0 space-y-2 sm:w-36">
-                <div className="aspect-[2/3] animate-pulse rounded-lg bg-neutral-900" />
-                <div className="h-3 w-3/4 animate-pulse rounded bg-neutral-900" />
-              </div>
-            ))}
-          </div>
+        <div key={shelf} className="space-y-4">
+          <div className="skeleton h-5 w-40 rounded-full" />
+          <ShelfSkeleton />
         </div>
       ))}
     </div>

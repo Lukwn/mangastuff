@@ -1,8 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { FilterInput } from '../../components/controls';
+import { CoverGridSkeleton, EmptyState, ErrorBanner, Spinner } from '../../components/feedback';
+import { Icon } from '../../components/icon';
+import { PageHeader } from '../../components/page-header';
+import { COVER_GRID, buttonClass, chipClass, iconButtonClass } from '../../components/styles';
 import { queryKeys } from '../../lib/query-keys';
-import { downloadStatusQueryOptions } from '../downloads/download-queries';
 import {
   categoriesQueryOptions,
   libraryMangasQueryOptions,
@@ -25,16 +29,11 @@ const SORT_OPTIONS: { value: LibrarySortBy; label: string }[] = [
   { value: 'unread', label: 'Sin leer' },
 ];
 
-const GRID =
-  'grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-3 sm:gap-y-5';
-
 export function LibraryPage() {
   const queryClient = useQueryClient();
   const categories = useQuery(categoriesQueryOptions());
   const mangas = useQuery(libraryMangasQueryOptions());
   const updateStatus = useQuery(libraryUpdateStatusQueryOptions());
-  const downloadStatus = useQuery(downloadStatusQueryOptions());
-  const queueCount = downloadStatus.data?.queue.length ?? 0;
   const updateLibrary = useUpdateLibrary();
   const stopUpdate = useStopLibraryUpdate();
   const settings = useLibrarySettings();
@@ -86,120 +85,112 @@ export function LibraryPage() {
         params.set(CATEGORY_PARAM, String(tab.id));
         return params;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
 
   const failed = categories.error ?? mangas.error;
   const updateError = updateLibrary.error ?? stopUpdate.error;
   const filtering = search.trim() !== '' || settings.unreadOnly;
   const updatingLabel =
-    totalJobs > 0 ? `Actualizando (${finishedJobs}/${totalJobs})…` : 'Actualizando…';
+    totalJobs > 0 ? `Actualizando ${finishedJobs}/${totalJobs}` : 'Actualizando…';
 
   return (
-    <section className="space-y-5">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto text-2xl font-semibold tracking-tight">
-            Biblioteca
-            {mangas.data && <span className="ml-2 text-base font-normal text-neutral-500">{mangas.data.length}</span>}
-          </h1>
-          {isUpdating ? (
-            <>
-              <span className="px-2 py-1.5 text-sm text-neutral-400 tabular-nums">{updatingLabel}</span>
+    <section className="space-y-6">
+      <PageHeader
+        title="Biblioteca"
+        count={mangas.data?.length}
+        actions={
+          <>
+            {isUpdating ? (
               <button
                 type="button"
                 disabled={stopUpdate.isPending}
                 onClick={() => stopUpdate.mutate()}
-                className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white disabled:opacity-50"
+                className={buttonClass('secondary', 'sm', 'tabular-nums')}
               >
-                {stopUpdate.isPending ? 'Deteniendo…' : 'Detener'}
+                <Spinner />
+                {updatingLabel}
+                <span className="text-fg">{stopUpdate.isPending ? 'Deteniendo…' : 'Detener'}</span>
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              disabled={!mangas.data || mangas.data.length === 0 || updateLibrary.isPending}
-              onClick={() => updateLibrary.mutate(undefined)}
-              className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white disabled:opacity-50"
-            >
-              {updateLibrary.isPending ? 'Actualizando…' : 'Actualizar'}
-            </button>
-          )}
-          <Link
-            to="/downloads"
-            className="inline-flex items-center gap-1.5 rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white"
-          >
-            <span>Descargas</span>
-            {queueCount > 0 && (
-              <span className="rounded-full bg-neutral-100 px-1.5 text-[11px] font-semibold text-black tabular-nums">
-                {queueCount}
-              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={!mangas.data || mangas.data.length === 0 || updateLibrary.isPending}
+                onClick={() => updateLibrary.mutate(undefined)}
+                className={buttonClass('secondary', 'sm')}
+              >
+                <Icon name="refresh" className={`size-4 ${updateLibrary.isPending ? 'animate-spin' : ''}`} />
+                <span className="max-sm:sr-only">{updateLibrary.isPending ? 'Actualizando…' : 'Actualizar'}</span>
+              </button>
             )}
-          </Link>
-          <button
-            type="button"
-            onClick={() => setManageCategoriesOpen(true)}
-            className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:text-white"
-          >
-            Categorías
-          </button>
-        </div>
-
-        {updateError && (
-          <p role="alert" className="text-sm text-red-400">
-            No se pudo actualizar la biblioteca: {updateError.message}
-          </p>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar en la biblioteca"
-            aria-label="Buscar en la biblioteca"
-            className="w-full rounded-md border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-sm placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none sm:mr-auto sm:w-64"
-          />
-          <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
-            <select
-              value={settings.sortBy}
-              onChange={(event) => settings.setSortBy(event.target.value as LibrarySortBy)}
-              aria-label="Ordenar por"
-              className="min-w-0 flex-1 rounded-md border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm sm:flex-none"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
             <button
               type="button"
-              onClick={settings.toggleDescending}
-              aria-label={settings.descending ? 'Orden descendente' : 'Orden ascendente'}
-              title={settings.descending ? 'Descendente' : 'Ascendente'}
-              className="rounded-md border border-neutral-800 px-2.5 py-1.5 text-sm text-neutral-300 hover:text-white"
+              onClick={() => setManageCategoriesOpen(true)}
+              className={buttonClass('secondary', 'sm')}
             >
-              {settings.descending ? '↓' : '↑'}
+              <Icon name="folder" className="size-4" />
+              <span className="max-sm:sr-only">Categorías</span>
             </button>
-          </div>
+          </>
+        }
+      />
+
+      {isUpdating && totalJobs > 0 && (
+        <div className="h-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+          <div
+            className="h-full rounded-full bg-accent-hover transition-[width] duration-500"
+            style={{ width: `${(finishedJobs / totalJobs) * 100}%` }}
+          />
+        </div>
+      )}
+      {updateError && <ErrorBanner>No se pudo actualizar la biblioteca: {updateError.message}</ErrorBanner>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterInput
+          placeholder="Buscar en la biblioteca"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="w-full sm:mr-auto sm:w-72"
+        />
+        <button
+          type="button"
+          aria-pressed={settings.unreadOnly}
+          onClick={() => settings.setUnreadOnly(!settings.unreadOnly)}
+          className={chipClass(settings.unreadOnly)}
+        >
+          Sin leer
+        </button>
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
+          <select
+            value={settings.sortBy}
+            onChange={(event) => settings.setSortBy(event.target.value as LibrarySortBy)}
+            aria-label="Ordenar por"
+            className="field select sm:w-44"
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
-            aria-pressed={settings.unreadOnly}
-            onClick={() => settings.setUnreadOnly(!settings.unreadOnly)}
-            className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
-              settings.unreadOnly
-                ? 'border-neutral-200 bg-neutral-100 text-black'
-                : 'border-neutral-800 text-neutral-300 hover:text-white'
-            }`}
+            onClick={settings.toggleDescending}
+            aria-label={settings.descending ? 'Orden descendente' : 'Orden ascendente'}
+            title={settings.descending ? 'Descendente' : 'Ascendente'}
+            className={iconButtonClass('secondary')}
           >
-            Sin leer
+            <Icon name={settings.descending ? 'arrowDown' : 'arrowUp'} className="size-4.5" />
           </button>
         </div>
       </div>
 
       {tabs.length > 1 && (
-        <div role="tablist" aria-label="Categorías" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto border-b border-neutral-900 px-4">
+        <div
+          role="tablist"
+          aria-label="Categorías"
+          className="bleed no-scrollbar flex gap-6 overflow-x-auto shadow-[inset_0_-1px_var(--color-line)]"
+        >
           {tabs.map((tab) => {
             const selected = tab.id === activeTab?.id;
             return (
@@ -209,12 +200,12 @@ export function LibraryPage() {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => selectTab(tab)}
-                className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors ${
-                  selected ? 'border-neutral-100 text-white' : 'border-transparent text-neutral-500 hover:text-neutral-200'
+                className={`flex h-11 shrink-0 items-center gap-2 border-b-[3px] text-[0.9375rem] font-semibold whitespace-nowrap transition-colors ${
+                  selected ? 'border-accent-hover text-fg' : 'border-transparent text-muted hover:text-fg'
                 }`}
               >
                 {tab.name}
-                <span className="ml-1.5 text-xs text-neutral-500 tabular-nums">{tab.count}</span>
+                <span className="text-xs font-medium text-faint tabular-nums">{tab.count}</span>
               </button>
             );
           })}
@@ -222,39 +213,31 @@ export function LibraryPage() {
       )}
 
       {failed ? (
-        <Message>
-          <p>No se pudo cargar la biblioteca.</p>
-          <p className="text-xs text-neutral-600">{failed.message}</p>
+        <EmptyState icon="alert" title="No se pudo cargar la biblioteca" detail={failed.message}>
           <button
             type="button"
             onClick={() => {
               void categories.refetch();
               void mangas.refetch();
             }}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
+            className={buttonClass()}
           >
             Reintentar
           </button>
-        </Message>
+        </EmptyState>
       ) : !mangas.data || !categories.data ? (
-        <div className={GRID} aria-busy="true" aria-label="Cargando biblioteca">
-          {Array.from({ length: 12 }, (_, index) => (
-            <div key={index} className="space-y-2">
-              <div className="aspect-[2/3] animate-pulse rounded-lg bg-neutral-900" />
-              <div className="h-3 w-3/4 animate-pulse rounded bg-neutral-900" />
-            </div>
-          ))}
-        </div>
+        <CoverGridSkeleton label="Cargando biblioteca" />
       ) : mangas.data.length === 0 ? (
-        <Message>
-          <p>Tu biblioteca está vacía.</p>
-          <Link to="/browse" className="rounded-md bg-neutral-100 px-4 py-2 font-medium text-black hover:bg-white">
+        <EmptyState icon="library" title="Tu biblioteca está vacía" detail="Busca un manga en tus fuentes y añádelo.">
+          <Link to="/browse" className={buttonClass('primary')}>
             Explorar fuentes
           </Link>
-        </Message>
+        </EmptyState>
       ) : visible.length === 0 ? (
-        <Message>
-          <p>{filtering ? 'Ningún manga coincide con el filtro.' : 'No hay mangas en esta categoría.'}</p>
+        <EmptyState
+          icon={filtering ? 'search' : 'folder'}
+          title={filtering ? 'Ningún manga coincide con el filtro' : 'No hay mangas en esta categoría'}
+        >
           {filtering && (
             <button
               type="button"
@@ -262,29 +245,21 @@ export function LibraryPage() {
                 setSearch('');
                 settings.setUnreadOnly(false);
               }}
-              className="rounded-md bg-neutral-800 px-4 py-2 text-neutral-100 hover:bg-neutral-700"
+              className={buttonClass()}
             >
               Quitar filtros
             </button>
           )}
-        </Message>
+        </EmptyState>
       ) : (
-        <div role="tabpanel" aria-label={activeTab?.name} className={GRID}>
+        <div role="tabpanel" aria-label={activeTab?.name} className={COVER_GRID}>
           {visible.map((manga) => (
             <MangaCard key={manga.id} manga={manga} />
           ))}
         </div>
       )}
 
-      {manageCategoriesOpen && (
-        <ManageCategoriesDialog open onClose={() => setManageCategoriesOpen(false)} />
-      )}
+      {manageCategoriesOpen && <ManageCategoriesDialog onClose={() => setManageCategoriesOpen(false)} />}
     </section>
-  );
-}
-
-function Message({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-neutral-400">{children}</div>
   );
 }

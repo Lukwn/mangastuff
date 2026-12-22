@@ -186,7 +186,7 @@ export function ReaderSession({
         onInteract={chrome.show}
       />
       {pages.length === 0 ? (
-        <p className="flex min-h-dvh items-center justify-center text-sm text-neutral-500">
+        <p className="flex min-h-dvh items-center justify-center text-sm text-muted">
           Este capítulo no tiene páginas.
         </p>
       ) : paged ? (
@@ -233,7 +233,7 @@ export function ReaderSession({
       {!chrome.visible && showPageNumber && pages.length > 0 && (
         <span
           aria-hidden="true"
-          className="pointer-events-none fixed right-3 bottom-3 z-10 rounded-md bg-black/75 px-2.5 py-1 text-xs tabular-nums text-neutral-200"
+          className="pointer-events-none fixed right-3 bottom-3 z-10 rounded-full bg-black/75 px-3 py-1 text-xs font-semibold tabular-nums text-soft"
         >
           {floatingPageLabel}
         </span>
@@ -242,7 +242,7 @@ export function ReaderSession({
         <p
           key={modeToast.id}
           role="status"
-          className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-lg bg-black/80 px-4 py-2 text-sm text-neutral-100"
+          className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-full bg-raised px-5 py-2.5 text-sm font-semibold text-fg shadow-pop"
         >
           {READING_MODE_LABELS[modeToast.mode]}
         </p>

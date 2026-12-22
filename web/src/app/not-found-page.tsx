@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
+import { EmptyState } from '../components/feedback';
+import { buttonClass } from '../components/styles';
 
 export function NotFoundPage() {
   return (
-    <div className="flex flex-col items-center gap-4 py-16 text-center">
-      <p className="text-lg font-medium">Página no encontrada</p>
-      <Link to="/" className="text-sm text-neutral-400 underline hover:text-white">
+    <EmptyState icon="book" title="Página no encontrada" detail="Esta dirección no lleva a ninguna parte del lector.">
+      <Link to="/" className={buttonClass('primary')}>
         Volver al inicio
       </Link>
-    </div>
+    </EmptyState>
   );
 }

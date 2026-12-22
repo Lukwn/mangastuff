@@ -1,7 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { ConfirmButton, SwitchRow } from '../../components/controls';
+import { EmptyState, ErrorBanner, ErrorText, LoadingText } from '../../components/feedback';
+import { Icon } from '../../components/icon';
 import { MangaCover } from '../../components/manga-cover';
+import { PageHeader, SectionTitle } from '../../components/page-header';
+import { COVER_GRID, buttonClass, iconButtonClass } from '../../components/styles';
 import type { DownloadState } from '../../graphql/generated/graphql';
 import { libraryMangasQueryOptions } from '../library/library-queries';
 import { MangaCard } from '../library/manga-card';
@@ -18,9 +23,6 @@ import {
   useUpdateDownloadSettings,
 } from './download-queries';
 
-const GRID =
-  'grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-3 sm:gap-y-5';
-
 const STATE_LABELS: Record<DownloadState, string> = {
   DOWNLOADING: 'Descargando',
   QUEUED: 'En cola',
@@ -36,7 +38,6 @@ export function DownloadsPage() {
   const stop = useStopDownloader();
   const clear = useClearDownloader();
   const dequeue = useDequeueDownloads();
-  const [confirmClear, setConfirmClear] = useState(false);
 
   useDownloadStatusSync(status.data);
 
@@ -58,78 +59,54 @@ export function DownloadsPage() {
   const queueError = start.error ?? stop.error ?? clear.error ?? dequeue.error;
 
   return (
-    <div className="space-y-8">
-      <section aria-labelledby="downloads-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 id="downloads-heading" className="mr-auto text-2xl font-semibold tracking-tight">
-            Descargas
-            {queue.length > 0 && (
-              <span className="ml-2 text-base font-normal text-neutral-500 tabular-nums">{queue.length}</span>
-            )}
-          </h1>
-          {queue.length > 0 && (
-            <>
-              <button
-                type="button"
-                disabled={start.isPending || stop.isPending}
-                onClick={() => (isRunning ? stop.mutate() : start.mutate())}
-                className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-200 hover:bg-neutral-900 hover:text-white disabled:opacity-50"
-              >
-                {isRunning ? 'Pausar' : 'Reanudar'}
-              </button>
-              {confirmClear ? (
-                <div className="flex items-center gap-1.5 text-sm">
-                  <span className="text-neutral-400">¿Vaciar?</span>
-                  <button
-                    type="button"
-                    disabled={clear.isPending}
-                    onClick={() => clear.mutate(undefined, { onSettled: () => setConfirmClear(false) })}
-                    className="rounded-md bg-red-900/60 px-2.5 py-1.5 text-red-100 hover:bg-red-800 disabled:opacity-50"
-                  >
-                    Sí
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClear(false)}
-                    className="rounded-md border border-neutral-800 px-2.5 py-1.5 text-neutral-300 hover:text-white"
-                  >
-                    No
-                  </button>
-                </div>
-              ) : (
+    <div className="space-y-10">
+      <section aria-label="Cola de descargas" className="space-y-5">
+        <PageHeader
+          title="Descargas"
+          count={queue.length > 0 ? queue.length : undefined}
+          actions={
+            queue.length > 0 && (
+              <>
                 <button
                   type="button"
-                  onClick={() => setConfirmClear(true)}
-                  className="rounded-md border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-900 hover:text-red-300"
+                  disabled={start.isPending || stop.isPending}
+                  onClick={() => (isRunning ? stop.mutate() : start.mutate())}
+                  className={buttonClass('primary', 'sm')}
+                >
+                  <Icon name={isRunning ? 'pause' : 'play'} filled={!isRunning} className="size-4" />
+                  {isRunning ? 'Pausar' : 'Reanudar'}
+                </button>
+                <ConfirmButton
+                  question="¿Vaciar?"
+                  busy={clear.isPending}
+                  onConfirm={() => clear.mutate()}
+                  className={buttonClass('secondary', 'sm')}
                 >
                   Vaciar cola
-                </button>
-              )}
-            </>
-          )}
-        </div>
+                </ConfirmButton>
+              </>
+            )
+          }
+        />
 
-        {queueError && (
-          <p role="alert" className="text-sm text-red-400">
-            Error en la cola de descargas: {queueError.message}
-          </p>
-        )}
+        {queueError && <ErrorBanner>Error en la cola de descargas: {queueError.message}</ErrorBanner>}
 
         {status.isPending ? (
-          <p className="text-sm text-neutral-500">Cargando cola de descargas…</p>
+          <LoadingText>Cargando cola de descargas…</LoadingText>
         ) : status.isError ? (
-          <p role="alert" className="text-sm text-red-400">
+          <ErrorBanner onRetry={() => void status.refetch()}>
             No se pudo cargar la cola de descargas: {status.error.message}
-          </p>
+          </ErrorBanner>
         ) : queue.length === 0 ? (
-          <div className="rounded-lg border border-neutral-900 px-4 py-8 text-center text-sm text-neutral-500">
-            <p>La cola de descargas está vacía.</p>
-            <p className="mt-1 text-xs text-neutral-600">
-              Entra en la ficha de un manga para descargar capítulos sueltos o lotes completos en el servidor.
-            </p>
+          <div className="rounded-2xl bg-surface">
+            <EmptyState
+              icon="download"
+              title="La cola de descargas está vacía"
+              detail="Entra en la ficha de un manga para guardar capítulos sueltos o lotes completos en el servidor."
+            />
           </div>
         ) : (
-          <ul className="divide-y divide-neutral-900 rounded-lg border border-neutral-900">
+          <ul className="space-y-1 rounded-2xl bg-surface p-2">
             {queue.map((item) => (
               <QueueRow
                 key={item.chapter.id}
@@ -142,45 +119,42 @@ export function DownloadsPage() {
         )}
       </section>
 
-      <section aria-labelledby="download-settings-heading" className="space-y-3">
-        <h2 id="download-settings-heading" className="text-lg font-semibold tracking-tight">
-          Ajustes de descarga
-        </h2>
+      <section aria-labelledby="downloaded-mangas-heading" className="space-y-4">
+        <SectionTitle
+          id="downloaded-mangas-heading"
+          subtitle={
+            totalDownloadedChapters > 0 &&
+            `${totalDownloadedChapters} ${totalDownloadedChapters === 1 ? 'capítulo' : 'capítulos'}`
+          }
+        >
+          Guardado en el servidor
+        </SectionTitle>
+        {library.isPending ? (
+          <LoadingText>Cargando biblioteca…</LoadingText>
+        ) : downloadedMangas.length === 0 ? (
+          <p className="text-sm text-muted">Todavía no hay capítulos descargados.</p>
+        ) : (
+          <div className={COVER_GRID}>
+            {downloadedMangas.map((manga) => (
+              <MangaCard key={manga.id} manga={manga} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="download-settings-heading" className="max-w-3xl space-y-4">
+        <SectionTitle id="download-settings-heading">Ajustes de descarga</SectionTitle>
         {settings.isPending ? (
-          <p className="text-sm text-neutral-500">Cargando ajustes…</p>
+          <LoadingText>Cargando ajustes…</LoadingText>
         ) : settings.isError ? (
-          <p role="alert" className="text-sm text-red-400">
+          <ErrorBanner onRetry={() => void settings.refetch()}>
             No se pudieron cargar los ajustes de descarga: {settings.error.message}
-          </p>
+          </ErrorBanner>
         ) : (
           <DownloadSettingsCard
             key={`${settings.data.downloadAsCbz}-${settings.data.autoDownloadNewChapters}`}
             initial={settings.data}
           />
-        )}
-      </section>
-
-      <section aria-labelledby="downloaded-mangas-heading" className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 id="downloaded-mangas-heading" className="text-lg font-semibold tracking-tight">
-            Descargados en el servidor
-          </h2>
-          {totalDownloadedChapters > 0 && (
-            <span className="text-xs text-neutral-500 tabular-nums">
-              {totalDownloadedChapters} {totalDownloadedChapters === 1 ? 'capítulo' : 'capítulos'}
-            </span>
-          )}
-        </div>
-        {library.isPending ? (
-          <p className="text-sm text-neutral-500">Cargando biblioteca…</p>
-        ) : downloadedMangas.length === 0 ? (
-          <p className="text-sm text-neutral-500">Todavía no hay capítulos descargados en la VM.</p>
-        ) : (
-          <div className={GRID}>
-            {downloadedMangas.map((manga) => (
-              <MangaCard key={manga.id} manga={manga} />
-            ))}
-          </div>
         )}
       </section>
     </div>
@@ -201,24 +175,23 @@ function QueueRow({
     item.state === 'DOWNLOADING' ? `${STATE_LABELS.DOWNLOADING} ${percent}%` : STATE_LABELS[item.state];
 
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
-      <Link to={`/manga/${item.manga.id}`} className="w-10 shrink-0">
+    <li className="flex items-center gap-4 rounded-xl p-2">
+      <Link to={`/manga/${item.manga.id}`} className="w-12 shrink-0">
         <MangaCover title={item.manga.title} thumbnailUrl={item.manga.thumbnailUrl} />
       </Link>
-      <div className="min-w-0 flex-1 space-y-1">
-        <Link to={`/manga/${item.manga.id}`} className="block truncate text-sm font-medium text-neutral-100 hover:underline">
+      <div className="min-w-0 flex-1">
+        <Link
+          to={`/manga/${item.manga.id}`}
+          className="block truncate text-[0.9375rem] font-semibold hover:text-accent-text"
+        >
           {item.manga.title}
         </Link>
-        <p className="truncate text-xs text-neutral-400">
-          {item.chapter.name}
-          <span aria-hidden="true" className="mx-1.5 text-neutral-600">
-            ·
-          </span>
-          <span className={item.state === 'ERROR' ? 'text-amber-400' : 'text-neutral-500'}>{stateLabel}</span>
+        <p className="truncate text-[0.8125rem] text-muted">
+          {item.chapter.name} · <span className={item.state === 'ERROR' ? 'text-danger' : ''}>{stateLabel}</span>
         </p>
         {item.state === 'DOWNLOADING' && (
-          <div className="h-1 overflow-hidden rounded-full bg-neutral-800" aria-hidden="true">
-            <div className="h-full rounded-full bg-neutral-100 transition-[width]" style={{ width: `${percent}%` }} />
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+            <div className="h-full rounded-full bg-accent-hover transition-[width]" style={{ width: `${percent}%` }} />
           </div>
         )}
       </div>
@@ -227,9 +200,10 @@ function QueueRow({
         disabled={busy}
         onClick={onRemove}
         aria-label={`Quitar ${item.chapter.name} de la cola`}
-        className="shrink-0 rounded-md border border-neutral-800 px-2.5 py-1.5 text-xs text-neutral-300 hover:bg-neutral-900 hover:text-white disabled:opacity-50 sm:px-3 sm:text-sm"
+        title="Quitar de la cola"
+        className={iconButtonClass()}
       >
-        Quitar
+        <Icon name="close" className="size-4.5" />
       </button>
     </li>
   );
@@ -257,63 +231,41 @@ function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-neutral-900 bg-neutral-950/60 p-4 sm:p-5">
-      <div className="space-y-3 text-sm">
-        <label className="flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            checked={asCbz}
-            onChange={(event) => {
-              setSaved(false);
-              setAsCbz(event.target.checked);
-            }}
-            className="mt-0.5 size-4 accent-neutral-200"
-          />
-          <span>
-            <span className="block font-medium text-neutral-100">Guardar en formato .cbz</span>
-            <span className="block text-xs text-neutral-500">
-              Empaqueta cada capítulo en un archivo único conservando la calidad original.
-            </span>
-          </span>
-        </label>
+    <div className="space-y-5 rounded-2xl bg-surface p-5">
+      <SwitchRow
+        label="Guardar en formato .cbz"
+        detail="Empaqueta cada capítulo en un archivo único conservando la calidad original."
+        checked={asCbz}
+        onChange={(checked) => {
+          setSaved(false);
+          setAsCbz(checked);
+        }}
+      />
+      <SwitchRow
+        label="Descargar nuevos capítulos automáticamente"
+        detail="Cuando se actualice la biblioteca, encola los capítulos nuevos para guardarlos en el servidor."
+        checked={autoDownload}
+        onChange={(checked) => {
+          setSaved(false);
+          setAutoDownload(checked);
+        }}
+      />
 
-        <label className="flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            checked={autoDownload}
-            onChange={(event) => {
-              setSaved(false);
-              setAutoDownload(event.target.checked);
-            }}
-            className="mt-0.5 size-4 accent-neutral-200"
-          />
-          <span>
-            <span className="block font-medium text-neutral-100">Descargar nuevos capítulos automáticamente</span>
-            <span className="block text-xs text-neutral-500">
-              Cuando se actualice la biblioteca, encola los capítulos nuevos para guardarlos en la VM.
-            </span>
-          </span>
-        </label>
-      </div>
+      {update.isError && <ErrorText>No se pudieron guardar los ajustes: {update.error.message}</ErrorText>}
 
-      {update.isError && (
-        <p role="alert" className="text-sm text-red-400">
-          No se pudieron guardar los ajustes: {update.error.message}
-        </p>
-      )}
-      {saved && !dirty && (
-        <p role="status" className="text-sm text-emerald-400">
-          Ajustes guardados en el servidor.
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <p className="text-xs text-neutral-600">Solo afecta a las descargas nuevas.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {saved && !dirty ? (
+          <p role="status" className="text-[0.8125rem] font-medium text-ok">
+            Ajustes guardados en el servidor.
+          </p>
+        ) : (
+          <p className="text-[0.8125rem] text-faint">Solo afecta a las descargas nuevas.</p>
+        )}
         <button
           type="button"
           disabled={!dirty || update.isPending}
           onClick={saveSettings}
-          className="rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
+          className={buttonClass('primary')}
         >
           {update.isPending ? 'Guardando…' : 'Guardar ajustes'}
         </button>

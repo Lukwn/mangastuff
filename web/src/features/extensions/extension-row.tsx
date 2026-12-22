@@ -1,5 +1,8 @@
 import { memo } from 'react';
 import type { ExtensionItemFragment } from '../../graphql/generated/graphql';
+import { Spinner } from '../../components/feedback';
+import { Icon } from '../../components/icon';
+import { buttonClass, iconButtonClass } from '../../components/styles';
 import { SourceIcon } from '../browse/source-icon';
 import { languageLabel } from '../browse/source-utils';
 import { type ExtensionAction, useIsExtensionBusy, useUpdateExtension } from './extension-queries';
@@ -25,13 +28,13 @@ export const ExtensionRow = memo(function ExtensionRow({ extension, storeBadge }
     <li
       data-testid="extension-row"
       data-pkg={extension.pkgName}
-      className="[contain-intrinsic-size:auto_4rem] [content-visibility:auto]"
+      className="rounded-2xl bg-surface [contain-intrinsic-size:auto_4.25rem] [content-visibility:auto]"
     >
-      <div className="flex items-center gap-3 px-3 py-2.5">
-        <SourceIcon name={extension.name} iconUrl={extension.iconUrl} />
+      <div className="flex items-center gap-3.5 p-3">
+        <SourceIcon name={extension.name} iconUrl={extension.iconUrl} size="size-11" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-neutral-100">{extension.name}</p>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500">
+          <p className="truncate text-[0.9375rem] font-semibold">{extension.name}</p>
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.8125rem] text-muted">
             <span>{languageLabel(extension.lang)}</span>
             <span aria-hidden="true">·</span>
             <span>v{extension.versionName}</span>
@@ -49,64 +52,49 @@ export const ExtensionRow = memo(function ExtensionRow({ extension, storeBadge }
             )}
           </p>
           {mutation.isError && !busy && (
-            <p role="alert" className="mt-0.5 text-xs text-red-400">
+            <p role="alert" className="mt-0.5 text-[0.8125rem] text-danger">
               Error: {mutation.error.message}
             </p>
           )}
         </div>
         <div className="flex shrink-0 gap-1.5">
           {busy ? (
-            <span className="px-3 py-1.5 text-sm text-neutral-400" role="status">
+            <span className="flex items-center gap-2 px-2 text-[0.8125rem] text-muted" role="status">
+              <Spinner />
               {mutation.variables ? BUSY_LABELS[mutation.variables] : BUSY_LABELS.update}
             </span>
           ) : extension.isInstalled ? (
             <>
               {extension.hasUpdate && (
-                <ActionButton primary onClick={() => run('update')}>
+                <button type="button" onClick={() => run('update')} className={buttonClass('primary', 'sm')}>
                   Actualizar
-                </ActionButton>
+                </button>
               )}
-              <ActionButton onClick={() => run('uninstall')} label={`Desinstalar ${extension.name}`}>
-                Desinstalar
-              </ActionButton>
+              <button
+                type="button"
+                onClick={() => run('uninstall')}
+                aria-label={`Desinstalar ${extension.name}`}
+                title="Desinstalar"
+                className={iconButtonClass('ghost', 'size-9 hover:text-danger')}
+              >
+                <Icon name="trash" className="size-4.5" />
+              </button>
             </>
           ) : (
-            <ActionButton primary onClick={() => run('install')} label={`Instalar ${extension.name}`}>
+            <button
+              type="button"
+              onClick={() => run('install')}
+              aria-label={`Instalar ${extension.name}`}
+              className={buttonClass('secondary', 'sm')}
+            >
               Instalar
-            </ActionButton>
+            </button>
           )}
         </div>
       </div>
     </li>
   );
 });
-
-function ActionButton({
-  primary = false,
-  onClick,
-  label,
-  children,
-}: {
-  primary?: boolean;
-  onClick: () => void;
-  label?: string;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className={`rounded-md px-2.5 py-1.5 text-xs transition-colors sm:px-3 sm:text-sm ${
-        primary
-          ? 'bg-neutral-100 font-medium text-black hover:bg-white'
-          : 'border border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 function Badge({
   tone = 'neutral',
@@ -118,12 +106,12 @@ function Badge({
   children: string;
 }) {
   const colors = {
-    neutral: 'border-neutral-700 text-neutral-400',
-    warn: 'border-amber-900 text-amber-400',
-    danger: 'border-red-900 text-red-400',
+    neutral: 'bg-raised text-muted',
+    warn: 'bg-obi/12 text-obi',
+    danger: 'bg-danger/12 text-danger',
   }[tone];
   return (
-    <span title={title} className={`rounded border px-1 text-[0.6875rem] leading-4 ${colors}`}>
+    <span title={title} className={`rounded-md px-1.5 text-[0.6875rem] leading-4.5 font-semibold ${colors}`}>
       {children}
     </span>
   );
