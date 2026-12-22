@@ -1,0 +1,127 @@
+# Reading lists on external sites (AniList, MyAnimeList…), handled by Suwayomi.
+# Careful: Caddy limits the requests whose text contains the word "log-in" without the
+# hyphen (10 every 5 minutes), so only the operations that need it should mention it.
+
+fragment TrackerItem on TrackerType {
+  id
+  name
+  icon
+  authUrl
+  isLoggedIn
+  isTokenExpired
+  scores
+  statuses {
+    name
+    value
+  }
+  supportsTrackDeletion
+}
+
+fragment TrackRecordItem on TrackRecordType {
+  id
+  trackerId
+  remoteId
+  remoteUrl
+  title
+  status
+  displayScore
+  lastChapterRead
+  totalChapters
+}
+
+query Trackers {
+  trackers {
+    nodes {
+      ...TrackerItem
+    }
+  }
+}
+
+# Remote search.
+query SearchTracker($trackerId: Int!, $query: String!) {
+  searchTracker(input: { trackerId: $trackerId, query: $query }) {
+    trackSearches {
+      remoteId
+      title
+      coverUrl
+      summary
+      publishingStatus
+      publishingType
+      startDate
+      totalChapters
+      trackingUrl
+    }
+  }
+}
+
+# Also sends the progress if this manga is ahead of the list.
+mutation BindTrack($mangaId: Int!, $trackerId: Int!, $remoteId: LongString!) {
+  bindTrack(input: { mangaId: $mangaId, trackerId: $trackerId, remoteId: $remoteId }) {
+    trackRecord {
+      ...TrackRecordItem
+    }
+  }
+}
+
+# Copies a record to another manga (same entry on the site). Local only.
+mutation BindTrackRecord($mangaId: Int!, $trackRecordId: Int!) {
+  bindTrackRecord(input: { mangaId: $mangaId, trackRecordId: $trackRecordId }) {
+    trackRecord {
+      id
+    }
+  }
+}
+
+mutation UpdateTrack($recordId: Int!, $status: Int, $scoreString: String, $lastChapterRead: Float) {
+  updateTrack(
+    input: { recordId: $recordId, status: $status, scoreString: $scoreString, lastChapterRead: $lastChapterRead }
+  ) {
+    trackRecord {
+      ...TrackRecordItem
+    }
+  }
+}
+
+# Brings the values from the site.
+mutation FetchTrack($recordId: Int!) {
+  fetchTrack(input: { recordId: $recordId }) {
+    trackRecord {
+      ...TrackRecordItem
+    }
+  }
+}
+
+mutation UnbindTrack($recordId: Int!, $deleteRemoteTrack: Boolean!) {
+  unbindTrack(input: { recordId: $recordId, deleteRemoteTrack: $deleteRemoteTrack }) {
+    trackRecord {
+      id
+    }
+  }
+}
+
+# Sends the highest chapter read. Does nothing without records and never goes back.
+mutation TrackProgress($mangaId: Int!) {
+  trackProgress(input: { mangaId: $mangaId }) {
+    trackRecords {
+      id
+    }
+  }
+}
+
+mutation LoginTrackerCredentials($trackerId: Int!, $username: String!, $password: String!) {
+  loginTrackerCredentials(input: { trackerId: $trackerId, username: $username, password: $password }) {
+    isLoggedIn
+  }
+}
+
+mutation LoginTrackerOAuth($trackerId: Int!, $callbackUrl: String!) {
+  loginTrackerOAuth(input: { trackerId: $trackerId, callbackUrl: $callbackUrl }) {
+    isLoggedIn
+  }
+}
+
+mutation LogoutTracker($trackerId: Int!) {
+  logoutTracker(input: { trackerId: $trackerId }) {
+    isLoggedIn
+  }
+}

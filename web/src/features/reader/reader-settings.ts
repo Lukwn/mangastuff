@@ -77,6 +77,8 @@ interface ReaderSettingsState extends ReaderSettingsValues {
     value: MangaScopedSettings[K],
   ) => void;
   resetManga: (mangaId: number) => void;
+  /** The same manga moved to another source: it is read the same way. */
+  copyManga: (fromId: number, toId: number) => void;
   setCascadeMaxWidth: (value: number) => void;
   setCascadeMaxWidthUnit: (unit: MaxWidthUnit) => void;
   setPreloadAhead: (pages: number) => void;
@@ -131,6 +133,11 @@ export const useReaderSettings = create<ReaderSettingsState>()(
           const rest = { ...state.mangaOverrides };
           delete rest[mangaId];
           return { mangaOverrides: rest };
+        }),
+      copyManga: (fromId, toId) =>
+        set((state) => {
+          const overrides = state.mangaOverrides[fromId];
+          return overrides ? { mangaOverrides: { ...state.mangaOverrides, [toId]: overrides } } : {};
         }),
       setCascadeMaxWidth: (value) =>
         set((state) => {

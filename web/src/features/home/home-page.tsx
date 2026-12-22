@@ -186,8 +186,8 @@ export function HomePage() {
               title="Seguir leyendo"
               mangas={continueReading}
               action={
-                <Link to="/library" className="text-sm text-neutral-400 hover:text-white">
-                  Biblioteca →
+                <Link to="/history" className="text-sm text-neutral-400 hover:text-white">
+                  Historial →
                 </Link>
               }
             />

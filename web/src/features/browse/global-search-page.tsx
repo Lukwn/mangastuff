@@ -1,9 +1,11 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { SourceItemFragment } from '../../graphql/generated/graphql';
+import { mangaQueryOptions } from '../manga/manga-queries';
+import { MigrateDialog } from '../migration/migrate-dialog';
 import { BrowseMangaCard } from './browse-manga-card';
-import { type SourcePage, sourceSearchPreviewQueryOptions, sourcesQueryOptions } from './browse-queries';
+import { type SourceManga, type SourcePage, sourceSearchPreviewQueryOptions, sourcesQueryOptions } from './browse-queries';
 import { useBrowseSettings } from './browse-settings';
 import { SearchForm } from './search-form';
 import { SourceIcon } from './source-icon';
@@ -19,6 +21,7 @@ function readAltTitles(state: unknown): string[] {
 /**
  * Searches every installed source (or only pinned ones) at once. Hits float to the top
  * while empty/errored sources fold cleanly into a collapsible section at the bottom.
+ * With `?migrar=<mangaId>`, choosing a result moves that manga's progress to it.
  */
 export function GlobalSearchPage() {
   const navigate = useNavigate();
@@ -26,6 +29,11 @@ export function GlobalSearchPage() {
   const [searchParams] = useSearchParams();
   const query = searchParams.get('q')?.trim() ?? '';
   const altTitles = useMemo(() => readAltTitles(location.state), [location.state]);
+  const migrateId = Number(searchParams.get('migrar')) || null;
+  const migrating = useQuery({ ...mangaQueryOptions(migrateId ?? 0), enabled: migrateId !== null });
+  const [migrateTo, setMigrateTo] = useState<SourceManga | null>(null);
+  const searchPath = (value: string) =>
+    `/browse/search?q=${encodeURIComponent(value)}${migrateId === null ? '' : `&migrar=${migrateId}`}`;
   const sources = useQuery(sourcesQueryOptions());
   const languages = useBrowseSettings((state) => state.languages);
   const pinnedSourceIds = useBrowseSettings((state) => state.pinnedSourceIds);
@@ -48,10 +56,25 @@ export function GlobalSearchPage() {
 
   return (
     <section className="space-y-5">
-      <Link to="/browse" className="text-sm text-neutral-400 hover:text-white">
-        ← Explorar
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Búsqueda global</h1>
+      {migrateId === null ? (
+        <Link to="/browse" className="text-sm text-neutral-400 hover:text-white">
+          ← Explorar
+        </Link>
+      ) : (
+        <Link to={`/manga/${migrateId}`} className="text-sm text-neutral-400 hover:text-white">
+          ← Volver a la ficha
+        </Link>
+      )}
+      <h1 className="text-2xl font-semibold tracking-tight">
+        {migrateId === null ? 'Búsqueda global' : 'Cambiar de fuente'}
+      </h1>
+      {migrateId !== null && (
+        <p className="text-sm text-neutral-400">
+          {migrating.isError
+            ? `No se pudo cargar el manga: ${migrating.error.message}`
+            : `Elige la versión a la que quieres pasar tu progreso${migrating.data ? ` de «${migrating.data.title}»` : ''}.`}
+        </p>
+      )}
       <SearchForm
         key={query}
         initialQuery={query}
@@ -59,7 +82,7 @@ export function GlobalSearchPage() {
         autoFocus={!query}
         onSearch={(value) => {
           if (value) {
-            void navigate(`/browse/search?q=${encodeURIComponent(value)}`, {
+            void navigate(searchPath(value), {
               replace: true,
               state: altTitles.length > 0 ? { altTitles } : undefined,
             });
@@ -107,7 +130,7 @@ export function GlobalSearchPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() =>
-                  void navigate(`/browse/search?q=${encodeURIComponent(alt)}`, {
+                  void navigate(searchPath(alt), {
                     replace: true,
                     state: { altTitles },
                   })
@@ -154,7 +177,16 @@ export function GlobalSearchPage() {
           </p>
         </div>
       ) : (
-        <SearchResultsList sources={searched} query={query} />
+        <SearchResultsList
+          sources={searched}
+          query={query}
+          migrateId={migrateId}
+          onSelect={migrating.data ? setMigrateTo : undefined}
+        />
+      )}
+
+      {migrating.data && migrateTo && (
+        <MigrateDialog key={migrateTo.id} from={migrating.data} to={migrateTo} onClose={() => setMigrateTo(null)} />
       )}
     </section>
   );
@@ -168,7 +200,15 @@ interface RankedResult {
   refetch: () => void;
 }
 
-function SearchResultsList({ sources, query }: { sources: readonly SourceItemFragment[]; query: string }) {
+interface SearchResultsListProps {
+  sources: readonly SourceItemFragment[];
+  query: string;
+  /** The manga being moved to another source: it is not a valid destination. */
+  migrateId: number | null;
+  onSelect: ((manga: SourceManga) => void) | undefined;
+}
+
+function SearchResultsList({ sources, query, migrateId, onSelect }: SearchResultsListProps) {
   const results = useQueries({
     queries: sources.map((source) => sourceSearchPreviewQueryOptions(source.id, query)),
   });
@@ -179,7 +219,10 @@ function SearchResultsList({ sources, query }: { sources: readonly SourceItemFra
       source,
       isPending: result?.isPending ?? true,
       isError: result?.isError ?? false,
-      data: result?.data,
+      data: result?.data && {
+        ...result.data,
+        mangas: result.data.mangas.filter((manga) => manga.id !== migrateId),
+      },
       refetch: () => {
         void result?.refetch();
       },
@@ -193,7 +236,13 @@ function SearchResultsList({ sources, query }: { sources: readonly SourceItemFra
   return (
     <div className="space-y-6">
       {withHits.map((entry) => (
-        <SourceResultRow key={entry.source.id} entry={entry} query={query} />
+        <SourceResultRow
+          key={entry.source.id}
+          entry={entry}
+          query={query}
+          migrating={migrateId !== null}
+          onSelect={onSelect}
+        />
       ))}
 
       {pending.map((entry) => (
@@ -223,10 +272,14 @@ function SourceResultRow({
   entry,
   query,
   compact = false,
+  migrating = false,
+  onSelect,
 }: {
   entry: RankedResult;
   query: string;
   compact?: boolean;
+  migrating?: boolean;
+  onSelect?: ((manga: SourceManga) => void) | undefined;
 }) {
   const { source, isPending, isError, data, refetch } = entry;
   const mangas = data?.mangas ?? [];
@@ -237,7 +290,7 @@ function SourceResultRow({
         <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size="size-6" />
         <h2 className="min-w-0 truncate text-sm font-medium text-neutral-100">{source.displayName}</h2>
         <span className="shrink-0 text-xs text-neutral-500">{languageLabel(source.lang)}</span>
-        {mangas.length > 0 && (
+        {mangas.length > 0 && !migrating && (
           <Link
             to={`/browse/source/${source.id}?q=${encodeURIComponent(query)}`}
             className="ml-auto shrink-0 text-sm text-neutral-400 hover:text-white"
@@ -266,7 +319,7 @@ function SourceResultRow({
           <ul className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-2 sm:gap-3">
             {mangas.map((manga) => (
               <li key={manga.id} className="w-28 shrink-0">
-                <BrowseMangaCard manga={manga} />
+                <BrowseMangaCard manga={manga} onSelect={onSelect} />
               </li>
             ))}
           </ul>

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { MangaDetailFragment, MangaStatus } from '../../graphql/generated/graphql';
 import { CategoryDialog } from './category-dialog';
 import type { ReadTarget } from './chapter-utils';
+import { TrackingDialog } from '../tracking/tracking-dialog';
 import { useSetInLibrary, useUpdateMangaCategories } from './manga-queries';
 
 const STATUS_LABELS: Record<MangaStatus, string> = {
@@ -26,6 +27,7 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
   const [coverFailed, setCoverFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [trackingOpen, setTrackingOpen] = useState(false);
   const setInLibrary = useSetInLibrary(manga.id);
   const updateCategories = useUpdateMangaCategories(manga.id);
 
@@ -126,6 +128,21 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
             >
               {refreshing ? 'Actualizando…' : 'Actualizar'}
             </button>
+            <button
+              type="button"
+              onClick={() => setTrackingOpen(true)}
+              className="min-h-10 rounded-md border border-neutral-700 px-3 py-2 text-sm text-neutral-200 hover:bg-neutral-900"
+            >
+              {manga.trackRecords.nodes.length > 0 ? '✓ Seguimiento' : 'Seguimiento'}
+            </button>
+            {manga.inLibrary && (
+              <Link
+                to={`/browse/search?q=${encodeURIComponent(manga.title)}&migrar=${manga.id}`}
+                className="px-2 py-2 text-sm text-neutral-400 underline hover:text-white"
+              >
+                Cambiar de fuente
+              </Link>
+            )}
             <Link
               to={`/browse/search?q=${encodeURIComponent(manga.title)}`}
               className="px-2 py-2 text-sm text-neutral-400 underline hover:text-white"
@@ -184,6 +201,7 @@ export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaH
         </div>
       </div>
 
+      {trackingOpen && <TrackingDialog manga={manga} onClose={() => setTrackingOpen(false)} />}
       {categoriesOpen && (
         <CategoryDialog
           open

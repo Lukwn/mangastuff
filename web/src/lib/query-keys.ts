@@ -19,6 +19,11 @@ export const queryKeys = {
   /** Root of cached manga details, for invalidating after bulk/library changes. */
   mangaRoot: ['manga'] as const,
   manga: (mangaId: number) => ['manga', mangaId] as const,
+  /** Chapters read, the last one first. */
+  readingHistory: ['readingHistory'] as const,
+  trackers: ['trackers'] as const,
+  trackRecord: (recordId: number) => ['trackRecord', recordId] as const,
+  trackerSearch: (trackerId: number, query: string) => ['trackerSearch', trackerId, query] as const,
   sources: ['sources'] as const,
   sourceFilters: (sourceId: string) => ['sourceFilters', sourceId] as const,
   extensions: ['extensions'] as const,

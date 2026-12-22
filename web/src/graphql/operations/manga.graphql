@@ -35,6 +35,11 @@ fragment MangaDetail on MangaType {
     id
     lastPageRead
   }
+  trackRecords {
+    nodes {
+      ...TrackRecordItem
+    }
+  }
 }
 
 query Manga($id: Int!) {

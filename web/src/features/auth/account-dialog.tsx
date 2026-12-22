@@ -181,15 +181,17 @@ export function AccountDialog({ open, onClose }: AccountDialogProps) {
           </button>
         </form>
 
-        <div className="flex items-center justify-between border-t border-neutral-900 pt-3">
-          <Link
-            to="/downloads"
-            onClick={onClose}
-            className="text-sm text-neutral-300 underline hover:text-white"
-          >
-            Descargas →
-          </Link>
-        </div>
+        <nav aria-label="Más páginas" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-neutral-900 pt-3">
+          {[
+            { to: '/downloads', label: 'Descargas' },
+            { to: '/history', label: 'Historial' },
+            { to: '/tracking', label: 'Seguimiento' },
+          ].map(({ to, label }) => (
+            <Link key={to} to={to} onClick={onClose} className="text-sm text-neutral-300 underline hover:text-white">
+              {label}
+            </Link>
+          ))}
+        </nav>
 
         <div className="flex items-center justify-between border-t border-neutral-900 pt-3">
           <button

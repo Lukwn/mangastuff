@@ -1,0 +1,27 @@
+# Reading history: chapters opened at some point, the last one first. Reads the DB only.
+
+query ReadingHistory($first: Int!, $offset: Int!) {
+  chapters(
+    filter: { lastReadAt: { greaterThan: "0" } }
+    order: [{ by: LAST_READ_AT, byType: DESC }]
+    first: $first
+    offset: $offset
+  ) {
+    nodes {
+      id
+      name
+      isRead
+      lastPageRead
+      pageCount
+      lastReadAt
+      manga {
+        id
+        title
+        thumbnailUrl
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+}

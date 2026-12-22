@@ -10,6 +10,7 @@ import {
 import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
 import { setInLibraryInCatalogs } from '../browse/browse-queries';
+import { sendTrackProgress } from '../tracking/tracking-queries';
 import { mangaChaptersQueryOptions } from '../reader/reader-queries';
 
 export { mangaChaptersQueryOptions };
@@ -96,6 +97,9 @@ export function useUpdateChapters(mangaId: number) {
         chapters?.map((chapter) => (affected.has(chapter.id) ? { ...chapter, ...patch } : chapter)),
       );
       return { previous };
+    },
+    onSuccess: (_data, { patch }) => {
+      if (patch.isRead) void sendTrackProgress(mangaId);
     },
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(chaptersKey, context.previous);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { UpdateChapterProgressDocument } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
+import { sendTrackProgress } from '../tracking/tracking-queries';
 
 const SAVE_DEBOUNCE_MS = 1500;
 
@@ -43,9 +44,13 @@ export function useReaderProgress({
         // isRead omitted unless marking as read: never un-read a chapter by scrolling back.
         { id: chapterId, lastPageRead: page, ...(markRead ? { isRead: true } : {}) },
         { keepalive },
-      ).catch((error: unknown) => console.warn('Failed to save reading progress', error));
+      )
+        .then(() => {
+          if (markRead) void sendTrackProgress(mangaId);
+        })
+        .catch((error: unknown) => console.warn('Failed to save reading progress', error));
     },
-    [chapterId],
+    [chapterId, mangaId],
   );
 
   const flush = useCallback(
@@ -92,6 +97,7 @@ export function useReaderProgress({
         void queryClient.invalidateQueries({ queryKey: queryKeys.chapter(chapterId) });
         // Unread counts and "continue" targets in the library.
         void queryClient.invalidateQueries({ queryKey: queryKeys.libraryMangas });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.readingHistory });
       });
     };
   }, [flush, queryClient, mangaId, chapterId]);

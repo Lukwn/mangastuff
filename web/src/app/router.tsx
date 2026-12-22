@@ -4,9 +4,13 @@ import { GlobalSearchPage } from '../features/browse/global-search-page';
 import { SourcePage } from '../features/browse/source-page';
 import { DownloadsPage } from '../features/downloads/downloads-page';
 import { ExtensionsPage } from '../features/extensions/extensions-page';
+import { HistoryPage } from '../features/history/history-page';
 import { HomePage } from '../features/home/home-page';
 import { LibraryPage } from '../features/library/library-page';
 import { MangaPage } from '../features/manga/manga-page';
+import { TrackerCallbackPage } from '../features/tracking/tracker-callback-page';
+import { TrackersPage } from '../features/tracking/trackers-page';
+import { OAUTH_CALLBACK_PATH } from '../features/tracking/tracking-utils';
 import { AppLayout } from './app-layout';
 import { NotFoundPage } from './not-found-page';
 import { RouteError } from './route-error';
@@ -25,6 +29,9 @@ export const router = createBrowserRouter([
       { path: 'extensions', Component: ExtensionsPage },
       { path: 'downloads', Component: DownloadsPage },
       { path: 'manga/:mangaId', Component: MangaPage },
+      { path: 'history', Component: HistoryPage },
+      { path: 'tracking', Component: TrackersPage },
+      { path: OAUTH_CALLBACK_PATH, Component: TrackerCallbackPage },
       { path: '*', Component: NotFoundPage },
     ],
   },
