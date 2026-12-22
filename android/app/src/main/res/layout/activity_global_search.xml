@@ -60,6 +60,11 @@
             style="@style/Chip"
             android:checked="true"
             android:text="@string/search_all_sources" />
+
+        <TextView
+            android:id="@+id/chip_language"
+            style="@style/Chip"
+            android:visibility="gone" />
     </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
     <TextView

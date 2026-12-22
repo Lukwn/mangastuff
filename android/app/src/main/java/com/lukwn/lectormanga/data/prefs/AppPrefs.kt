@@ -111,6 +111,13 @@ class AppPrefs(context: Context) {
             prefs.edit().putStringSet(KEY_SELECTED_LANGS, value).apply()
         }
 
+    /** Language in which the global search asks the sites that have several. Null: the device's. */
+    var searchLanguage: String?
+        get() = prefs.getString(KEY_SEARCH_LANG, null)
+        set(value) {
+            prefs.edit().putString(KEY_SEARCH_LANG, value).apply()
+        }
+
     var mangaNewestFirst: Boolean
         get() = prefs.getBoolean(KEY_MANGA_NEWEST_FIRST, true)
         set(value) {
@@ -237,6 +244,7 @@ class AppPrefs(context: Context) {
         private const val KEY_LIBRARY_DOWNLOADED_ONLY = "library_downloaded_only"
         private const val KEY_PINNED_SOURCES = "pinned_sources"
         private const val KEY_SELECTED_LANGS = "selected_langs"
+        private const val KEY_SEARCH_LANG = "search_lang"
         private const val KEY_MANGA_NEWEST_FIRST = "manga_newest_first"
         private const val KEY_MANGA_HIDE_READ = "manga_hide_read"
         private const val KEY_READER_SETTINGS = "reader_settings"

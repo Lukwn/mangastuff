@@ -95,6 +95,8 @@
     <string name="browse_pin">Fijar fuente</string>
     <string name="search_only_pinned">Solo fijadas</string>
     <string name="search_all_sources">Todas</string>
+    <string name="search_language">Idioma: %1$s</string>
+    <string name="search_language_title">Idioma de la búsqueda</string>
     <string name="browse_languages">Idiomas</string>
     <string name="browse_empty">No hay fuentes instaladas</string>
     <string name="catalog_popular">Populares</string>

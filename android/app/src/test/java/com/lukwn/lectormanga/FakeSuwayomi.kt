@@ -40,6 +40,10 @@ class FakeSuwayomi {
     val mangaMetas = java.util.concurrent.ConcurrentHashMap<Int, Map<String, String>>()
     val operations = CopyOnWriteArrayList<String>()
 
+    /** Name and language of the installed sources, besides the local one. */
+    val sources = CopyOnWriteArrayList<Pair<String, String>>()
+    val searchedSources = CopyOnWriteArrayList<String>()
+
     /** Called with the chapter id each time a page image is requested. */
     var onPageRequest: (Int) -> Unit = {}
 
@@ -119,19 +123,18 @@ class FakeSuwayomi {
             }
             "Sources" -> nodes(
                 "sources",
-                listOf(
-                    buildJsonObject {
-                        put("id", "0")
-                        put("name", "Local source")
-                        put("displayName", "Local source")
-                        put("lang", "localsourcelang")
-                        put("iconUrl", "/icon")
-                        put("supportsLatest", true)
-                        put("isConfigurable", false)
-                        put("contentWarning", "SAFE")
-                    },
-                ),
+                listOf(sourceJson("0", "Local source", "localsourcelang")) +
+                    sources.map { (name, lang) -> sourceJson("$name-$lang", name, lang) },
             )
+            "FetchSourceManga" -> {
+                searchedSources += vars.getValue("source").jsonPrimitive.content
+                buildJsonObject {
+                    put(
+                        "fetchSourceManga",
+                        buildJsonObject { put("hasNextPage", false); put("mangas", JsonArray(emptyList())) },
+                    )
+                }
+            }
             "TrackProgress" -> buildJsonObject { put("trackProgress", JsonNull) }
             "GlobalMetas" -> {
                 val prefix = vars.getValue("prefix").jsonPrimitive.content
@@ -169,6 +172,17 @@ class FakeSuwayomi {
         put("inLibrary", true)
         put("inLibraryAt", (inLibraryAt[id] ?: 0L).toString())
         put("meta", JsonArray(mangaMetas[id].orEmpty().map { metaJson(it.key, it.value) }))
+    }
+
+    private fun sourceJson(id: String, name: String, lang: String) = buildJsonObject {
+        put("id", id)
+        put("name", name)
+        put("displayName", "$name ($lang)")
+        put("lang", lang)
+        put("iconUrl", "/icon/$name")
+        put("supportsLatest", true)
+        put("isConfigurable", false)
+        put("contentWarning", "SAFE")
     }
 
     private fun metaJson(key: String, value: String) = buildJsonObject {

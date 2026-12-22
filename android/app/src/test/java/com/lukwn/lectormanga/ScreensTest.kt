@@ -7,6 +7,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import com.lukwn.lectormanga.ui.browse.BrowseFragment
+import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.downloads.DownloadsFragment
 import com.lukwn.lectormanga.ui.library.LibraryFragment
 import com.lukwn.lectormanga.ui.reader.ReaderPageSource
@@ -99,5 +100,28 @@ class ScreensTest {
     @Test
     fun sourcesAreRead() = runBlocking {
         assertEquals(listOf("SAFE"), app.container.suwayomiApi.sources().map { it.contentWarning })
+    }
+
+    @Test
+    fun globalSearchAsksEachSiteOnce() {
+        listOf("all", "en", "es", "fr").forEach { suwayomi.sources += "MangaDex" to it }
+        suwayomi.sources += "TuManga" to "es"
+        app.container.prefs.searchLanguage = "es"
+
+        val activity = Robolectric
+            .buildActivity(GlobalSearchActivity::class.java, GlobalSearchActivity.createIntent(app, "one piece"))
+            .setup().get()
+        val status = activity.findViewById<TextView>(R.id.status_text)
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!status.text.startsWith("Listo") && System.currentTimeMillis() < deadline) {
+            shadowOf(activity.mainLooper).idle()
+            Thread.sleep(10)
+        }
+
+        assertEquals(setOf("0", "MangaDex-es", "TuManga-es"), suwayomi.searchedSources.toSet())
+        assertEquals(3, suwayomi.searchedSources.size)
+        val language = activity.findViewById<TextView>(R.id.chip_language)
+        assertEquals(View.VISIBLE, language.visibility)
+        assertEquals("Idioma: Español", language.text)
     }
 }

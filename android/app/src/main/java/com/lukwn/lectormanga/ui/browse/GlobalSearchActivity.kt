@@ -3,6 +3,7 @@ package com.lukwn.lectormanga.ui.browse
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.LocaleList
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -12,6 +13,8 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.databinding.ActivityGlobalSearchBinding
+import com.lukwn.lectormanga.ui.common.Dialogs
+import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
@@ -75,13 +78,45 @@ class GlobalSearchActivity : FragmentActivity() {
         binding.scopeChips.check(if (onlyPinned) R.id.chip_pinned else R.id.chip_all)
         binding.scopeChips.onChecked = { id ->
             onlyPinned = id == R.id.chip_pinned
-            val q = binding.searchInput.text?.toString()?.trim().orEmpty()
-            if (q.isNotEmpty()) runSearch(q)
+            searchAgain()
         }
 
         binding.searchInput.onSearch { if (it.isNotEmpty()) runSearch(it) }
 
         if (initialQuery.isNotBlank()) runSearch(initialQuery) else binding.searchInput.requestFocus()
+    }
+
+    private fun searchAgain() {
+        val query = binding.searchInput.text?.toString()?.trim().orEmpty()
+        if (query.isNotEmpty()) runSearch(query)
+    }
+
+    private fun wantedLanguages(): List<String> {
+        val device = LocaleList.getDefault()
+        return listOfNotNull(container.prefs.searchLanguage) +
+            List(device.size()) { device[it].toLanguageTag() } + "en" + "all"
+    }
+
+    /** Only when some site is installed in several languages. */
+    private fun showLanguageChip(languages: List<String>) {
+        binding.chipLanguage.visibility = if (languages.size > 1) View.VISIBLE else View.GONE
+        val current = pickLanguage(languages, wantedLanguages()) ?: return
+        binding.chipLanguage.text = getString(R.string.search_language, FormatUtils.languageName(current))
+        binding.chipLanguage.setOnClickListener {
+            val sorted = languages.sortedBy(FormatUtils::languageName)
+            Dialogs.builder(this)
+                .setTitle(R.string.search_language_title)
+                .setSingleChoiceItems(
+                    sorted.map(FormatUtils::languageName).toTypedArray(),
+                    sorted.indexOf(current),
+                ) { dialog, which ->
+                    container.prefs.searchLanguage = sorted[which]
+                    dialog.dismiss()
+                    searchAgain()
+                }
+                .setNegativeButton(R.string.action_close, null)
+                .show()
+        }
     }
 
     private fun runSearch(query: String) {
@@ -93,9 +128,13 @@ class GlobalSearchActivity : FragmentActivity() {
             val allSources = runCatching { container.suwayomiApi.sources() }.getOrNull().orEmpty()
             val pinned = container.prefs.pinnedSourceIds
             val langs = container.prefs.selectedLanguages
-            val targets = allSources.filter { src ->
-                if (onlyPinned && pinned.isNotEmpty()) src.id in pinned
-                else langs.isEmpty() || src.lang in langs
+            val targets = if (onlyPinned && pinned.isNotEmpty()) {
+                showLanguageChip(emptyList())
+                allSources.filter { it.id in pinned }
+            } else {
+                val sites = onePerSite(allSources.filter { langs.isEmpty() || it.lang in langs }, wantedLanguages())
+                showLanguageChip(sites.languages)
+                sites.sources
             }
 
             if (targets.isEmpty()) {
