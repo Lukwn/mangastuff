@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { relativeDay } from '../../lib/relative-day';
+import type { LibraryManga } from '../library/library-utils';
+import { chapterNumber } from '../manga/chapter-label';
+
+const WEEK_MS = 7 * 86_400_000;
+
+/** The contents page: the chapters that have just come out, by number. */
+export function News({ mangas }: { mangas: readonly LibraryManga[] }) {
+  const [now] = useState(() => Date.now());
+  const [pointed, setPointed] = useState<LibraryManga | null>(null);
+  if (mangas.length === 0) return null;
+
+  const cover = (pointed ?? mangas[0])?.thumbnailUrl;
+  const thisWeek = mangas.filter((manga) => now - Number(manga.latestUploadedChapter?.uploadDate) < WEEK_MS).length;
+  const upToDate = mangas.filter((manga) => manga.unreadCount === 1).length;
+
+  return (
+    <section
+      aria-labelledby="news-title"
+      className="-ms-(--edge-start) -me-(--edge-end) grid gap-x-16 gap-y-7 bg-obi ps-(--edge-start) pe-(--edge-end) py-12 text-ground md:grid-cols-[minmax(13rem,25rem)_1fr] md:py-20"
+    >
+      <div>
+        <h2 id="news-title" className="title text-[5.75rem] md:text-[clamp(6rem,10.4vw,10rem)]">
+          Nuevo
+        </h2>
+        <p className="mt-4 max-w-72 font-semibold md:mt-6">
+          {thisWeek === 0
+            ? 'Esta semana no ha salido nada. Esto es lo último.'
+            : thisWeek === 1
+              ? 'Un capítulo esta semana.'
+              : `${thisWeek} mangas con capítulo esta semana.`}
+          {upToDate > 0 && ` ${upToDate === 1 ? 'Uno te pone' : `${upToDate} te ponen`} al día.`}
+        </p>
+        {cover && (
+          <img src={cover} alt="" className="mt-9 aspect-[2/3] w-56 object-cover max-md:hidden" />
+        )}
+      </div>
+      <ul className="border-b-2 border-ground">
+        {mangas.map((manga) => (
+          <li key={manga.id} className="border-t-2 border-ground">
+            <Link
+              to={`/manga/${manga.id}`}
+              onPointerEnter={() => setPointed(manga)}
+              onFocus={() => setPointed(manga)}
+              className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-4 py-3 outline-offset-0 transition-[padding,background-color,color] duration-200 focus-visible:outline-ground pointer-fine:hover:bg-ground pointer-fine:hover:px-4.5 pointer-fine:hover:text-obi md:grid-cols-[9rem_minmax(0,1fr)_auto] md:gap-x-6 md:pt-4 md:pb-3.5"
+            >
+              <NewsNumber>{chapterNumber({ chapterNumber: manga.latestUploadedChapter?.chapterNumber ?? -1 }) ?? '—'}</NewsNumber>
+              <span className="min-w-0">
+                <span className="line-clamp-2 text-lg leading-tight font-bold md:text-2xl">{manga.title}</span>
+                <span className="mt-0.5 block text-sm font-semibold md:hidden">{whenOf(manga)}</span>
+              </span>
+              <time className="font-semibold max-md:hidden">{whenOf(manga)}</time>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function NewsNumber({ children }: { children: string }) {
+  return (
+    <span className={`title ${children.length > 4 ? 'text-[2.75rem] md:text-[3.75rem]' : 'text-[3.75rem] md:text-[5.5rem]'}`}>
+      {children}
+    </span>
+  );
+}
+
+function whenOf(manga: LibraryManga): string {
+  return relativeDay(Number(manga.latestUploadedChapter?.uploadDate));
+}

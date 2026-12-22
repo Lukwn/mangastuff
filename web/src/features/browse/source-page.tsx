@@ -108,7 +108,7 @@ function SourceCatalog({ sourceId }: { sourceId: string }) {
           <div className="mt-2 flex items-center gap-4">
             <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size="size-14 sm:size-16" />
             <div className="min-w-0">
-              <h1 className="truncate text-[1.75rem] leading-tight font-extrabold tracking-tight sm:text-4xl">
+              <h1 className="title truncate pb-[0.14em] text-[2.75rem] sm:text-6xl">
                 {source.displayName}
               </h1>
               <p className="text-sm text-muted">{languageLabel(source.lang)}</p>

@@ -137,9 +137,9 @@ export function LibraryPage() {
       />
 
       {isUpdating && totalJobs > 0 && (
-        <div className="h-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+        <div className="h-1 overflow-hidden bg-raised" aria-hidden="true">
           <div
-            className="h-full rounded-full bg-accent-hover transition-[width] duration-500"
+            className="h-full bg-obi transition-[width] duration-500"
             style={{ width: `${(finishedJobs / totalJobs) * 100}%` }}
           />
         </div>
@@ -191,7 +191,7 @@ export function LibraryPage() {
           role="tablist"
           aria-label="Categorías"
           ref={liquidGlass}
-          className="glass sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-10 w-fit max-w-full rounded-full"
+          className="glass sticky top-(--stick-top) z-10 w-fit max-w-full rounded-full"
         >
           <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-[inherit] p-1.5">
             {tabs.map((tab) => {

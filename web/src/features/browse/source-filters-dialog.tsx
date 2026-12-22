@@ -93,12 +93,12 @@ export function SourceFiltersDialog({
               <details
                 key={`${position}-${filter.name}`}
                 open={activeCount > 0}
-                className="group/fold rounded-xl bg-raised/60"
+                className="group/fold bg-raised/60"
               >
-                <summary className="flex min-h-12 list-none items-center gap-2.5 rounded-xl px-4 text-sm font-semibold select-none">
+                <summary className="flex min-h-12 list-none items-center gap-2.5 px-4 text-sm font-semibold select-none">
                   <span className="flex-1">{filter.name}</span>
                   {activeCount > 0 && (
-                    <span className="rounded-full bg-accent px-2 text-xs font-bold text-white tabular-nums">
+                    <span className="bg-fg px-2 text-xs font-bold text-ground tabular-nums">
                       {activeCount}
                     </span>
                   )}
@@ -150,7 +150,7 @@ function LeafFilterControl({
       return <hr className="border-line" />;
     case 'CheckBoxFilter':
       return (
-        <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-1.5 text-sm hover:bg-hover/60">
+        <label className="flex min-h-10 cursor-pointer items-center gap-3 px-1.5 text-sm hover:bg-hover/60">
           <input
             type="checkbox"
             checked={typeof value === 'boolean' ? value : filter.defaultBool}
@@ -168,7 +168,7 @@ function LeafFilterControl({
         <button
           type="button"
           onClick={() => onChange(nextTriState(state))}
-          className="flex min-h-10 w-full items-center gap-3 rounded-lg px-1.5 text-left text-sm hover:bg-hover/60"
+          className="flex min-h-10 w-full items-center gap-3 px-1.5 text-left text-sm hover:bg-hover/60"
         >
           <span
             aria-hidden="true"

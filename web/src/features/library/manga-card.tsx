@@ -18,7 +18,7 @@ export const MangaCard = memo(function MangaCard({
 
   return (
     <article className="group relative" data-testid="manga-card">
-      <Link to={`/manga/${manga.id}`} onClick={markCover} viewTransition className="block rounded-cover">
+      <Link to={`/manga/${manga.id}`} onClick={markCover} viewTransition className="block">
         <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl}>
           {manga.unreadCount > 0 && (
             <CoverTab tone="obi" title={`${manga.unreadCount} capítulos sin leer`}>
@@ -45,7 +45,7 @@ export const MangaCard = memo(function MangaCard({
             to={`/manga/${manga.id}/chapter/${continueChapter.id}`}
             aria-label={`Continuar ${manga.title}`}
             title="Continuar leyendo"
-            className="pointer-events-auto absolute right-2 bottom-2 z-1 flex size-9 items-center justify-center rounded-full glass-control text-white transition-[opacity,background-color,translate] duration-200 hover:bg-accent pointer-fine:size-10 pointer-fine:translate-y-1 pointer-fine:opacity-0 pointer-fine:group-hover:translate-y-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:translate-y-0 pointer-fine:focus-visible:opacity-100"
+            className="pointer-events-auto absolute right-2 bottom-2 z-1 flex size-9 items-center justify-center rounded-full glass-control text-white transition-[opacity,background-color,translate] duration-200 hover:bg-obi hover:text-ground pointer-fine:size-10 pointer-fine:translate-y-1 pointer-fine:opacity-0 pointer-fine:group-hover:translate-y-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:translate-y-0 pointer-fine:focus-visible:opacity-100"
           >
             <Icon name="play" filled className="ml-0.5 size-4" />
           </Link>

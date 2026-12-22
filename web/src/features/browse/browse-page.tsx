@@ -141,9 +141,9 @@ function SourceRow({
   return (
     <li
       data-testid="source-row"
-      className="flex items-center gap-1 rounded-2xl bg-surface pr-2 transition-colors hover:bg-raised"
+      className="flex items-center gap-1 bg-surface pr-2 transition-colors hover:bg-raised"
     >
-      <Link to={`/browse/source/${source.id}`} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-2xl p-3">
+      <Link to={`/browse/source/${source.id}`} className="flex min-w-0 flex-1 items-center gap-3.5 p-3">
         <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size="size-11" />
         <span className="min-w-0">
           <span className="block truncate text-[0.9375rem] font-semibold">{source.displayName}</span>

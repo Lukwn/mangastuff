@@ -52,7 +52,7 @@ export function HistoryPage() {
             <section key={day} aria-label={dayLabel(day, now)} className="space-y-2">
               <h2
                 ref={liquidGlass}
-                className="glass sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-10 -ml-2 w-fit rounded-full px-4 py-1.5 text-[0.9375rem] font-bold tracking-tight first-letter:uppercase"
+                className="glass sticky top-(--stick-top) z-10 -ml-2 w-fit rounded-full px-4 py-1.5 text-[0.9375rem] font-bold tracking-tight first-letter:uppercase"
               >
                 {dayLabel(day, now)}
               </h2>
@@ -82,14 +82,14 @@ export function HistoryPage() {
 function HistoryRow({ entry }: { entry: HistoryEntry }) {
   const { chapter } = entry;
   return (
-    <li className="group flex items-center gap-4 rounded-xl px-2 py-2 transition-colors [contain-intrinsic-size:auto_6rem] [content-visibility:auto] hover:bg-surface">
+    <li className="group flex items-center gap-4 px-2 py-2 transition-colors [contain-intrinsic-size:auto_6rem] [content-visibility:auto] hover:bg-surface">
       <Link to={`/manga/${chapter.manga.id}`} aria-hidden="true" tabIndex={-1} className="w-13 shrink-0">
         <MangaCover title={chapter.manga.title} thumbnailUrl={chapter.manga.thumbnailUrl} />
       </Link>
       <div className="min-w-0 flex-1">
         <Link
           to={`/manga/${chapter.manga.id}`}
-          className="block truncate text-[0.9375rem] font-semibold hover:text-accent-text"
+          className="block truncate text-[0.9375rem] font-semibold hover:text-obi"
         >
           {chapter.manga.title}
         </Link>

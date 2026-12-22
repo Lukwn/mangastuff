@@ -46,7 +46,7 @@ export function TrackingDialog({ manga, onClose }: { manga: MangaDetailFragment;
             return (
               <section key={tracker.id} aria-label={tracker.name} className="space-y-3">
                 <h3 className="flex items-center gap-2.5 text-sm font-bold">
-                  <img src={tracker.icon} alt="" className="size-7 rounded-lg" />
+                  <img src={tracker.icon} alt="" className="size-7" />
                   {tracker.name}
                 </h3>
                 {record ? (
@@ -86,12 +86,12 @@ function RecordEditor({
   const error = update.error ?? unbind.error;
 
   return (
-    <div className="space-y-4 rounded-2xl bg-ground/60 p-4">
+    <div className="space-y-4 bg-ground/60 p-4">
       <a
         href={record.remoteUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-1.5 text-[0.9375rem] font-semibold hover:text-accent-text"
+        className="flex items-center gap-1.5 text-[0.9375rem] font-semibold hover:text-obi"
       >
         <span className="truncate">{record.title}</span>
         <Icon name="external" className="size-4 text-faint" />
@@ -252,14 +252,14 @@ function TrackerSearch({ manga, tracker }: { manga: MangaDetailFragment; tracker
                 type="button"
                 disabled={bind.isPending}
                 onClick={() => bind.mutate({ trackerId: tracker.id, remoteId: result.remoteId })}
-                className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-raised disabled:opacity-50"
+                className="flex w-full items-center gap-3 p-2 text-left transition-colors hover:bg-raised disabled:opacity-50"
               >
                 <img
                   src={result.coverUrl}
                   alt=""
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className="aspect-[2/3] w-11 shrink-0 rounded-cover bg-raised object-cover"
+                  className="aspect-[2/3] w-11 shrink-0 bg-raised object-cover"
                 />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{result.title}</span>

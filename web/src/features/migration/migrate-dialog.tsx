@@ -73,9 +73,9 @@ export function MigrateDialog({ from, to, onClose }: MigrateDialogProps) {
       }
     >
       <div className="space-y-5">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl bg-ground/60 p-4">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-ground/60 p-4">
           <Side manga={from} source={from.source?.displayName ?? 'Fuente desinstalada'} />
-          <Icon name="back" className="size-6 rotate-180 text-accent-text" />
+          <Icon name="back" className="size-6 rotate-180 text-fg" />
           <Side manga={to} source={found?.manga.source?.displayName ?? '…'} />
         </div>
 

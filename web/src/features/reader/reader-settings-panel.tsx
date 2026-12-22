@@ -177,6 +177,12 @@ export function ReaderSettingsPanel({ mangaId }: { mangaId: number }) {
           onChange={store.setPageTransitions}
         />
         <SwitchRow
+          label="Abrir la portada al entrar"
+          detail="Como un tomo de papel. Los webtoons entran directamente."
+          checked={store.tomeOpening}
+          onChange={store.setTomeOpening}
+        />
+        <SwitchRow
           label="Número de página siempre visible"
           checked={store.showPageNumber}
           onChange={store.setShowPageNumber}

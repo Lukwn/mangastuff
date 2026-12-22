@@ -11,7 +11,7 @@ interface BrowseMangaCardProps {
   onSelect?: ((manga: SourceManga) => void) | undefined;
 }
 
-const CARD_CLASS = 'group block w-full rounded-cover text-left';
+const CARD_CLASS = 'group block w-full text-left';
 
 /** Catalog / search result: cover, title and an "in library" marker. */
 export const BrowseMangaCard = memo(function BrowseMangaCard({ manga, onSelect }: BrowseMangaCardProps) {

@@ -67,13 +67,13 @@ export function DiscoverPreviewDialog({
       onClose={onClose}
       hero={(titleId) => (
         <div className="relative isolate flex min-h-52 items-end px-5 pt-20 pb-5 sm:min-h-64">
-          <div aria-hidden="true" className="dissolve absolute inset-0 -z-10 overflow-hidden">
+          <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
             <img
               src={media.bannerImage ?? media.coverImage.large ?? ''}
               alt=""
               className={`h-full w-full object-cover ${media.bannerImage ? '' : 'scale-125 opacity-60 blur-2xl'}`}
             />
-            <div className="absolute inset-0 bg-linear-to-t from-ground/75 via-ground/50 to-transparent" />
+            <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/55 to-black/10" />
           </div>
           <div className="flex w-full items-end gap-4 sm:gap-5">
             <MangaCover
@@ -84,7 +84,7 @@ export function DiscoverPreviewDialog({
               className="w-26 shrink-0 sm:w-32"
             />
             <div className="min-w-0 flex-1 space-y-1.5">
-              <h2 id={titleId} className="line-clamp-3 text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">
+              <h2 id={titleId} className="title line-clamp-3 pb-[0.12em] text-5xl text-balance sm:text-6xl">
                 {title}
               </h2>
               {secondaryTitle && (
@@ -189,7 +189,7 @@ export function DiscoverPreviewDialog({
         {media.genres.length > 0 && (
           <ul className="flex flex-wrap gap-2" aria-label="Géneros">
             {media.genres.map((genre) => (
-              <li key={genre} className="rounded-full bg-raised px-3 py-1 text-xs font-medium text-muted">
+              <li key={genre} className="bg-raised px-2.5 py-1 text-xs font-medium text-muted">
                 {genreLabel(genre)}
               </li>
             ))}

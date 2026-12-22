@@ -13,7 +13,7 @@ interface MangaCoverProps {
 }
 
 /**
- * 2:3 cover drawn as a printed volume: lazy image (grids can be long), or the title when
+ * 2:3 cover with the fold of a printed volume: lazy image (grids can be long), or the title when
  * the cover is missing or fails to load.
  */
 export function MangaCover({ title, thumbnailUrl, alt = '', eager = false, className = '', children }: MangaCoverProps) {
@@ -21,7 +21,7 @@ export function MangaCover({ title, thumbnailUrl, alt = '', eager = false, class
   return (
     <div
       data-cover=""
-      className={`spine relative aspect-[2/3] overflow-hidden rounded-cover bg-raised shadow-cover ${className}`}
+      className={`spine relative aspect-[2/3] overflow-hidden bg-raised ${className}`}
     >
       {thumbnailUrl && !failed ? (
         <img
@@ -34,7 +34,7 @@ export function MangaCover({ title, thumbnailUrl, alt = '', eager = false, class
         />
       ) : (
         <div className="flex h-full items-end bg-linear-to-br from-hover to-surface p-[10%]">
-          <span className="line-clamp-4 text-[0.8125rem] leading-tight font-bold break-words text-muted">{title}</span>
+          <span className="title line-clamp-5 text-2xl break-words text-muted">{title}</span>
         </div>
       )}
       {children}
@@ -57,7 +57,7 @@ export function CoverTab({
   return (
     <span
       title={title}
-      className={`absolute top-0 z-1 flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-b-[0.3125rem] px-1.5 text-xs font-bold tabular-nums ${
+      className={`absolute top-0 z-1 flex h-6 min-w-6 items-center justify-center gap-0.5 px-1.5 text-xs font-bold tabular-nums ${
         side === 'left' ? 'left-2' : 'right-2'
       } ${tone === 'obi' ? 'bg-obi text-ground' : 'bg-ground/85 text-fg'}`}
     >

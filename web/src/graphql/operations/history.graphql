@@ -25,3 +25,21 @@ query ReadingHistory($first: Int!, $offset: Int!) {
     }
   }
 }
+
+# What was read between two moments (in seconds), for the page of the month.
+query ReadingsBetween($from: LongString!, $to: LongString!) {
+  chapters(
+    filter: { lastReadAt: { greaterThanOrEqualTo: $from, lessThan: $to } }
+    order: [{ by: LAST_READ_AT, byType: ASC }]
+  ) {
+    nodes {
+      id
+      lastReadAt
+      manga {
+        id
+        title
+        thumbnailUrl
+      }
+    }
+  }
+}

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
-import { CHAPTERS_STALE_AFTER_S, fetchNeed, formatUploadDate, readTarget, unreadBefore, visibleChapters } from './chapter-utils';
+import {
+  CHAPTERS_STALE_AFTER_S,
+  fetchNeed,
+  formatUploadDate,
+  readTarget,
+  readingProgress,
+  unreadBefore,
+  visibleChapters,
+} from './chapter-utils';
 
 function chapter(id: number, isRead = false): ChapterListItemFragment {
   return { id, name: `Cap. ${id}`, sourceOrder: id, isRead, lastPageRead: 0 } as ChapterListItemFragment;
@@ -47,10 +55,20 @@ describe('readTarget', () => {
     type Manga = Parameters<typeof readTarget>[0];
     const label = (manga: unknown) => readTarget(manga as Manga, chapters)?.label;
     expect(label({ firstUnreadChapter: unread(1), lastReadChapter: null })).toBe('Empezar a leer');
-    expect(label({ firstUnreadChapter: unread(1, 4), lastReadChapter: null })).toBe('Continuar · Cap. 1');
-    expect(label({ firstUnreadChapter: unread(2), lastReadChapter: { id: 1 } })).toBe('Continuar · Cap. 2');
+    expect(label({ firstUnreadChapter: unread(1, 4), lastReadChapter: null })).toBe('Seguir por Cap. 1');
+    expect(label({ firstUnreadChapter: unread(2), lastReadChapter: { id: 1 } })).toBe('Seguir por Cap. 2');
     expect(label({ firstUnreadChapter: null, lastReadChapter: { id: 2 } })).toBe('Releer desde el principio');
     expect(readTarget({ firstUnreadChapter: null, lastReadChapter: null } as Manga, [])).toBeNull();
+  });
+});
+
+describe('readingProgress', () => {
+  it('says how many there are and the furthest one read', () => {
+    const numbered = (id: number, isRead: boolean) => ({ ...chapter(id, isRead), chapterNumber: id });
+    expect(readingProgress([])).toBeNull();
+    expect(readingProgress([numbered(1, false), numbered(2, false)])).toBe('2');
+    expect(readingProgress([numbered(3, false), numbered(2, true), numbered(1, true)])).toBe('3, leídos hasta el 2');
+    expect(readingProgress([numbered(1, true)])).toBe('1, todos leídos');
   });
 });
 

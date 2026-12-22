@@ -44,6 +44,7 @@ query LibraryMangas {
       latestUploadedChapter {
         id
         uploadDate
+        chapterNumber
       }
     }
   }

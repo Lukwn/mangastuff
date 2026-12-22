@@ -34,10 +34,10 @@ web/     Frontend (Vite + React + TS, PWA)
   pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, extensions, downloads, history, migration, tracking
-  src/components/                   componentes compartidos (icon, dialog, ambient, controls, shelf, feedback…) y styles.ts
-  src/assets/                       fuente M PLUS 1 (OFL, autoalojada) y grano grain.svg
-  src/lib/                          graphql-client (execute), query-client, liquid-glass, ambient-art
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, search, extensions, downloads, history, migration, tracking
+  src/components/                   componentes compartidos (icon, dialog, ink-title, controls, shelf, feedback…) y styles.ts
+  src/assets/                       fuentes M PLUS 1 (texto) y Sofia Sans Extra Condensed (titulares), OFL y autoalojadas
+  src/lib/                          graphql-client (execute), query-client, liquid-glass, title-size, cover-tone, sharpest-image
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
   src/graphql/operations/*.graphql  queries/mutations del proyecto
   src/graphql/generated/            salida de codegen (NO se commitea; dev/build la regeneran)
@@ -78,7 +78,7 @@ Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scrapin
 | Páginas de capítulo | `FetchChapterPages` | **Mutación.** Devuelve `pages: [String!]!` (URLs de imagen) y un posible `syncConflict` |
 | Progreso | `UpdateChapterProgress` | `updateChapter(patch: { lastPageRead, isRead })` |
 | Fuentes / búsqueda | `Sources`, `FetchSourceManga` | `type`: `SEARCH`, `POPULAR` o `LATEST`, `page` empieza en 1. `source` es `LongString` |
-| Historial | `ReadingHistory` | Capítulos con `lastReadAt > 0`, el último primero. Solo BD |
+| Historial | `ReadingHistory`, `ReadingsBetween` | Capítulos con `lastReadAt > 0`, el último primero; el segundo, entre dos fechas (el mes en viñetas). Solo BD |
 | Metadatos propios | `GlobalMetas`, `SetGlobalMeta`, `DeleteGlobalMeta`, `SetMangaMetas` | Clave/valor en Suwayomi, compartido entre web y Android |
 | Seguimiento | `Trackers`, `SearchTracker`, `BindTrack`, `BindTrackRecord`, `UpdateTrack`, `FetchTrack`, `UnbindTrack`, `TrackProgress`, `LoginTracker*`, `LogoutTracker` | Suwayomi **no** envía el progreso por sí solo: lo pide el cliente con `TrackProgress` |
 | Repos / extensiones | `ExtensionStores`, `Extensions`, `FetchExtensions`, `Add/RemoveExtensionStore`, `UpdateExtension` | Los repos se llaman *extension stores*; `extensionRepos` está obsoleto. El id de una extensión es su `pkgName` |
@@ -89,19 +89,21 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 ## Diseño de la web
 
-- **Idea: tinta y luz bajo cristal.** Fondo de tinta (`#0b0b12`) iluminado por la última portada vista, ilustraciones grandes que se desenfocan y se funden con la página (`dissolve`; sin trama de puntos: no gustó), portadas dibujadas como tomos impresos y, flotando encima, controles de cristal.
-- **Cristal (`glass`) solo en lo que flota**: barra lateral, barra inferior, pestañas de la biblioteca, diálogos, controles del lector y cabeceras fijas. Nunca en el contenido (listas y paneles usan los velos translúcidos `surface` / `raised`). Necesita posición y `ref={liquidGlass}`; `glass-thick` para lo que lleva texto largo y `glass-control` para botones sobre ilustraciones.
+- **Idea: una revista de manga impresa.** Fondo negro liso (`#0b0b0b`), blanco y un solo amarillo; titulares enormes en negra condensada, ilustraciones a sangre sin velos ni degradados y esquinas rectas. Nada de brillos de fondo, tramas de puntos, iconos decorativos ni etiquetas en mayúsculas encima de los títulos: era lo que hacía que pareciera una plantilla.
+- **Titulares** (`title`): los de mangas, con `InkTitle` (`components/ink-title.tsx`), que los recorta sobre la ilustración en un bloque del color de la página. `titleSize` (`lib/title-size.ts`) calcula en CSS el tamaño y el número de líneas a partir del ancho de las letras, sin medir el DOM; `InkTitle` pone `--title-w`; quien lo usa, `--title-h` y `--title-max`. Si se cambia la fuente, rehacer la tabla `ADVANCES`.
+- **Cristal (`glass`) solo en lo que flota**: la barra de navegación, los diálogos y los controles del lector. Nunca en el contenido (listas y paneles usan los velos `surface` / `raised`). Es lo único redondeado. Necesita posición y `ref={liquidGlass}`; `glass-thick` para lo que lleva texto largo y `glass-control` para botones sobre ilustraciones.
 - **Refracción** (`lib/liquid-glass.ts`): un filtro SVG por panel, dibujado a su medida, dobla el fondo en el borde y lo esmerila en el centro. Solo funciona como `backdrop-filter` en Chromium; en Safari y Firefox queda el desenfoque normal. En paneles grandes no se separan los colores (`DISPERSION_AREA`): hacerlo bajaba el desplazamiento de 60 a 42 fps en una gráfica integrada.
 - Un elemento con `glass` no puede estar dentro de otro con opacidad, máscara o filtro: dejaría de ver el fondo. Por eso en el lector se desvanece cada pieza y no la barra entera.
-- **Luz de ambiente** (`components/ambient.tsx`): `useLightFrom(portada)` en las pantallas con un manga propio; las demás conservan la última (`lector.ambient-art`). El fondo de la página va en `html`, no en `body`, que la taparía.
-- El contenido pasa por debajo de la barra lateral: `bleed` llega a los bordes de la ventana con `--edge-start` / `--edge-end`, que ya incluyen la barra y el margen sobrante en pantallas anchas.
-- **Un significado por color:** amarillo faja (`obi`, `#ffd447`) = nuevo, sin leer, progreso, notas y marcadores; índigo (`accent`) = acciones. No usar el amarillo en botones ni el índigo para contar cosas.
-- Los colores, radios y sombras son tokens de `@theme` en `src/index.css`; no usar `neutral-*` ni colores sueltos. Ahí están también las utilidades propias (`glass`, `bleed`, `dissolve`, `spine`, `skeleton`, `field`, `switch`, `range`, `sheet`…).
+- `bleed` llega a los bordes de la ventana con `--edge-start` / `--edge-end`, que incluyen el margen sobrante en pantallas anchas. `--page-top` y `--stick-top` dejan sitio a la barra flotante: lo que se quede fijo arriba usa `top-(--stick-top)`.
+- **Un significado por color:** el blanco actúa (botones; amarillo al pasar por encima); el amarillo faja (`obi`, `#ffd21f`) = nuevo, sin leer, progreso, notas y marcadores. No hay otro color de acento.
+- El color de los lomos sale de la portada (`lib/cover-tone.ts`, una vez por dispositivo, `lector.cover-tones`).
+- Los colores, radios y sombras son tokens de `@theme` en `src/index.css`; no usar `neutral-*` ni colores sueltos. Ahí están también las utilidades propias (`title`, `glass`, `bleed`, `spine`, `skeleton`, `field`, `switch`, `range`, `sheet`…).
 - Botones, chips y rejillas de portadas: clases de `src/components/styles.ts` (`buttonClass`, `iconButtonClass`, `chipClass`, `COVER_GRID`). Diálogos siempre con `Dialog`; estados vacíos, errores y esqueletos con `feedback.tsx`.
-- **Navegación:** barra lateral (completa desde `lg`, solo iconos entre `sm` y `lg`) y barra inferior en móvil, con «Más» para historial, seguimiento, extensiones y cuenta.
+- **Navegación:** una sola barra flotante, solo con palabras: arriba a la izquierda desde `sm`, abajo en móvil. «Más» lleva a historial, seguimiento, extensiones y cuenta (y a descargas en móvil).
+- **Buscar** (`features/search/`): capa a pantalla completa con la biblioteca, que también se abre escribiendo en cualquier pantalla menos el lector (`useTypeToSearch`; no si el foco está en un campo o hay un diálogo abierto).
 - `<ScrollRestoration/>` en `app-layout.tsx`: sin él, una página nueva se abre con el desplazamiento de la anterior.
 - La portada viaja de la tarjeta a la ficha con *view transitions* (`markCover` en `lib/view-transition.ts`): solo se nombra la pulsada, para no animar toda la rejilla. Todo respeta `prefers-reduced-motion`.
-- `useMangaArt` (`features/home/manga-art.ts`) pide a AniList el banner solo si ya se conoce su id; si no, el fondo es la portada desenfocada.
+- `useMangaArt` (`features/home/manga-art.ts`) pide a AniList el banner solo si ya se conoce su id; si no, se usa la portada. `useSharpestImage` elige la mayor de las dos versiones de una portada (Suwayomi / AniList).
 - En listas `grid` de una columna, poner `grid-cols-1`: con la columna implícita, un nombre largo ensancha la fila y se sale en móvil.
 
 ## Reglas del lector (prioridad máxima)
@@ -128,6 +130,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - `paged/paged-reader.tsx`: **un solo lector para página simple y doble**. Agrupa las páginas en pliegos con `paged/spreads.ts` (función pura: portada sola opcional; una página apaisada, `width > height` medido al decodificar, va siempre sola y no descuadra el resto; en página simple todos los pliegos son de 1). La posición es un índice de página, así que reagrupar al conocer tamaños no mueve al lector. Un pliego solo sustituye al visible cuando **todas** sus páginas están decodificadas (spinner con retardo si tarda). En RTL la primera página del pliego va a la derecha. El índice `pages.length` es un pliego virtual con el panel de fin. Ajuste: pantalla / ancho / alto / original; Espacio desplaza dentro de páginas altas antes de pasar.
 - Progreso en doble página: cuenta la **última** página visible del pliego; el indicador muestra el rango ("2-3 / 10").
 - Entrada: `tap-zones.ts` (tercios; los laterales siguen la dirección; normal / invertidas / desactivadas; también en cascada), `paged/use-paged-gestures.ts` (toques, *swipe* horizontal solo con ajuste pantalla/ancho, rueda del ratón al llegar al borde) y `use-reader-keyboard.ts` (Esc funciona aunque el foco esté en un control).
+- **El tomo se abre** (`open-tome.ts`, `tome-opening.tsx`): al leer desde Inicio o la ficha, la portada (`data-tome`) viaja al centro y se abre sobre las páginas ya decodificadas; `TomeOpening` vive junto al `RouterProvider`, para sobrevivir al cambio de pantalla. Cualquier tecla o toque la salta. No aparece con `prefers-reduced-motion`, con el ajuste `tomeOpening` desactivado ni en los webtoons, que se reconocen por sus géneros (`isVertical`).
+- **Fin de capítulo** (`chapter-end-panel.tsx`): portada, número del siguiente y cuándo se acabaría al ritmo del último mes (`reading-pace.ts`; no se muestra con menos de 3 capítulos recientes).
 - HUD (`reader-chrome.tsx`): selector de capítulo, *scrubber* de página (invertido en RTL) y enlaces anterior/siguiente. Los controles pierden el foco tras usarlos con puntero, para que Espacio/flechas vuelvan al lector; mover el *scrubber* no oculta el HUD aunque la cascada haga scroll.
 
 ## Descargas en servidor (`web/src/features/downloads/`)
@@ -138,8 +142,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 ## Inicio y Descubrir (`web/src/features/home/`)
 
-- `/` muestra **Inicio** (la Biblioteca pasa a `/library`): búsqueda rápida en extensiones, carriles locales «Seguir leyendo» y «Novedades en tu biblioteca» (reutilizando `MangaCard` y `LibraryMangas`), y la sección **Descubrir** alimentada por la API pública GraphQL de **AniList** (`anilist-client.ts`, sin auth y con CORS).
-- Una sola petición `DiscoverHome` trae destacado + carriles: «En tendencia», «Nuevos estrenos» (últimos 18 meses), «Populares en emisión» y «Mejor valorados». Filtros por origen (`Todos` / `Manga` / `Manhwa` / `Manhua`, persistido en `lector.home-settings`), estado (`En emisión` / `Finalizado`) y géneros multi-selección; al filtrar o pulsar «Ver todo →» cambia a modo catálogo paginado con scroll infinito (`DiscoverBrowse`). Filtro rápido por categoría en los carriles locales de tu biblioteca.
+- `/` muestra **Inicio**, en este orden: portada con el último manga a medias (`continue-hero.tsx`), «Nuevo» en amarillo (`news.tsx`), «Tu estantería» de lomos, con las categorías como filtro (`book-shelf.tsx`), el mes en viñetas (`features/history/month-page.tsx`) y **Descubrir**, alimentado por la API pública GraphQL de **AniList** (`anilist-client.ts`, sin auth y con CORS). Todo lo local sale de `LibraryMangas`. La Biblioteca está en `/library`.
+- Una sola petición `DiscoverHome` trae destacado + carriles: «En tendencia», «Nuevos estrenos» (últimos 18 meses), «Populares en emisión» y «Mejor valorados». Filtros por origen (`Todos` / `Manga` / `Manhwa` / `Manhua`, persistido en `lector.home-settings`), estado (`En emisión` / `Finalizado`) y géneros multi-selección; al filtrar o pulsar «Ver todo →» cambia a modo catálogo paginado con scroll infinito (`DiscoverBrowse`).
 - **Recomendaciones personales** (`recommender.ts`, funciones puras; `recommendation-queries.ts`): «Para ti» y «Porque lees…» suman lo que recomiendan los lectores de AniList a partir de los 10 mangas que más pesan (`pickSeeds`: lectura reciente y avanzada; lo abandonado casi no cuenta). Se renuevan una vez al día o al cambiar esos mangas, porque AniList limita las peticiones. Con pocas sugerencias, «Para ti» recurre a los 2 géneros más frecuentes de la biblioteca. **Android tiene la misma lógica en `data/discover/Recommender.kt`: cambiar las dos a la vez.**
 - El id de AniList de cada manga se guarda en Suwayomi (`lector.anilistId`; `none:<día>` si no se encontró, y se reintenta a los 30 días) y «No me interesa» en `lector.hidden.<id>`: los comparten la web y Android.
 - **Pitfall de AniList:** omitir variables opcionales (`country`, `genres`, `status`, `minStartDate`) cuando no se filtran — enviar `null` explícito hace que AniList devuelva listas vacías (`IS NULL`).
@@ -160,14 +164,15 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 - **Caché primero.** `Manga` y `MangaChapters` (la misma query que usa el lector) se muestran al instante. Al abrir la ficha se decide una vez (`fetchNeed` en `chapter-utils.ts`): si nunca se obtuvo (`initialized` false, `chaptersLastFetchedAt` 0 o sin capítulos) se lanza `FetchMangaAndChapters` mostrando «Obteniendo capítulos…»; si la lista tiene más de 24 h, se refresca en segundo plano sin ocultar la caché; si no, nada. Botón «Actualizar» para forzarlo.
 - El resultado del *scraping* se escribe directamente en la caché de TanStack Query (`setQueryData`) y se invalida la biblioteca.
-- Botón principal: «Empezar a leer» / «Continuar · <capítulo>» (`firstUnreadChapter`) / «Releer desde el principio» (`readTarget`).
-- Biblioteca y categorías (diálogo con `<dialog>` nativo) desde la cabecera; las mutaciones invalidan ficha, biblioteca y categorías.
+- Botón principal: «Empezar a leer» / «Seguir por el <número>» (`firstUnreadChapter`) / «Releer desde el principio» (`readTarget`).
+- Lo demás (biblioteca, categorías, seguimiento, cambio de fuente…) está en el menú «···» (`more-menu.tsx`); las mutaciones invalidan ficha, biblioteca y categorías.
 - «Similares» (`similar-mangas.tsx`): recomendaciones de AniList para ese manga; oculto si no está en AniList.
 - Lista de capítulos: recientes/antiguos y «Ocultar leídos» (persistentes, `lector.manga-page-settings`), progreso «Página X de Y», marcador, descargado. Acciones por capítulo en línea (marcar leído / no leído —que reinicia `lastPageRead`—, marcar anteriores como leídos, marcador) con actualización optimista. Filas con `content-visibility: auto` para listas largas.
 
 ## Historial, cambio de fuente y seguimiento
 
 - **Historial** (`features/history/`, `/history`): capítulos leídos agrupados por día; varios seguidos del mismo manga son una sola entrada (misma regla en Android, `HistoryRows.kt`).
+- **El mes en viñetas** (`reading-month.ts`, `month-page.tsx`): cada día muestra el manga más leído y varios días seguidos del mismo se unen en una viñeta. Suwayomi solo guarda la última lectura de cada capítulo, así que releer mueve el capítulo de día.
 - **Cambio de fuente** (`features/migration/`): `planMigration` empareja capítulos por número y calcula qué escribir. Copia leídos, marcadores, página a medias, categorías, seguimiento y ajustes del lector. El manga antiguo solo se toca al final, así que si falla a medias se puede repetir.
 - **Seguimiento** (`features/tracking/`, `/tracking`): lo gestiona Suwayomi. El permiso de AniList y similares pasa por suwayomi.org, que devuelve a `/tracker/login/oauth`. Antes de editar un registro se lanza `FetchTrack`: Suwayomi envía el registro entero y una copia vieja desharía cambios hechos en la web externa. Al terminar un capítulo, el lector llama a `TrackProgress` tras guardar.
 - Caddy limita las operaciones cuyo texto contiene «login»: que solo lo mencionen las que de verdad inician sesión.
@@ -193,7 +198,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 ## App Android (`android/`)
 
 - **Ligereza (prioridad):** sin Material Components, AppCompat ni ConstraintLayout: tema `android:Theme.Material` y unos pocos controles propios en `ui/widget/` (`CoverView`, `FlowGroup` para chips, `NavBar`, `SheetFragment`, `ViewAdapter`). Las actividades son `FragmentActivity` y los diálogos, `Dialogs.builder`. Antes de añadir una dependencia, medir cuánto suma al APK.
-- **Diseño:** misma paleta y mismos significados que la web (`obi` = nuevo o sin leer, `accent` = acciones). Estilos en `values/styles.xml`; no usar colores sueltos.
+- **Diseño:** conserva el de la web anterior a la revista (tinta azulada, `obi` = nuevo o sin leer, `accent` índigo = acciones). Estilos en `values/styles.xml`; no usar colores sueltos.
 - **Listas:** una sola `RecyclerView` por pantalla (`ConcatAdapter` o `HomeAdapter`), nunca dentro de un `ScrollView`: crearía todas las filas a la vez. Portadas siempre con `CoverView` + `loadCover`.
 - **Márgenes negativos:** `layout_marginHorizontal` los ignora sin avisar; usar `marginStart` y `marginEnd`.
 - **Toques en cascada:** se leen en `CascadeReaderView.dispatchTouchEvent`, porque `SubsamplingScaleImageView` impide que la lista intercepte el gesto.

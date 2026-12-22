@@ -22,6 +22,8 @@ export const queryKeys = {
   manga: (mangaId: number) => ['manga', mangaId] as const,
   /** Chapters read, the last one first. */
   readingHistory: ['readingHistory'] as const,
+  /** Under `readingHistory`, so that saving progress refreshes it too. */
+  readingMonth: (month: string) => ['readingHistory', 'month', month] as const,
   trackers: ['trackers'] as const,
   trackRecord: (recordId: number) => ['trackRecord', recordId] as const,
   trackerSearch: (trackerId: number, query: string) => ['trackerSearch', trackerId, query] as const,

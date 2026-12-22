@@ -37,7 +37,7 @@ const BAR = 'pointer-events-none fixed inset-x-0 z-20 text-white';
  * one fades by itself, because glass shows nothing inside a parent that is not opaque.
  */
 const PANE =
-  'glass relative rounded-full [--glass-blur:9px] [--glass-tint:rgb(12_12_20/0.62)] transition-[opacity,translate] duration-350 ease-out';
+  'glass relative rounded-full [--glass-blur:9px] [--glass-tint:rgb(12_12_12/0.62)] transition-[opacity,translate] duration-350 ease-out';
 
 const paneClass = (visible: boolean, away: string) =>
   `${PANE} ${visible ? 'pointer-events-auto' : `pointer-events-none opacity-0 ${away}`}`;
@@ -89,7 +89,7 @@ export function ReaderChrome({
             ref={liquidGlass}
             to={`/manga/${mangaId}`}
             aria-label="Volver a la ficha"
-            className={`flex size-13 shrink-0 items-center justify-center hover:text-accent-text ${top}`}
+            className={`flex size-13 shrink-0 items-center justify-center hover:text-obi ${top}`}
           >
             <Icon name="back" />
           </Link>
@@ -102,7 +102,7 @@ export function ReaderChrome({
                 const target = orderedChapters.find((item) => item.id === Number(event.target.value));
                 if (target && target.id !== chapter.id) onSelectChapter(target);
               }}
-              className="select max-w-full truncate rounded-md bg-transparent bg-position-[right_0.25rem_center] py-0.5 pr-6 pl-1 text-[0.8125rem] text-soft hover:text-white"
+              className="select max-w-full truncate bg-transparent bg-position-[right_0.25rem_center] py-0.5 pr-6 pl-1 text-[0.8125rem] text-soft hover:text-white"
             >
               {orderedChapters.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -124,7 +124,7 @@ export function ReaderChrome({
               if (event.detail > 0) event.currentTarget.blur();
             }}
             ref={liquidGlass}
-            className={`flex size-13 shrink-0 items-center justify-center hover:text-accent-text ${top}`}
+            className={`flex size-13 shrink-0 items-center justify-center hover:text-obi ${top}`}
           >
             <Icon name={settingsOpen ? 'close' : 'tune'} />
           </button>
@@ -132,7 +132,7 @@ export function ReaderChrome({
         {settingsOpen && (
           <div
             ref={liquidGlass}
-            className="glass glass-thick pointer-events-auto absolute inset-x-2 [--glass-tint:rgb(14_14_23/0.84)] top-[calc(4.25rem+env(safe-area-inset-top))] rounded-[1.75rem] transition-[opacity,scale] duration-350 ease-spring sm:top-20 sm:right-4 sm:left-auto sm:w-96 sm:origin-top-right starting:scale-90 starting:opacity-0"
+            className="glass glass-thick pointer-events-auto absolute inset-x-2 [--glass-tint:rgb(16_16_16/0.84)] top-[calc(4.25rem+env(safe-area-inset-top))] rounded-[1.75rem] transition-[opacity,scale] duration-350 ease-spring sm:top-20 sm:right-4 sm:left-auto sm:w-96 sm:origin-top-right starting:scale-90 starting:opacity-0"
           >
             <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain rounded-[inherit] p-5">
               <ReaderSettingsPanel mangaId={mangaId} />

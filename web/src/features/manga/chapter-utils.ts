@@ -1,4 +1,5 @@
 import type { ChapterListItemFragment, MangaDetailFragment } from '../../graphql/generated/graphql';
+import { chapterNumber, chapterReference } from './chapter-label';
 
 type Chapter = ChapterListItemFragment;
 
@@ -39,7 +40,7 @@ export function unreadBefore(chapters: readonly Chapter[], chapter: Chapter): nu
 }
 
 export interface ReadTarget {
-  chapter: Pick<Chapter, 'id' | 'name'>;
+  chapter: Pick<Chapter, 'id' | 'name' | 'lastPageRead'> & { isRead?: boolean };
   label: string;
 }
 
@@ -62,7 +63,19 @@ export function readTarget(
   if (!started && unread.id === first.id && unread.lastPageRead === 0) {
     return { chapter: unread, label: 'Empezar a leer' };
   }
-  return { chapter: unread, label: `Continuar · ${unread.name}` };
+  const listed = chapters.find((chapter) => chapter.id === unread.id);
+  return { chapter: unread, label: `Seguir por ${listed ? chapterReference(listed) : unread.name}` };
+}
+
+/** «327, leídos hasta el 58». */
+export function readingProgress(chapters: readonly Chapter[]): string | null {
+  if (chapters.length === 0) return null;
+  const read = chapters.filter((chapter) => chapter.isRead);
+  if (read.length === 0) return String(chapters.length);
+  if (read.length === chapters.length) return `${chapters.length}, todos leídos`;
+  const last = read.reduce((furthest, chapter) => (chapter.sourceOrder > furthest.sourceOrder ? chapter : furthest));
+  const number = chapterNumber(last);
+  return number === null ? `${chapters.length}, ${read.length} leídos` : `${chapters.length}, leídos hasta el ${number}`;
 }
 
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });

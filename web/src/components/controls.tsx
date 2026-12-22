@@ -59,7 +59,7 @@ export function Segmented<T extends string>({
     <div
       role={tabs ? 'tablist' : undefined}
       aria-label={label}
-      className={`inline-grid auto-cols-fr grid-flow-col gap-0.5 rounded-full bg-raised p-1 ${compact ? 'text-xs' : 'w-full text-[0.8125rem]'}`}
+      className={`inline-grid auto-cols-fr grid-flow-col bg-raised p-1 ${compact ? 'text-xs' : 'w-full text-[0.8125rem]'}`}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -71,8 +71,8 @@ export function Segmented<T extends string>({
             aria-selected={tabs ? active : undefined}
             aria-pressed={tabs ? undefined : active}
             onClick={() => onChange(option.value)}
-            className={`rounded-full font-semibold transition-colors duration-150 ${compact ? 'px-2 py-0.5' : 'min-h-8 px-3 py-1 leading-tight'} ${
-              active ? 'bg-edge text-fg shadow-rim' : 'text-muted hover:text-fg'
+            className={`font-semibold transition-colors duration-150 ${compact ? 'px-2 py-0.5' : 'min-h-8 px-3 py-1 leading-tight'} ${
+              active ? 'bg-fg text-ground' : 'text-muted hover:text-fg'
             }`}
           >
             {option.label}
@@ -175,9 +175,9 @@ export function Disclosure({
     <details
       open={open}
       onToggle={onToggle && ((event) => onToggle(event.currentTarget.open))}
-      className="group/fold rounded-2xl bg-surface"
+      className="group/fold bg-surface"
     >
-      <summary className="flex min-h-12 list-none items-center gap-2.5 rounded-2xl px-4 text-sm font-semibold select-none hover:text-white">
+      <summary className="flex min-h-12 list-none items-center gap-2.5 px-4 text-sm font-semibold select-none hover:text-white">
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {count !== undefined && <span className="font-medium text-faint tabular-nums">{count}</span>}
         <Icon name="down" className="size-4.5 text-faint transition-transform duration-200 group-open/fold:rotate-180" />

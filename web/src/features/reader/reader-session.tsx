@@ -158,7 +158,16 @@ export function ReaderSession({
     if (settingsOpen) setSettingsOpen(false);
     else chrome.toggle();
   };
-  const endPanel = <ChapterEndPanel mangaId={mangaId} chapterName={chapter.name} next={adjacent.next} />;
+  const endPanel = (
+    <ChapterEndPanel
+      mangaId={mangaId}
+      chapter={chapter}
+      next={adjacent.next}
+      chapters={chapters}
+      rtl={rtl}
+      paged={paged}
+    />
+  );
   const floatingPageLabel =
     visible.first !== currentPage ? `${visible.first + 1}-${currentPage + 1} / ${pages.length}` : `${currentPage + 1} / ${pages.length}`;
 
@@ -242,7 +251,7 @@ export function ReaderSession({
         <p
           key={modeToast.id}
           role="status"
-          className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 glass rounded-full px-5 py-2.5 text-sm font-semibold text-fg [--glass-tint:rgb(12_12_20/0.62)]"
+          className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 glass rounded-full px-5 py-2.5 text-sm font-semibold text-fg [--glass-tint:rgb(12_12_12/0.62)]"
         >
           {READING_MODE_LABELS[modeToast.mode]}
         </p>

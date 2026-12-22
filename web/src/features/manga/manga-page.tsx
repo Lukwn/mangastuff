@@ -5,7 +5,7 @@ import { EmptyState, ErrorBanner, LoadingText } from '../../components/feedback'
 import { buttonClass } from '../../components/styles';
 import { COVER_TRANSITION } from '../../lib/view-transition';
 import { ChapterList } from './chapter-list';
-import { fetchNeed, needsInitialFetch, readTarget } from './chapter-utils';
+import { fetchNeed, needsInitialFetch, readTarget, readingProgress } from './chapter-utils';
 import { MangaHeader } from './manga-header';
 import { mangaChaptersQueryOptions, mangaQueryOptions, useFetchMangaAndChapters } from './manga-queries';
 import { SimilarMangas } from './similar-mangas';
@@ -56,16 +56,12 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
 
   if (!manga.data) {
     return (
-      <div className="flex items-end gap-4 pt-32 sm:gap-8 sm:pt-40" aria-busy="true" aria-label="Cargando manga">
-        <div
-          className="skeleton aspect-[2/3] w-28 shrink-0 rounded-cover sm:w-44 lg:w-56"
-          style={{ viewTransitionName: COVER_TRANSITION }}
-        />
-        <div className="flex-1 space-y-4 pb-2">
-          <div className="skeleton h-9 w-2/3 rounded-lg" />
-          <div className="skeleton h-4 w-1/3 rounded-full" />
-          <div className="skeleton h-11 w-48 rounded-lg" />
+      <div className="-mt-(--page-top)" aria-busy="true" aria-label="Cargando manga">
+        <div className="-ms-(--edge-start) -me-(--edge-end) h-[min(24rem,50svh)] md:h-[clamp(20rem,50svh,34rem)]">
+          <div className="skeleton ml-auto h-full md:w-[44vw]" style={{ viewTransitionName: COVER_TRANSITION }} />
         </div>
+        <div className="skeleton relative mt-6 h-24 w-2/3 md:h-48" />
+        <div className="skeleton mt-8 h-14 w-52" />
       </div>
     );
   }
@@ -75,10 +71,11 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
   const blockingFetch = initialFetch && (remote.isPending || remote.isIdle);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-16 sm:space-y-24">
       <MangaHeader
         manga={manga.data}
         readTarget={target}
+        progress={chapters.data ? readingProgress(chapters.data) : null}
         refreshing={remote.isPending}
         onRefresh={() => fetchRemote()}
       />
@@ -88,8 +85,6 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
           No se pudo actualizar desde la fuente: {remote.error.message}
         </ErrorBanner>
       )}
-
-      <SimilarMangas manga={manga.data} />
 
       {chapters.error ? (
         <ErrorBanner onRetry={() => void chapters.refetch()}>
@@ -102,6 +97,8 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
       ) : (
         <ChapterList mangaId={mangaId} chapters={chapters.data} nextChapterId={target?.chapter.id} />
       )}
+
+      <SimilarMangas manga={manga.data} />
     </div>
   );
 }

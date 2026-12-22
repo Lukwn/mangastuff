@@ -6,7 +6,7 @@ export function SourceIcon({ name, iconUrl, size = 'size-10' }: { name: string; 
   return failed || !iconUrl ? (
     <span
       aria-hidden="true"
-      className={`${size} flex shrink-0 items-center justify-center rounded-xl bg-raised text-sm font-bold text-muted`}
+      className={`${size} flex shrink-0 items-center justify-center bg-raised text-sm font-bold text-muted`}
     >
       {name.slice(0, 1).toUpperCase()}
     </span>
@@ -16,7 +16,7 @@ export function SourceIcon({ name, iconUrl, size = 'size-10' }: { name: string; 
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
-      className={`${size} shrink-0 rounded-xl bg-raised object-cover`}
+      className={`${size} shrink-0 bg-raised object-cover`}
     />
   );
 }

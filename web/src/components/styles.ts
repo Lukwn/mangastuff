@@ -4,11 +4,11 @@ export type ButtonVariant = 'primary' | 'secondary' | 'glass' | 'ghost' | 'dange
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BASE =
-  'inline-flex max-w-full shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45';
+  'inline-flex max-w-full shrink-0 items-center justify-center font-bold whitespace-nowrap transition-[background-color,color,scale] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-white shadow-rim hover:bg-accent-hover',
-  secondary: 'bg-raised text-soft shadow-rim hover:bg-hover hover:text-fg',
+  primary: 'bg-fg text-ground hover:bg-obi',
+  secondary: 'bg-raised text-soft hover:bg-hover hover:text-fg',
   /** Over artwork. */
   glass: 'glass-control text-white hover:bg-white/25',
   ghost: 'text-muted hover:bg-raised hover:text-fg',
@@ -18,7 +18,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 const SIZES: Record<ButtonSize, string> = {
   sm: 'h-9 gap-1.5 px-3.5 text-[0.8125rem]',
   md: 'h-10 gap-2 px-4.5 text-sm',
-  lg: 'h-12 gap-2.5 px-6 text-[0.9375rem]',
+  lg: 'h-14 gap-2.5 px-7 text-[1.0625rem]',
 };
 
 export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', extra = ''): string {
@@ -29,10 +29,10 @@ export function iconButtonClass(variant: ButtonVariant = 'ghost', extra = 'size-
   return `${BASE} ${VARIANTS[variant]} ${extra}`;
 }
 
-/** Filter that is on or off. */
+/** Filter that is on or off: plain text, underlined when it is on. */
 export function chipClass(active: boolean): string {
-  return `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors duration-150 ${
-    active ? 'bg-fg text-ground' : 'bg-raised text-muted shadow-rim hover:bg-hover hover:text-fg'
+  return `inline-flex h-9 shrink-0 items-center gap-1.5 border-y-3 border-t-transparent px-1.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
+    active ? 'border-b-fg text-fg' : 'border-b-transparent text-muted hover:text-fg'
   }`;
 }
 
@@ -43,4 +43,4 @@ export const COVER_GRID =
 /** Width of a cover inside a horizontal shelf. */
 export const SHELF_ITEM = 'w-[7.25rem] shrink-0 snap-start sm:w-36 xl:w-40';
 
-export const TEXT_LINK = 'font-medium text-accent-text underline-offset-4 hover:underline';
+export const TEXT_LINK = 'font-semibold text-fg underline decoration-obi decoration-2 underline-offset-4 hover:text-obi';

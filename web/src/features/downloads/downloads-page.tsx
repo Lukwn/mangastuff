@@ -98,7 +98,7 @@ export function DownloadsPage() {
             No se pudo cargar la cola de descargas: {status.error.message}
           </ErrorBanner>
         ) : queue.length === 0 ? (
-          <div className="rounded-2xl bg-surface">
+          <div className="bg-surface">
             <EmptyState
               icon="download"
               title="La cola de descargas está vacía"
@@ -106,7 +106,7 @@ export function DownloadsPage() {
             />
           </div>
         ) : (
-          <ul className="space-y-1 rounded-2xl bg-surface p-2">
+          <ul className="space-y-1 bg-surface p-2">
             {queue.map((item) => (
               <QueueRow
                 key={item.chapter.id}
@@ -175,14 +175,14 @@ function QueueRow({
     item.state === 'DOWNLOADING' ? `${STATE_LABELS.DOWNLOADING} ${percent}%` : STATE_LABELS[item.state];
 
   return (
-    <li className="flex items-center gap-4 rounded-xl p-2">
+    <li className="flex items-center gap-4 p-2">
       <Link to={`/manga/${item.manga.id}`} className="w-12 shrink-0">
         <MangaCover title={item.manga.title} thumbnailUrl={item.manga.thumbnailUrl} />
       </Link>
       <div className="min-w-0 flex-1">
         <Link
           to={`/manga/${item.manga.id}`}
-          className="block truncate text-[0.9375rem] font-semibold hover:text-accent-text"
+          className="block truncate text-[0.9375rem] font-semibold hover:text-obi"
         >
           {item.manga.title}
         </Link>
@@ -190,8 +190,8 @@ function QueueRow({
           {item.chapter.name} · <span className={item.state === 'ERROR' ? 'text-danger' : ''}>{stateLabel}</span>
         </p>
         {item.state === 'DOWNLOADING' && (
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
-            <div className="h-full rounded-full bg-accent-hover transition-[width]" style={{ width: `${percent}%` }} />
+          <div className="mt-2 h-1 overflow-hidden bg-raised" aria-hidden="true">
+            <div className="h-full bg-obi transition-[width]" style={{ width: `${percent}%` }} />
           </div>
         )}
       </div>
@@ -231,7 +231,7 @@ function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
   };
 
   return (
-    <div className="space-y-5 rounded-2xl bg-surface p-5">
+    <div className="space-y-5 bg-surface p-5">
       <SwitchRow
         label="Guardar en formato .cbz"
         detail="Empaqueta cada capítulo en un archivo único conservando la calidad original."

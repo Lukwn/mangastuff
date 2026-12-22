@@ -15,6 +15,7 @@ export function DiscoverShelf({
   originFilter,
   libraryIndex,
   noteOf,
+  lead = false,
   onSeeAll,
   onSelect,
 }: {
@@ -27,13 +28,15 @@ export function DiscoverShelf({
   libraryIndex: ReadonlyMap<string, LibraryManga>;
   /** Line under the title of each card, e.g. why it is suggested. */
   noteOf?: (media: DiscoverMedia) => string | undefined;
+  /** The first one, printed larger than the rest. */
+  lead?: boolean;
   onSeeAll?: () => void;
   onSelect: (media: DiscoverMedia) => void;
 }) {
   if (items.length === 0) return null;
 
   return (
-    <section aria-label={title} className="space-y-3">
+    <section aria-label={title} className="space-y-5 sm:space-y-7">
       {title && (
         <SectionTitle
           as="h3"
@@ -51,8 +54,8 @@ export function DiscoverShelf({
         </SectionTitle>
       )}
       <Shelf>
-        {items.map((media) => (
-          <li key={media.id} className={SHELF_ITEM}>
+        {items.map((media, index) => (
+          <li key={media.id} className={lead && index === 0 ? LEAD_ITEM : SHELF_ITEM}>
             <DiscoverCard
               media={media}
               showOriginBadge={originFilter === 'ALL' && (media.countryOfOrigin === 'KR' || media.countryOfOrigin === 'CN')}
@@ -66,6 +69,8 @@ export function DiscoverShelf({
     </section>
   );
 }
+
+const LEAD_ITEM = 'w-[12.5rem] shrink-0 snap-start sm:w-60 xl:w-[17.5rem]';
 
 export const DiscoverCard = memo(function DiscoverCard({
   media,
@@ -84,7 +89,7 @@ export const DiscoverCard = memo(function DiscoverCard({
   const badge = showOriginBadge ? originLabel(media.countryOfOrigin) : null;
 
   return (
-    <button type="button" onClick={() => onSelect(media)} className="group block w-full rounded-cover text-left">
+    <button type="button" onClick={() => onSelect(media)} className="group block w-full text-left">
       <MangaCover title={title} thumbnailUrl={media.coverImage.large}>
         {media.averageScore !== null && (
           <CoverTab title="Nota media en AniList">
@@ -98,7 +103,7 @@ export const DiscoverCard = memo(function DiscoverCard({
           </CoverTab>
         )}
         {badge && (
-          <span className="absolute bottom-2 left-2 z-1 rounded-[0.3125rem] bg-ground/85 px-1.5 py-0.5 text-[0.6875rem] font-semibold">
+          <span className="absolute bottom-2 left-2 z-1 bg-ground/85 px-1.5 py-0.5 text-[0.6875rem] font-semibold">
             {badge}
           </span>
         )}

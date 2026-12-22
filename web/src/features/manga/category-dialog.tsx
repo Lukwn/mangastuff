@@ -71,7 +71,7 @@ export function CategoryDialog({ current, saving, onSave, onClose }: CategoryDia
           <ul className="-mx-2">
             {choices.map((category) => (
               <li key={category.id}>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 transition-colors hover:bg-raised">
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 px-2 transition-colors hover:bg-raised">
                   <input
                     type="checkbox"
                     checked={selected.has(category.id)}

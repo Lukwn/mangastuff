@@ -47,9 +47,9 @@ function TrackerRow({ tracker }: { tracker: TrackerItemFragment }) {
   const ready = isTrackerReady(tracker);
 
   return (
-    <li className="space-y-4 rounded-2xl bg-surface p-4" data-testid="tracker-row">
+    <li className="space-y-4 bg-surface p-4" data-testid="tracker-row">
       <div className="flex items-center gap-4">
-        <img src={tracker.icon} alt="" className="size-11 shrink-0 rounded-xl bg-raised" />
+        <img src={tracker.icon} alt="" className="size-11 shrink-0 bg-raised" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[0.9375rem] font-semibold">{tracker.name}</h2>
           {ready ? (

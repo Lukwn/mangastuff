@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { ConfirmButton, FilterInput } from '../../components/controls';
 import { EmptyState, ErrorBanner } from '../../components/feedback';
 import { Icon } from '../../components/icon';
-import { buttonClass, iconButtonClass } from '../../components/styles';
+import { buttonClass, chipClass, iconButtonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import {
   type DownloadQueueItem,
@@ -14,6 +14,7 @@ import {
   useDownloadStatusSync,
   useEnqueueDownloads,
 } from '../downloads/download-queries';
+import { chapterNumber, chapterTitle } from './chapter-label';
 import { formatUploadDate, unreadBefore, visibleChapters } from './chapter-utils';
 import { type ChapterPatch, useUpdateChapters } from './manga-queries';
 import { useMangaPageSettings } from './manga-settings';
@@ -44,7 +45,6 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
     const q = chapterQuery.trim().toLowerCase();
     return q ? base.filter((ch) => ch.name.toLowerCase().includes(q)) : base;
   }, [chapters, settings.chaptersDescending, settings.hideRead, chapterQuery]);
-  const readCount = useMemo(() => chapters.filter((chapter) => chapter.isRead).length, [chapters]);
   // Lowest reading position still unread: any chapter after it has unread ones before.
   const firstUnreadOrder = useMemo(
     () =>
@@ -144,29 +144,16 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
 
   const downloadError = enqueue.error ?? dequeue.error ?? deleteDownloaded.error;
 
-  const readPercent = chapters.length > 0 ? (readCount / chapters.length) * 100 : 0;
-
   return (
-    <section aria-labelledby="chapters-title" className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="mr-auto">
-          <h2 id="chapters-title" className="text-lg font-bold tracking-tight sm:text-xl">
-            {chapters.length} {chapters.length === 1 ? 'capítulo' : 'capítulos'}
-          </h2>
-          {chapters.length > 0 && (
-            <div className="mt-1.5 flex items-center gap-2.5 text-[0.8125rem] text-muted">
-              <span className="h-1 w-24 overflow-hidden rounded-full bg-raised" aria-hidden="true">
-                <span className="block h-full rounded-full bg-obi" style={{ width: `${readPercent}%` }} />
-              </span>
-              {readCount} {readCount === 1 ? 'leído' : 'leídos'}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <section aria-labelledby="chapters-title" className="space-y-6">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <h2 id="chapters-title" className="title text-[5rem] sm:text-[7rem]">
+          Capítulos
+        </h2>
+        <div className="-mx-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
           {mangaQueuedCount > 0 && (
-            <Link to="/downloads" className={buttonClass('ghost', 'sm', 'tabular-nums')}>
+            <Link to="/downloads" className={`${chipClass(false)} tabular-nums`}>
               En cola: {mangaQueuedCount}
-              <Icon name="right" className="size-4" />
             </Link>
           )}
           {chapters.length > 0 && (
@@ -174,9 +161,8 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
               type="button"
               aria-expanded={downloadMenuOpen}
               onClick={() => setDownloadMenuOpen((open) => !open)}
-              className={buttonClass('secondary', 'sm', downloadMenuOpen ? 'bg-hover text-fg' : '')}
+              className={chipClass(downloadMenuOpen)}
             >
-              <Icon name="download" className="size-4" />
               Descargar
             </button>
           )}
@@ -184,9 +170,8 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
             type="button"
             aria-pressed={settings.hideRead}
             onClick={() => settings.setHideRead(!settings.hideRead)}
-            className={buttonClass('secondary', 'sm', settings.hideRead ? 'bg-fg text-ground hover:bg-white hover:text-ground' : '')}
+            className={chipClass(settings.hideRead)}
           >
-            <Icon name="eyeOff" className="size-4" />
             Ocultar leídos
           </button>
           <button
@@ -194,10 +179,10 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
             onClick={settings.toggleChaptersDescending}
             aria-label={settings.chaptersDescending ? 'Más recientes primero' : 'Más antiguos primero'}
             title={settings.chaptersDescending ? 'Más recientes primero' : 'Más antiguos primero'}
-            className={buttonClass('secondary', 'sm')}
+            className={chipClass(false)}
           >
-            <Icon name={settings.chaptersDescending ? 'arrowDown' : 'arrowUp'} className="size-4" />
             {settings.chaptersDescending ? 'Recientes' : 'Antiguos'}
+            <Icon name={settings.chaptersDescending ? 'arrowDown' : 'arrowUp'} className="size-4" />
           </button>
         </div>
       </div>
@@ -213,7 +198,7 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
       )}
 
       {downloadMenuOpen && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-3">
+        <div className="flex flex-wrap items-center gap-2 bg-surface p-3">
           {unreadToDownload.length > 0 && (
             <>
               <ActionButton disabled={enqueue.isPending} onClick={() => enqueueIds(unreadToDownload)}>
@@ -276,7 +261,7 @@ export function ChapterList({ mangaId, chapters, nextChapterId }: ChapterListPro
           }
         />
       ) : (
-        <ul className="-mx-3 sm:mx-0 sm:rounded-2xl sm:bg-surface sm:p-2">
+        <ul className="grid grid-cols-1 border-b border-line lg:grid-cols-2 lg:gap-x-15">
           {visible.map((chapter) => {
             const queueItem = queuedByChapter.get(chapter.id);
             return (
@@ -342,7 +327,9 @@ const ChapterRow = memo(function ChapterRow({
       ? `Página ${chapter.lastPageRead + 1} de ${chapter.pageCount}`
       : `Página ${chapter.lastPageRead + 1}`
     : null;
-  const meta = [date, chapter.scanlator, progress].filter(Boolean).join(' · ');
+  const number = chapterNumber(chapter);
+  const title = chapterTitle(chapter);
+  const meta = [title && date, chapter.scanlator].filter(Boolean).join(', ');
 
   const isQueued = queueItem?.state === 'QUEUED' || queueItem?.state === 'DOWNLOADING';
   const isError = queueItem?.state === 'ERROR';
@@ -356,34 +343,50 @@ const ChapterRow = memo(function ChapterRow({
     <li
       data-testid="chapter-row"
       data-read={chapter.isRead}
-      className={`rounded-xl transition-colors [contain-intrinsic-size:auto_4rem] [content-visibility:auto] ${
-        isNext ? 'bg-accent/14' : 'hover:bg-raised/70'
+      className={`border-t transition-colors [contain-intrinsic-size:auto_5.5rem] [content-visibility:auto] ${
+        isNext ? 'border-fg bg-fg text-ground' : 'border-line'
       }`}
     >
-      <div className="flex items-center gap-0.5 pr-1">
+      <div className={`flex items-center gap-0.5 ${isNext ? '[&_button]:text-ground [&_button]:hover:bg-black/12' : ''}`}>
         <Link
           to={`/manga/${mangaId}/chapter/${chapter.id}`}
-          className={`min-w-0 flex-1 rounded-xl py-3 pl-3 ${chapter.isRead ? 'text-faint' : 'text-fg'}`}
+          aria-label={isNext ? `Siguiente: ${chapter.name}` : chapter.name}
+          className={`group/row grid min-w-0 flex-1 grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 pt-3.5 pb-3 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-4 ${
+            isNext ? 'pl-3 sm:pl-4' : chapter.isRead ? 'text-white/45' : ''
+          }`}
         >
-          <span className="flex items-center gap-2">
-            {chapter.isBookmarked && (
-              <span role="img" aria-label="Marcador" className="text-obi">
-                <Icon name="bookmark" filled className="size-4" />
+          <span
+            className={`title transition-colors ${number && number.length > 4 ? 'text-[2.5rem] sm:text-[3.25rem]' : 'text-[3.5rem] sm:text-[4.25rem]'} ${
+              isNext ? '' : 'group-hover/row:text-obi'
+            }`}
+          >
+            {number ?? '—'}
+          </span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-2">
+              {chapter.isBookmarked && (
+                <span role="img" aria-label="Marcador" className={isNext ? '' : 'text-obi'}>
+                  <Icon name="bookmark" filled className="size-4" />
+                </span>
+              )}
+              <span className={`truncate font-semibold ${title ? '' : isNext ? 'text-black/65' : 'text-muted'}`}>
+                {title || date}
+              </span>
+            </span>
+            {(progress ?? meta) && (
+              <span className={`mt-0.5 block truncate text-sm ${isNext ? 'text-black/65' : 'text-faint'}`}>
+                {progress ?? meta}
               </span>
             )}
-            <span className="truncate text-[0.9375rem] font-semibold">{chapter.name}</span>
-            {isNext && (
-              <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[0.6875rem] font-bold text-white">
-                Siguiente
+            {readFraction > 0 && (
+              <span aria-hidden="true" className={`mt-2 block h-1 max-w-52 ${isNext ? 'bg-black/18' : 'bg-edge'}`}>
+                <span
+                  className={`block h-full ${isNext ? 'bg-ground' : 'bg-obi'}`}
+                  style={{ width: `${readFraction * 100}%` }}
+                />
               </span>
             )}
           </span>
-          {meta && <span className="mt-0.5 block truncate text-[0.8125rem] text-faint">{meta}</span>}
-          {readFraction > 0 && (
-            <span aria-hidden="true" className="mt-2 block h-1 max-w-52 overflow-hidden rounded-full bg-white/10">
-              <span className="block h-full rounded-full bg-obi" style={{ width: `${readFraction * 100}%` }} />
-            </span>
-          )}
         </Link>
 
         {chapter.isDownloaded && !queueItem ? (
@@ -391,7 +394,7 @@ const ChapterRow = memo(function ChapterRow({
             role="img"
             aria-label="Descargado"
             title="Descargado en el servidor"
-            className="flex size-10 shrink-0 items-center justify-center text-ok"
+            className={`flex size-10 shrink-0 items-center justify-center ${isNext ? '' : 'text-ok'}`}
           >
             <Icon name="check" className="size-4.5" />
           </span>
@@ -401,7 +404,7 @@ const ChapterRow = memo(function ChapterRow({
             onClick={() => onCancelDownload(chapter.id)}
             aria-label={`Cancelar descarga de ${chapter.name}`}
             title="Cancelar descarga"
-            className={iconButtonClass('ghost', 'size-10 text-xs text-accent-text tabular-nums')}
+            className={iconButtonClass('ghost', 'size-10 text-xs text-fg tabular-nums')}
           >
             {downloadPercent}
           </button>
@@ -438,7 +441,7 @@ const ChapterRow = memo(function ChapterRow({
         </button>
       </div>
       {actionsOpen && (
-        <div className="flex flex-wrap gap-2 px-3 pt-1 pb-3">
+        <div className={`flex flex-wrap gap-2 pb-4 ${isNext ? 'px-4 [&_button]:bg-black/12' : ''}`}>
           <ActionButton onClick={() => onToggleRead(chapter)}>
             {chapter.isRead ? 'Marcar como no leído' : 'Marcar como leído'}
           </ActionButton>

@@ -248,7 +248,7 @@ export function PagedReader({
         <div
           role="status"
           aria-label="Cargando página"
-          className="pointer-events-none fixed top-1/2 left-1/2 size-10 -translate-1/2 animate-spin rounded-full border-2 border-white/20 border-t-accent-text opacity-100 transition-opacity delay-150 starting:opacity-0"
+          className="pointer-events-none fixed top-1/2 left-1/2 size-10 -translate-1/2 animate-spin rounded-full border-2 border-white/20 border-t-obi opacity-100 transition-opacity delay-150 starting:opacity-0"
         />
       ) : null}
     </div>

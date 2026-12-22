@@ -6,7 +6,7 @@ export function BackLink({ to, children }: { to: string; children: string }) {
   return (
     <Link
       to={to}
-      className="-ml-1.5 inline-flex h-9 items-center gap-1.5 rounded-lg px-1.5 text-sm font-medium text-muted transition-colors hover:text-fg"
+      className="-ml-1.5 inline-flex h-9 items-center gap-1.5 px-1.5 text-sm font-medium text-muted transition-colors hover:text-fg"
     >
       <Icon name="back" className="size-4" />
       {children}
@@ -36,11 +36,11 @@ export function PageHeader({
           <BackLink to={back.to}>{back.label}</BackLink>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <h1 className="mr-auto min-w-0 text-[1.75rem] leading-tight font-extrabold tracking-tight sm:text-4xl">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-5">
+        <h1 className="mr-auto min-w-0 title text-[4rem] text-balance sm:text-8xl">
           {title}
           {count !== undefined && (
-            <span className="ml-2.5 text-lg font-medium tracking-normal text-faint tabular-nums sm:text-xl">{count}</span>
+            <span className="ml-[0.18em] text-[0.45em] tracking-normal text-faint">{count}</span>
           )}
         </h1>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -64,12 +64,12 @@ export function SectionTitle({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex items-end justify-between gap-4">
       <div className="min-w-0">
-        <Heading id={id} className="text-lg leading-snug font-bold tracking-tight sm:text-xl">
+        <Heading id={id} className="title text-[2.5rem] text-balance sm:text-[3.5rem]">
           {children}
         </Heading>
-        {subtitle && <p className="text-[0.8125rem] text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
       </div>
       {action}
     </div>

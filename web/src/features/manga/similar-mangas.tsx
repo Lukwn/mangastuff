@@ -36,21 +36,21 @@ export function SimilarMangas({ manga }: { manga: MangaDetailFragment }) {
   if (open && !loading && items.length === 0) return null;
 
   return (
-    <section aria-label="Similares" className="space-y-3">
+    <section aria-label={`Parecidos a ${manga.title}`} className="space-y-6">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 rounded-lg text-lg font-bold tracking-tight sm:text-xl"
+        className="title flex max-w-full items-end gap-3 text-left text-[2.75rem] text-balance hover:text-obi sm:text-[4.5rem]"
       >
-        Similares
-        <Icon name="down" className={`size-5 text-faint transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <span className="min-w-0">Parecidos a {manga.title}</span>
+        <Icon name="down" className={`mb-1 size-7 text-faint transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open &&
         (loading ? (
           <ShelfSkeleton />
         ) : (
-          <DiscoverShelf items={items} originFilter="ALL" libraryIndex={libraryIndex} onSelect={setSelected} />
+          <DiscoverShelf lead items={items} originFilter="ALL" libraryIndex={libraryIndex} onSelect={setSelected} />
         ))}
       {selected && (
         <DiscoverPreviewDialog

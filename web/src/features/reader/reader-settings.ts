@@ -56,6 +56,8 @@ interface GlobalSettings {
   preloadAhead: number;
   tapZones: TapZonesMode;
   pageTransitions: boolean;
+  /** The cover opens like a printed volume on entering from its page. */
+  tomeOpening: boolean;
   background: ReaderBackground;
   showPageNumber: boolean;
   dimOverlay: number;
@@ -84,6 +86,7 @@ interface ReaderSettingsState extends ReaderSettingsValues {
   setPreloadAhead: (pages: number) => void;
   setTapZones: (mode: TapZonesMode) => void;
   setPageTransitions: (enabled: boolean) => void;
+  setTomeOpening: (enabled: boolean) => void;
   setBackground: (background: ReaderBackground) => void;
   setShowPageNumber: (visible: boolean) => void;
   setDimOverlay: (percent: number) => void;
@@ -105,6 +108,7 @@ const DEFAULTS: ReaderSettingsValues = {
   preloadAhead: 3,
   tapZones: 'normal',
   pageTransitions: true,
+  tomeOpening: true,
   background: 'black',
   showPageNumber: false,
   dimOverlay: 0,
@@ -152,6 +156,7 @@ export const useReaderSettings = create<ReaderSettingsState>()(
         set({ preloadAhead: clamp(Math.round(pages), PRELOAD_AHEAD_RANGE.min, PRELOAD_AHEAD_RANGE.max) }),
       setTapZones: (tapZones) => set({ tapZones }),
       setPageTransitions: (pageTransitions) => set({ pageTransitions }),
+      setTomeOpening: (tomeOpening) => set({ tomeOpening }),
       setBackground: (background) => set({ background }),
       setShowPageNumber: (showPageNumber) => set({ showPageNumber }),
       setDimOverlay: (percent) =>

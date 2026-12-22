@@ -61,10 +61,10 @@ export function Dialog({
       <div className="relative flex max-h-[inherit] flex-col">
         {!hero && (
           <div className="px-5 pt-5 pr-16 pb-4">
-            <h2 id={titleId} className="text-xl leading-tight font-extrabold tracking-tight">
+            <h2 id={titleId} className="title text-[2.5rem] text-balance">
               {title}
             </h2>
-            {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+            {description && <p className="mt-2 text-sm text-muted">{description}</p>}
           </div>
         )}
         <button

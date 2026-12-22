@@ -5,7 +5,7 @@ import { COVER_GRID, SHELF_ITEM, buttonClass } from './styles';
 /** Something failed but the rest of the page is still there. */
 export function ErrorBanner({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+    <div role="alert" className="flex flex-wrap items-center gap-3 bg-danger/10 px-4 py-3 text-sm text-danger">
       <Icon name="alert" />
       <span className="min-w-0 flex-1 basis-52">{children}</span>
       {onRetry && (
@@ -41,11 +41,9 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center px-4 py-16 text-center">
-      <span className="mb-4 flex size-14 items-center justify-center rounded-full bg-raised text-muted">
-        <Icon name={icon} className="size-6" />
-      </span>
-      <p className="text-base font-bold text-balance">{title}</p>
-      {detail && <p className="mt-1 max-w-md text-sm text-balance text-muted">{detail}</p>}
+      <Icon name={icon} className="mb-5 size-8 text-faint" />
+      <p className="title text-5xl text-balance">{title}</p>
+      {detail && <p className="mt-3 max-w-md text-sm text-balance text-muted">{detail}</p>}
       {children && <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div>}
     </div>
   );
@@ -64,7 +62,7 @@ export function Spinner({ className = 'size-4' }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-block shrink-0 animate-spin rounded-full border-2 border-white/15 border-t-accent-text ${className}`}
+      className={`inline-block shrink-0 animate-spin rounded-full border-2 border-white/15 border-t-obi ${className}`}
     />
   );
 }
@@ -72,8 +70,8 @@ export function Spinner({ className = 'size-4' }: { className?: string }) {
 function CoverSkeleton() {
   return (
     <div>
-      <div className="skeleton aspect-[2/3] rounded-cover" />
-      <div className="skeleton mt-2.5 h-3 w-4/5 rounded-full" />
+      <div className="skeleton aspect-[2/3]" />
+      <div className="skeleton mt-2.5 h-3 w-4/5" />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router/dom';
 import { registerSW } from 'virtual:pwa-register';
 import { router } from './app/router';
 import { AuthGate } from './features/auth/auth-gate';
+import { TomeOpening } from './features/reader/tome-opening';
 import { queryClient } from './lib/query-client';
 import './index.css';
 
@@ -20,6 +21,7 @@ createRoot(rootElement).render(
     <QueryClientProvider client={queryClient}>
       <AuthGate>
         <RouterProvider router={router} />
+        <TomeOpening onNavigate={(path) => void router.navigate(path)} />
       </AuthGate>
     </QueryClientProvider>
   </StrictMode>,

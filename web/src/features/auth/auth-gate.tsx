@@ -104,16 +104,9 @@ function LoginScreen() {
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col justify-center overflow-hidden px-6 py-10">
-      {/* The app's disc as a printed sun, dissolving into the page. */}
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[62dvh] overflow-hidden">
-        <div className="dissolve absolute inset-x-0 top-0 h-80 overflow-hidden">
-          <div className="absolute top-[-32rem] left-1/2 size-[52rem] -translate-x-1/2 rounded-full bg-linear-to-b from-accent to-[#4038c9]" />
-        </div>
-      </div>
       <div className="mx-auto w-full max-w-sm">
-        <img src="/icon.svg" alt="" className="mb-5 size-20" />
-        <h1 className="text-5xl font-extrabold tracking-tight">Lector</h1>
-        <p className="mt-2 text-muted">Inicia sesión para acceder a tu biblioteca.</p>
+        <h1 className="title text-[9rem]">Lector</h1>
+        <p className="mt-4 text-muted">Inicia sesión para acceder a tu biblioteca.</p>
 
         <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
           <label className="block space-y-1.5">
