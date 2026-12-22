@@ -36,7 +36,7 @@ web/     Frontend (Vite + React + TS, PWA)
   src/app/                          router, layout, páginas de error/404
   src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, extensions, downloads, history, migration, tracking
   src/components/                   componentes compartidos (icon, dialog, ambient, controls, shelf, feedback…) y styles.ts
-  src/assets/                       fuente M PLUS 1 (OFL, autoalojada) y trama halftone.svg
+  src/assets/                       fuente M PLUS 1 (OFL, autoalojada) y grano grain.svg
   src/lib/                          graphql-client (execute), query-client, liquid-glass, ambient-art
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
   src/graphql/operations/*.graphql  queries/mutations del proyecto
@@ -89,14 +89,14 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 ## Diseño de la web
 
-- **Idea: tinta y trama bajo cristal.** Fondo de tinta (`#0b0b12`) iluminado por la última portada vista, ilustraciones grandes que se disuelven en la página con puntos de trama (los del icono), portadas dibujadas como tomos impresos y, flotando encima, controles de cristal.
+- **Idea: tinta y luz bajo cristal.** Fondo de tinta (`#0b0b12`) iluminado por la última portada vista, ilustraciones grandes que se desenfocan y se funden con la página (`dissolve`; sin trama de puntos: no gustó), portadas dibujadas como tomos impresos y, flotando encima, controles de cristal.
 - **Cristal (`glass`) solo en lo que flota**: barra lateral, barra inferior, pestañas de la biblioteca, diálogos, controles del lector y cabeceras fijas. Nunca en el contenido (listas y paneles usan los velos translúcidos `surface` / `raised`). Necesita posición y `ref={liquidGlass}`; `glass-thick` para lo que lleva texto largo y `glass-control` para botones sobre ilustraciones.
 - **Refracción** (`lib/liquid-glass.ts`): un filtro SVG por panel, dibujado a su medida, dobla el fondo en el borde y lo esmerila en el centro. Solo funciona como `backdrop-filter` en Chromium; en Safari y Firefox queda el desenfoque normal. En paneles grandes no se separan los colores (`DISPERSION_AREA`): hacerlo bajaba el desplazamiento de 60 a 42 fps en una gráfica integrada.
 - Un elemento con `glass` no puede estar dentro de otro con opacidad, máscara o filtro: dejaría de ver el fondo. Por eso en el lector se desvanece cada pieza y no la barra entera.
 - **Luz de ambiente** (`components/ambient.tsx`): `useLightFrom(portada)` en las pantallas con un manga propio; las demás conservan la última (`lector.ambient-art`). El fondo de la página va en `html`, no en `body`, que la taparía.
 - El contenido pasa por debajo de la barra lateral: `bleed` llega a los bordes de la ventana con `--edge-start` / `--edge-end`, que ya incluyen la barra y el margen sobrante en pantallas anchas.
 - **Un significado por color:** amarillo faja (`obi`, `#ffd447`) = nuevo, sin leer, progreso, notas y marcadores; índigo (`accent`) = acciones. No usar el amarillo en botones ni el índigo para contar cosas.
-- Los colores, radios y sombras son tokens de `@theme` en `src/index.css`; no usar `neutral-*` ni colores sueltos. Ahí están también las utilidades propias (`glass`, `bleed`, `halftone`, `spine`, `skeleton`, `field`, `switch`, `range`, `sheet`…).
+- Los colores, radios y sombras son tokens de `@theme` en `src/index.css`; no usar `neutral-*` ni colores sueltos. Ahí están también las utilidades propias (`glass`, `bleed`, `dissolve`, `spine`, `skeleton`, `field`, `switch`, `range`, `sheet`…).
 - Botones, chips y rejillas de portadas: clases de `src/components/styles.ts` (`buttonClass`, `iconButtonClass`, `chipClass`, `COVER_GRID`). Diálogos siempre con `Dialog`; estados vacíos, errores y esqueletos con `feedback.tsx`.
 - **Navegación:** barra lateral (completa desde `lg`, solo iconos entre `sm` y `lg`) y barra inferior en móvil, con «Más» para historial, seguimiento, extensiones y cuenta.
 - `<ScrollRestoration/>` en `app-layout.tsx`: sin él, una página nueva se abre con el desplazamiento de la anterior.

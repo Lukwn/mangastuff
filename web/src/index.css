@@ -176,25 +176,39 @@
     filter: blur(70px) saturate(1.9);
     transition: opacity 900ms var(--ease-out);
   }
-  /* Holds the light back so that text always reads, and prints the tone over it. */
+  /* Holds the light back so that text always reads, and adds a fine grain, without
+     which such soft gradients would show bands. */
   &::after {
     content: "";
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(circle, rgb(255 255 255 / 0.05) 1px, transparent 1.5px) 0 0 / 12px 12px,
-      radial-gradient(circle, rgb(255 255 255 / 0.05) 1px, transparent 1.5px) 6px 6px / 12px 12px,
+      url("./assets/grain.svg") 0 0 / 220px 220px,
       linear-gradient(180deg, rgb(11 11 18 / 0.62), rgb(11 11 18 / 0.76));
   }
 }
 
-/* Screentone: the bottom of an image is eaten away by dots that grow until they close, like
-   the shading of a manga page, and it dissolves into whatever is behind. */
-@utility halftone {
-  mask:
-    linear-gradient(#000 0 0) exclude,
-    url("./assets/halftone.svg") repeat-x bottom / 12px 132px add,
-    linear-gradient(to top, #000, transparent 4rem);
+/* An illustration that melts into the page: towards the bottom it goes out of focus and then
+   fades, with a curve that leaves no visible line where it starts or ends. */
+@utility dissolve {
+  mask: linear-gradient(
+    to top,
+    transparent,
+    rgb(0 0 0 / 0.03) 6%,
+    rgb(0 0 0 / 0.13) 14%,
+    rgb(0 0 0 / 0.33) 24%,
+    rgb(0 0 0 / 0.6) 35%,
+    rgb(0 0 0 / 0.84) 47%,
+    #000 62%
+  );
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 40% 0 0;
+    backdrop-filter: blur(14px);
+    mask: linear-gradient(to top, #000 35%, transparent);
+  }
 }
 
 /* The fold next to the spine of a printed volume. */

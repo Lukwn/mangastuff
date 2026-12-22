@@ -67,7 +67,7 @@ export function DiscoverPreviewDialog({
       onClose={onClose}
       hero={(titleId) => (
         <div className="relative isolate flex min-h-52 items-end px-5 pt-20 pb-5 sm:min-h-64">
-          <div aria-hidden="true" className="halftone absolute inset-0 -z-10 overflow-hidden">
+          <div aria-hidden="true" className="dissolve absolute inset-0 -z-10 overflow-hidden">
             <img
               src={media.bannerImage ?? media.coverImage.large ?? ''}
               alt=""

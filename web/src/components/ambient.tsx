@@ -3,7 +3,7 @@ import { useAmbientArt } from '../lib/ambient-art';
 
 /**
  * Light behind every page: the last cover, blurred until only its colours are left, and a
- * faint screentone. It is what the glass of the panels has to bend.
+ * fine grain. It is what the glass of the panels has to bend.
  */
 export function Ambient() {
   const image = useAmbientArt((state) => state.image);

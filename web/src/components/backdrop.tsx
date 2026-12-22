@@ -2,13 +2,13 @@ import { useState } from 'react';
 
 /**
  * Artwork behind the top of a page: the blurred cover at once and, when there is one, the
- * banner over it as soon as it loads. The bottom dissolves into the page as screentone.
+ * banner over it as soon as it loads. The bottom melts into the page.
  */
 export function Backdrop({ cover, banner }: { cover: string | null | undefined; banner?: string | null | undefined }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <div aria-hidden="true" className="halftone absolute inset-0 -z-10 overflow-hidden">
+    <div aria-hidden="true" className="dissolve absolute inset-0 -z-10 overflow-hidden">
       {cover && (
         <img src={cover} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl saturate-150" />
       )}
