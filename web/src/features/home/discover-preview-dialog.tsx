@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Dialog } from '../../components/dialog';
 import { ErrorText } from '../../components/feedback';
@@ -19,9 +19,6 @@ import {
   searchTitles,
 } from './home-utils';
 import { hideVariables, useHiddenMedia, useSetHidden } from './recommendation-queries';
-
-/** The screentone closes on the colour of the dialog, not of the page. */
-const SHEET_TONE = { '--tone': 'var(--color-surface)' } as CSSProperties;
 
 interface DiscoverPreviewDialogProps {
   media: DiscoverMedia;
@@ -69,15 +66,14 @@ export function DiscoverPreviewDialog({
       width="42rem"
       onClose={onClose}
       hero={(titleId) => (
-        <div className="relative isolate flex min-h-52 items-end px-5 pt-20 pb-5 sm:min-h-64" style={SHEET_TONE}>
-          <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
+        <div className="relative isolate flex min-h-52 items-end px-5 pt-20 pb-5 sm:min-h-64">
+          <div aria-hidden="true" className="halftone absolute inset-0 -z-10 overflow-hidden">
             <img
               src={media.bannerImage ?? media.coverImage.large ?? ''}
               alt=""
               className={`h-full w-full object-cover ${media.bannerImage ? '' : 'scale-125 opacity-60 blur-2xl'}`}
             />
-            <div className="absolute inset-0 bg-linear-to-t from-surface via-surface/70 to-surface/10" />
-            <div className="halftone absolute inset-x-0 bottom-0 h-[8.25rem]" />
+            <div className="absolute inset-0 bg-linear-to-t from-ground/75 via-ground/50 to-transparent" />
           </div>
           <div className="flex w-full items-end gap-4 sm:gap-5">
             <MangaCover

@@ -6,6 +6,7 @@ import { CoverGridSkeleton, EmptyState, ErrorBanner, Spinner } from '../../compo
 import { Icon } from '../../components/icon';
 import { PageHeader } from '../../components/page-header';
 import { COVER_GRID, buttonClass, chipClass, iconButtonClass } from '../../components/styles';
+import { liquidGlass } from '../../lib/liquid-glass';
 import { queryKeys } from '../../lib/query-keys';
 import {
   categoriesQueryOptions,
@@ -189,26 +190,29 @@ export function LibraryPage() {
         <div
           role="tablist"
           aria-label="Categorías"
-          className="bleed no-scrollbar flex gap-6 overflow-x-auto shadow-[inset_0_-1px_var(--color-line)]"
+          ref={liquidGlass}
+          className="glass sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-10 w-fit max-w-full rounded-full"
         >
-          {tabs.map((tab) => {
-            const selected = tab.id === activeTab?.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => selectTab(tab)}
-                className={`flex h-11 shrink-0 items-center gap-2 border-b-[3px] text-[0.9375rem] font-semibold whitespace-nowrap transition-colors ${
-                  selected ? 'border-accent-hover text-fg' : 'border-transparent text-muted hover:text-fg'
-                }`}
-              >
-                {tab.name}
-                <span className="text-xs font-medium text-faint tabular-nums">{tab.count}</span>
-              </button>
-            );
-          })}
+          <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-[inherit] p-1.5">
+            {tabs.map((tab) => {
+              const selected = tab.id === activeTab?.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => selectTab(tab)}
+                  className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors ${
+                    selected ? 'bg-white/16 text-fg shadow-rim' : 'text-soft hover:bg-white/8 hover:text-fg'
+                  }`}
+                >
+                  {tab.name}
+                  <span className="text-xs font-medium tabular-nums opacity-70">{tab.count}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

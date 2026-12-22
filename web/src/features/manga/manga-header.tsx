@@ -7,6 +7,7 @@ import { MangaCover } from '../../components/manga-cover';
 import { BackLink } from '../../components/page-header';
 import { TEXT_LINK, buttonClass } from '../../components/styles';
 import type { MangaDetailFragment, MangaStatus } from '../../graphql/generated/graphql';
+import { useLightFrom } from '../../lib/ambient-art';
 import { COVER_TRANSITION } from '../../lib/view-transition';
 import { useMangaArt } from '../home/manga-art';
 import { CategoryDialog } from './category-dialog';
@@ -33,6 +34,7 @@ interface MangaHeaderProps {
 
 export function MangaHeader({ manga, readTarget, refreshing, onRefresh }: MangaHeaderProps) {
   const art = useMangaArt(manga);
+  useLightFrom(manga.thumbnailUrl);
   const [expanded, setExpanded] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [trackingOpen, setTrackingOpen] = useState(false);

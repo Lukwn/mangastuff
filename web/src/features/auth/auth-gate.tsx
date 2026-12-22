@@ -106,8 +106,9 @@ function LoginScreen() {
     <div className="relative isolate flex min-h-dvh flex-col justify-center overflow-hidden px-6 py-10">
       {/* The app's disc as a printed sun, dissolving into the page. */}
       <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[62dvh] overflow-hidden">
-        <div className="absolute top-[-32rem] left-1/2 size-[52rem] -translate-x-1/2 rounded-full bg-linear-to-b from-accent to-[#4038c9]" />
-        <div className="halftone absolute inset-x-0 top-0 h-80" />
+        <div className="halftone absolute inset-x-0 top-0 h-80 overflow-hidden">
+          <div className="absolute top-[-32rem] left-1/2 size-[52rem] -translate-x-1/2 rounded-full bg-linear-to-b from-accent to-[#4038c9]" />
+        </div>
       </div>
       <div className="mx-auto w-full max-w-sm">
         <img src="/icon.svg" alt="" className="mb-5 size-20" />

@@ -4,20 +4,20 @@ export type ButtonVariant = 'primary' | 'secondary' | 'glass' | 'ghost' | 'dange
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BASE =
-  'inline-flex max-w-full shrink-0 items-center justify-center rounded-[0.625rem] font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45';
+  'inline-flex max-w-full shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-white hover:bg-accent-hover',
-  secondary: 'bg-raised text-soft hover:bg-hover hover:text-fg',
+  primary: 'bg-accent text-white shadow-rim hover:bg-accent-hover',
+  secondary: 'bg-raised text-soft shadow-rim hover:bg-hover hover:text-fg',
   /** Over artwork. */
-  glass: 'bg-white/12 text-white backdrop-blur-md hover:bg-white/22',
+  glass: 'glass-control text-white hover:bg-white/25',
   ghost: 'text-muted hover:bg-raised hover:text-fg',
   danger: 'bg-danger/12 text-danger hover:bg-danger/22',
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-9 gap-1.5 px-3 text-[0.8125rem]',
-  md: 'h-10 gap-2 px-4 text-sm',
+  sm: 'h-9 gap-1.5 px-3.5 text-[0.8125rem]',
+  md: 'h-10 gap-2 px-4.5 text-sm',
   lg: 'h-12 gap-2.5 px-6 text-[0.9375rem]',
 };
 
@@ -32,7 +32,7 @@ export function iconButtonClass(variant: ButtonVariant = 'ghost', extra = 'size-
 /** Filter that is on or off. */
 export function chipClass(active: boolean): string {
   return `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors duration-150 ${
-    active ? 'bg-fg text-ground' : 'bg-raised text-muted hover:bg-hover hover:text-fg'
+    active ? 'bg-fg text-ground' : 'bg-raised text-muted shadow-rim hover:bg-hover hover:text-fg'
   }`;
 }
 

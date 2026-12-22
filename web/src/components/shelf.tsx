@@ -54,11 +54,11 @@ function Arrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => void 
       tabIndex={-1}
       aria-hidden="true"
       onClick={onClick}
-      className={`absolute top-0 bottom-14 z-10 hidden w-[calc(var(--gutter)+1.5rem)] items-center justify-center from-ground via-ground/75 to-transparent text-fg opacity-0 transition-opacity group-hover/shelf:opacity-100 pointer-fine:flex ${
-        side === 'left' ? 'left-[calc(var(--gutter)*-1)] bg-linear-to-r' : 'right-[calc(var(--gutter)*-1)] bg-linear-to-l'
+      className={`glass-control absolute top-[calc(50%-3.25rem)] z-10 hidden size-12 items-center justify-center rounded-full text-white opacity-0 transition-[opacity,background-color,scale] duration-200 group-hover/shelf:opacity-100 hover:bg-white/25 active:scale-90 pointer-fine:flex ${
+        side === 'left' ? '-left-4' : '-right-4'
       }`}
     >
-      <Icon name={side} className="size-7" />
+      <Icon name={side} className="size-6" />
     </button>
   );
 }

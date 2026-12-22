@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { liquidGlass } from '../lib/liquid-glass';
 import { Icon } from './icon';
 import { iconButtonClass } from './styles';
 
@@ -40,6 +41,7 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
+    return liquidGlass(dialog);
   }, []);
 
   return (
@@ -53,10 +55,10 @@ export function Dialog({
         if (event.target === ref.current && !locked) onClose(); // backdrop click
       }}
       aria-labelledby={titleId}
-      className="sheet pb-[env(safe-area-inset-bottom)]"
+      className="sheet glass glass-thick"
       style={width ? ({ '--sheet-width': width } as React.CSSProperties) : undefined}
     >
-      <div className="relative flex max-h-[calc(88dvh-env(safe-area-inset-bottom))] flex-col">
+      <div className="relative flex max-h-[inherit] flex-col">
         {!hero && (
           <div className="px-5 pt-5 pr-16 pb-4">
             <h2 id={titleId} className="text-xl leading-tight font-extrabold tracking-tight">

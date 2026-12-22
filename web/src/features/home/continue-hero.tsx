@@ -4,6 +4,7 @@ import { Backdrop } from '../../components/backdrop';
 import { Icon } from '../../components/icon';
 import { MangaCover } from '../../components/manga-cover';
 import { buttonClass } from '../../components/styles';
+import { useLightFrom } from '../../lib/ambient-art';
 import { relativeDay } from '../../lib/relative-day';
 import { markCover } from '../../lib/view-transition';
 import type { LibraryManga } from '../library/library-utils';
@@ -13,6 +14,7 @@ import { useMangaArt } from './manga-art';
 /** The manga read last, one click away from its next chapter. */
 export function ContinueHero({ manga }: { manga: LibraryManga }) {
   const art = useMangaArt(manga);
+  useLightFrom(manga.thumbnailUrl);
   // Same list the reader and the manga page use: it also gets them ready.
   const chapters = useQuery(mangaChaptersQueryOptions(manga.id));
   const next = chapters.data?.find((chapter) => chapter.id === manga.firstUnreadChapter?.id);

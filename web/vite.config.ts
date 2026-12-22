@@ -21,8 +21,8 @@ export default defineConfig({
         lang: 'es',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#0d0d14',
-        theme_color: '#0d0d14',
+        background_color: '#0b0b12',
+        theme_color: '#0b0b12',
       },
       workbox: {
         // App shell only. API responses and page images are never precached here.

@@ -242,7 +242,7 @@ export function ReaderSession({
         <p
           key={modeToast.id}
           role="status"
-          className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-full bg-raised px-5 py-2.5 text-sm font-semibold text-fg shadow-pop"
+          className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 glass rounded-full px-5 py-2.5 text-sm font-semibold text-fg [--glass-tint:rgb(12_12_20/0.62)]"
         >
           {READING_MODE_LABELS[modeToast.mode]}
         </p>

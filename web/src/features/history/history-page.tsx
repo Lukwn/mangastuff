@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/page-header';
 import { buttonClass } from '../../components/styles';
 import { ReadingHistoryDocument } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
+import { liquidGlass } from '../../lib/liquid-glass';
 import { queryKeys } from '../../lib/query-keys';
 import { type HistoryEntry, dayLabel, entryLabel, groupHistory } from './history-utils';
 
@@ -49,7 +50,10 @@ export function HistoryPage() {
         <>
           {days.map(({ day, entries }) => (
             <section key={day} aria-label={dayLabel(day, now)} className="space-y-2">
-              <h2 className="sticky top-0 z-10 -mx-1 bg-ground/92 px-1 py-2 text-lg font-bold tracking-tight backdrop-blur first-letter:uppercase">
+              <h2
+                ref={liquidGlass}
+                className="glass sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-10 -ml-2 w-fit rounded-full px-4 py-1.5 text-[0.9375rem] font-bold tracking-tight first-letter:uppercase"
+              >
                 {dayLabel(day, now)}
               </h2>
               <ul className="-mx-2">

@@ -601,7 +601,7 @@ function FeaturedHero({
       {image && (
         <div aria-hidden="true" className="absolute inset-0 -z-10">
           <img src={image} alt="" loading="lazy" className="h-full w-full object-cover object-[50%_25%]" />
-          <div className="absolute inset-0 bg-linear-to-t from-ground via-ground/75 to-ground/10 sm:bg-linear-to-r sm:from-ground sm:from-15% sm:via-ground/85 sm:via-55% sm:to-ground/10" />
+          <div className="absolute inset-0 bg-linear-to-t from-ground via-ground/75 to-ground/10 sm:bg-linear-to-r sm:from-ground sm:from-15% sm:via-ground/80 sm:via-65% sm:to-ground/10" />
         </div>
       )}
       <div className="flex w-full items-end gap-4 p-4 pt-28 sm:gap-7 sm:p-7">

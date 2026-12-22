@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
+import { Ambient } from '../components/ambient';
 import { FilterInput } from '../components/controls';
 import { Dialog } from '../components/dialog';
 import { Icon, type IconName } from '../components/icon';
@@ -9,6 +10,7 @@ import { downloadStatusQueryOptions } from '../features/downloads/download-queri
 import { AboutServerDocument } from '../graphql/generated/graphql';
 import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
+import { liquidGlass } from '../lib/liquid-glass';
 import { queryKeys } from '../lib/query-keys';
 
 interface NavItem {
@@ -29,6 +31,9 @@ const OTHER_ITEMS: readonly NavItem[] = [
   { to: '/extensions', label: 'Extensiones', icon: 'puzzle' },
 ];
 
+/** The phone's bar: these and «Más». */
+const TABS: readonly NavItem[] = [...MAIN_ITEMS, DOWNLOADS];
+
 export function AppLayout() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -45,47 +50,63 @@ export function AppLayout() {
     ? 'Sin conexión con Suwayomi'
     : about.data && `${about.data.aboutServer.name} ${about.data.aboutServer.version}`;
   const inMenu = OTHER_ITEMS.some((item) => pathname.startsWith(item.to));
+  const activeTab = inMenu
+    ? TABS.length
+    : TABS.findIndex((item) => (item.to === '/' ? pathname === '/' : pathname.startsWith(item.to)));
 
   return (
-    <div className="min-h-dvh sm:pl-20 lg:pl-60">
+    <div className="min-h-dvh">
       <ScrollRestoration />
+      <Ambient />
 
-      <aside className="no-scrollbar fixed inset-y-0 left-0 z-20 hidden w-20 flex-col overflow-y-auto border-r border-line bg-ground px-2 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 sm:flex lg:w-60 lg:px-3">
-        <Link to="/" className="mb-4 flex h-11 items-center justify-center gap-3 rounded-lg lg:justify-start lg:px-2">
-          <img src="/icon.svg" alt="" className="size-9" />
-          <span className="hidden text-xl font-extrabold tracking-tight lg:block">Lector</span>
-        </Link>
-        <SidebarSearch />
-        <nav aria-label="Navegación principal" className="flex flex-col gap-1">
-          {MAIN_ITEMS.map((item) => (
-            <SidebarLink key={item.to} item={item} />
-          ))}
-          <hr className="mx-3 my-2 border-line" />
-          <SidebarLink item={DOWNLOADS} badge={queueCount} />
-          {OTHER_ITEMS.map((item) => (
-            <SidebarLink key={item.to} item={item} />
-          ))}
-        </nav>
-        <div className="mt-auto pt-4">
-          {hasSession && (
-            <button type="button" onClick={() => setAccountOpen(true)} className={`w-full ${sidebarItemClass(false)}`}>
-              <Icon name="user" />
-              Mi cuenta
-            </button>
-          )}
-          {serverLabel && <p className="hidden px-3 pt-3 text-[0.6875rem] text-faint lg:block">{serverLabel}</p>}
+      <aside
+        ref={liquidGlass}
+        className="glass fixed top-[calc(0.75rem+env(safe-area-inset-top))] bottom-3 left-3 z-20 hidden w-20 rounded-[1.75rem] sm:block lg:w-60"
+      >
+        <div className="no-scrollbar flex h-full flex-col overflow-y-auto rounded-[inherit] px-2 py-4 lg:px-3">
+          <Link to="/" className="mb-4 flex h-11 items-center justify-center gap-3 rounded-lg lg:justify-start lg:px-2">
+            <img src="/icon.svg" alt="" className="size-9" />
+            <span className="hidden text-xl font-extrabold tracking-tight lg:block">Lector</span>
+          </Link>
+          <SidebarSearch />
+          <nav aria-label="Navegación principal" className="flex flex-col gap-1">
+            {MAIN_ITEMS.map((item) => (
+              <SidebarLink key={item.to} item={item} />
+            ))}
+            <hr className="mx-3 my-2 border-line" />
+            <SidebarLink item={DOWNLOADS} badge={queueCount} />
+            {OTHER_ITEMS.map((item) => (
+              <SidebarLink key={item.to} item={item} />
+            ))}
+          </nav>
+          <div className="mt-auto pt-4">
+            {hasSession && (
+              <button type="button" onClick={() => setAccountOpen(true)} className={`w-full ${sidebarItemClass(false)}`}>
+                <Icon name="user" />
+                Mi cuenta
+              </button>
+            )}
+            {serverLabel && <p className="hidden px-3 pt-3 text-[0.6875rem] text-muted lg:block">{serverLabel}</p>}
+          </div>
         </div>
       </aside>
 
-      <main className="mx-auto w-full max-w-[112rem] px-[var(--gutter)] pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pt-8 sm:pb-16">
+      <main className="ps-(--edge-start) pe-(--edge-end) pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:pt-8 sm:pb-16">
         <Outlet />
       </main>
 
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-ground/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg sm:hidden"
+        ref={liquidGlass}
+        className="glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-5 rounded-full px-1.5 sm:hidden"
       >
-        {[...MAIN_ITEMS, DOWNLOADS].map((item) => (
+        {/* Slides from one tab to the next instead of jumping. */}
+        <span
+          aria-hidden="true"
+          className={`absolute inset-y-1.5 left-1.5 w-[calc((100%-0.75rem)/5)] rounded-full bg-white/14 shadow-rim transition-[translate,opacity] duration-450 ease-spring ${activeTab < 0 ? 'opacity-0' : ''}`}
+          style={{ translate: `${Math.max(activeTab, 0) * 100}%` }}
+        />
+        {TABS.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => tabClass(isActive)}>
             {({ isActive }) => (
               <TabContent icon={item.icon} active={isActive} badge={item === DOWNLOADS ? queueCount : 0}>
@@ -140,8 +161,8 @@ const MENU_ROW =
   'flex h-13 w-full items-center gap-4 rounded-xl px-2 text-left text-base font-semibold transition-colors active:bg-raised';
 
 function sidebarItemClass(active: boolean): string {
-  return `relative flex flex-col items-center justify-center gap-1 rounded-[0.625rem] py-2.5 text-[0.6875rem] font-semibold transition-colors duration-150 lg:h-11 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-3 lg:py-0 lg:text-sm ${
-    active ? 'bg-raised text-fg [&>svg]:text-accent-text' : 'text-muted hover:bg-surface hover:text-fg'
+  return `relative flex flex-col items-center justify-center gap-1 rounded-2xl py-2.5 text-[0.6875rem] font-semibold transition-colors duration-150 lg:h-11 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-3 lg:py-0 lg:text-sm ${
+    active ? 'bg-white/14 text-fg shadow-rim [&>svg]:text-accent-text' : 'text-soft hover:bg-white/8 hover:text-fg'
   }`;
 }
 
@@ -179,8 +200,8 @@ function SidebarSearch() {
 }
 
 function tabClass(active: boolean): string {
-  return `flex min-h-15 min-w-0 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold transition-colors ${
-    active ? 'text-fg' : 'text-faint active:text-soft'
+  return `relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-semibold transition-colors ${
+    active ? 'text-fg' : 'text-soft'
   }`;
 }
 
@@ -198,9 +219,7 @@ function TabContent({
   return (
     <>
       <span
-        className={`relative flex h-7 w-13 items-center justify-center rounded-full transition-colors duration-200 ${
-          active ? 'bg-accent/30 text-accent-text' : ''
-        }`}
+        className={`relative flex h-7 w-13 items-center justify-center transition-colors duration-200 ${active ? 'text-accent-text' : ''}`}
       >
         <Icon name={icon} className="size-5.5" />
         {badge > 0 && (

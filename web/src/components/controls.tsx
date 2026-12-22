@@ -26,8 +26,8 @@ export function FilterInput({
 }: InputHTMLAttributes<HTMLInputElement> & { placeholder: string }) {
   return (
     <span className={`relative block min-w-0 ${className}`}>
-      <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2 text-faint" />
-      <input type="search" aria-label={placeholder} placeholder={placeholder} {...props} className="field pl-10" />
+      <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-faint" />
+      <input type="search" aria-label={placeholder} placeholder={placeholder} {...props} className="field pl-10.5" />
     </span>
   );
 }
@@ -59,7 +59,7 @@ export function Segmented<T extends string>({
     <div
       role={tabs ? 'tablist' : undefined}
       aria-label={label}
-      className={`inline-grid auto-cols-fr grid-flow-col gap-0.5 rounded-[0.625rem] bg-raised p-1 ${compact ? 'text-xs' : 'w-full text-[0.8125rem]'}`}
+      className={`inline-grid auto-cols-fr grid-flow-col gap-0.5 rounded-full bg-raised p-1 ${compact ? 'text-xs' : 'w-full text-[0.8125rem]'}`}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -71,8 +71,8 @@ export function Segmented<T extends string>({
             aria-selected={tabs ? active : undefined}
             aria-pressed={tabs ? undefined : active}
             onClick={() => onChange(option.value)}
-            className={`rounded-md font-semibold transition-colors duration-150 ${compact ? 'px-2 py-0.5' : 'min-h-8 px-3 py-1 leading-tight'} ${
-              active ? 'bg-edge text-fg' : 'text-muted hover:text-fg'
+            className={`rounded-full font-semibold transition-colors duration-150 ${compact ? 'px-2 py-0.5' : 'min-h-8 px-3 py-1 leading-tight'} ${
+              active ? 'bg-edge text-fg shadow-rim' : 'text-muted hover:text-fg'
             }`}
           >
             {option.label}
