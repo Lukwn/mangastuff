@@ -12,7 +12,7 @@
                 <path android:fillColor="@color/text_primary" android:fillType="evenOdd" android:pathData="@string/kanji" />
             </group>
         </group>
-        <path android:fillColor="@color/obi" android:pathData="M-128,328h768v312h-768z" />
+        <path android:fillColor="?attr/obi" android:pathData="M-128,328h768v312h-768z" />
         <group>
             <clip-path android:pathData="M-128,328h768v312h-768z" />
             <group android:pivotX="260" android:pivotY="253.5" android:scaleX="1.24" android:scaleY="1.24" android:translateX="-4" android:translateY="-3.5">

@@ -24,7 +24,7 @@ import com.lukwn.lectormanga.ui.library.LibraryFragment
 import com.lukwn.lectormanga.ui.settings.SettingsFragment
 import kotlinx.coroutines.launch
 
-class MainActivity : FragmentActivity() {
+class RootActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val container get() = (application as LectorMangaApp).container
@@ -99,7 +99,7 @@ class MainActivity : FragmentActivity() {
             prefs.lastUpdateCheckMs = System.currentTimeMillis()
             if (container.appUpdater.isUpdateAvailable(release) && prefs.dismissedUpdateTag != release.tagName) {
                 UpdateDialogHelper.showUpdateDialog(
-                    activity = this@MainActivity,
+                    activity = this@RootActivity,
                     scope = lifecycleScope,
                     updater = container.appUpdater,
                     prefs = prefs,

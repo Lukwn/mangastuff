@@ -15,13 +15,14 @@ import androidx.core.app.TaskStackBuilder
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.lukwn.lectormanga.R
-import com.lukwn.lectormanga.ui.MainActivity
+import com.lukwn.lectormanga.ui.RootActivity
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 
 /** One notification per manga, grouped. Tapping one opens the manga. */
 class NewChaptersNotifier(
     private val context: Context,
     private val resolveUrl: (String?) -> String?,
+    private val accentColor: () -> Int,
 ) {
     private val manager = NotificationManagerCompat.from(context)
 
@@ -78,7 +79,7 @@ class NewChaptersNotifier(
 
     private fun base() = NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_book)
-        .setColor(context.getColor(R.color.obi))
+        .setColor(accentColor())
         .setGroup(TAG)
         .setAutoCancel(true)
         .setOnlyAlertOnce(true)
@@ -86,7 +87,7 @@ class NewChaptersNotifier(
     /** Back from the manga goes to the start screen, not out of the app. */
     private fun pendingIntent(requestCode: Int, open: Intent?): PendingIntent? =
         TaskStackBuilder.create(context)
-            .addNextIntent(Intent(context, MainActivity::class.java))
+            .addNextIntent(Intent(context, RootActivity::class.java))
             .apply { if (open != null) addNextIntent(open) }
             .getPendingIntent(requestCode, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 

@@ -25,7 +25,7 @@ android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Materia
                    ReadingDownloads (siguientes capítulos y borrado al leer),
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
-    ui/            MainActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader, downloads, history, settings
+    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader, downloads, history, settings
   licenses/      licencia de la fuente de los titulares (OFL)
   app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
 .github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
@@ -34,6 +34,7 @@ web/     Frontend (Vite + React + TS, PWA)
   codegen.schema.ts / codegen.ts    introspección / generación de tipos
   scripts/check-android-graphql.mjs valida las operaciones GraphQL de Android contra schema.graphql
   pwa-assets.config.ts              iconos PWA generados desde public/icon.svg en el build
+  accent-icons.ts                   plugin de Vite: icono y manifiesto de cada color de acento
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
   src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, search, extensions, downloads, history, migration, tracking
@@ -91,11 +92,12 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 ## Diseño de la web
 
-- **Idea: una revista de manga impresa.** Fondo negro liso (`#0b0b0b`), blanco y un solo amarillo; titulares enormes en negra condensada, ilustraciones a sangre sin velos ni degradados y esquinas rectas. Nada de brillos de fondo, tramas de puntos, iconos decorativos ni etiquetas en mayúsculas encima de los títulos: era lo que hacía que pareciera una plantilla.
+- **Idea: una revista de manga impresa.** Fondo negro liso (`#0b0b0b`), blanco y un solo color de acento (amarillo por defecto); titulares enormes en negra condensada, ilustraciones a sangre sin velos ni degradados y esquinas rectas. Nada de brillos de fondo, tramas de puntos, iconos decorativos ni etiquetas en mayúsculas encima de los títulos: era lo que hacía que pareciera una plantilla.
 - **Titulares** (`title`): los de mangas, con `InkTitle` (`components/ink-title.tsx`), que los recorta sobre la ilustración en un bloque del color de la página. `titleSize` (`lib/title-size.ts`) calcula en CSS el tamaño y el número de líneas a partir del ancho de las letras, sin medir el DOM; `InkTitle` pone `--title-w`; quien lo usa, `--title-h` y `--title-max`. Si se cambia la fuente, rehacer la tabla `ADVANCES`.
 - **Lo que flota es tinta plana**: sin cristal, desenfoques, sombras ni esquinas redondas (solo son redondos los indicadores de carga). Diálogos (`Dialog`, utilidad `sheet`): viñeta negra con filete blanco. Menú «···»: bloque blanco. Controles del lector: bloques negros en las esquinas y una franja abajo. Botones sobre ilustraciones: variante `ink`.
 - `bleed` llega a los bordes de la ventana con `--edge-start` / `--edge-end`, que incluyen el margen sobrante en pantallas anchas. `--page-top` y `--stick-top` dejan sitio a la barra: lo que se quede fijo arriba usa `top-(--stick-top)`.
-- **Un significado por color:** el blanco actúa (botones; amarillo al pasar por encima); el amarillo faja (`obi`, `#ffd21f`) = nuevo, sin leer, progreso, notas y marcadores. No hay otro color de acento.
+- **Un significado por color:** el blanco actúa (botones; el acento al pasar por encima); el acento (`obi`, la faja del tomo) = nuevo, sin leer, progreso, notas y marcadores. Nunca hay dos acentos a la vez.
+- **Color de acento a elegir** (`lib/accents.ts`, `lib/accent.ts`; selector en «Más», `app/accent-picker.tsx`): ocho colores, guardado en cada dispositivo (`lector.accent`). Cambia `--color-obi`, el logo, el icono de la pestaña y el manifiesto. **Android ofrece la misma paleta en `ui/common/Accent.kt`: cambiar las dos a la vez.** Un color nuevo debe leerse sobre negro y con letra negra encima (contraste ≥ 4,5; hay un test). Usar siempre el token `obi`, nunca el hexadecimal.
 - El color de los lomos sale de la portada (`lib/cover-tone.ts`, una vez por dispositivo, `lector.cover-tones`).
 - Los colores, radios y sombras son tokens de `@theme` en `src/index.css`; no usar `neutral-*` ni colores sueltos. Ahí están también las utilidades propias (`title`, `bleed`, `spine`, `skeleton`, `field`, `switch`, `range`, `sheet`…).
 - Botones, chips y rejillas de portadas: clases de `src/components/styles.ts` (`buttonClass`, `iconButtonClass`, `chipClass`, `COVER_GRID`). Diálogos siempre con `Dialog`; estados vacíos, errores y esqueletos con `feedback.tsx`.
@@ -199,6 +201,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 - **Ligereza (prioridad):** sin Material Components, AppCompat ni ConstraintLayout: tema `android:Theme.Material` y unos pocos controles propios en `ui/widget/` (`ArtView`, `CoverView`, `FlowGroup` para chips, `InkTitle`, `NavBar`, `SheetFragment`, `ViewAdapter`). Las actividades son `FragmentActivity` y los diálogos, `Dialogs.builder`. Antes de añadir una dependencia, medir cuánto suma al APK.
 - **Diseño:** el de la revista, como la web: mismos colores (`values/colors.xml`), titulares en `@font/title`, todo plano y con esquinas rectas, y la navegación con palabras (abajo en móvil, arriba en `sw600dp`, `R.bool.nav_on_top`). El texto normal usa la fuente del sistema para no engordar el APK. Estilos en `values/styles.xml` (`Title*`, `Button*`, `Chip`, `SettingsRow`…); no usar colores sueltos.
+- **Color de acento** (`Accent`, `AppPrefs.accent`): en los recursos, `?attr/obi`, nunca `@color/obi`; en Kotlin, `context.obi()`. `LectorMangaApp` lo aplica a cada actividad antes de inflar. No definir `obi` en los temas de diálogos: lo heredan de la actividad.
+- **Icono de la app:** un `activity-alias` por color, con uno solo activo (`LauncherIcon`). El amarillo se llama `.ui.MainActivity` y no se puede renombrar: Android quitaría el icono de la pantalla de inicio. Se cambia al salir de la app y nunca con una pantalla del sistema encima (el selector de carpeta), porque desactivar el alias con el que se abrió la app la cierra.
 - **Titulares sobre la ilustración:** `InkTitle` (reparte las líneas con `TitleFit`, equivalente a `title-size.ts`) sobre `ArtView`. En pantallas anchas (`layout-w600dp`) la ilustración va a la derecha.
 - **Márgenes:** el texto empieza a `@dimen/gutter`; las listas de portadas llevan `gutter_list` y cada tarjeta el resto, así que lo que va a sangre dentro de ellas usa márgenes de `-12dp`. Los chips no tienen fondo: se alinean por su texto (`gutter_chips`).
 - **Nombres de capítulo:** `ChapterLabel` es la versión en Kotlin de `chapter-label.ts`: cambiar las dos a la vez.

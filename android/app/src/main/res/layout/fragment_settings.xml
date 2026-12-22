@@ -18,6 +18,24 @@
 
         <TextView
             style="@style/Title.Section"
+            android:text="@string/settings_accent" />
+
+        <com.lukwn.lectormanga.ui.widget.AccentBar
+            android:id="@+id/accent_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/gutter"
+            android:layout_marginEnd="@dimen/gutter" />
+
+        <TextView
+            style="@style/Text"
+            android:paddingHorizontal="@dimen/gutter"
+            android:paddingTop="10dp"
+            android:paddingBottom="12dp"
+            android:text="@string/settings_accent_info" />
+
+        <TextView
+            style="@style/Title.Section"
             android:text="@string/settings_reader_title" />
 
         <TextView

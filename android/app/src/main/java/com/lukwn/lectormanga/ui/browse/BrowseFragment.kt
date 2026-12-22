@@ -19,6 +19,7 @@ import com.lukwn.lectormanga.databinding.ItemBrowseHeaderBinding
 import com.lukwn.lectormanga.databinding.ItemSourceRowBinding
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
+import com.lukwn.lectormanga.ui.common.obi
 import com.lukwn.lectormanga.ui.widget.ViewAdapter
 import kotlinx.coroutines.launch
 
@@ -161,7 +162,7 @@ class BrowseFragment : Fragment() {
             if (!iconUrl.isNullOrBlank()) holder.binding.icon.load(iconUrl) else holder.binding.icon.setImageDrawable(null)
             val pinned = isPinned(item.id)
             holder.binding.btnPin.setColorFilter(
-                holder.itemView.context.getColor(if (pinned) R.color.obi else R.color.text_muted),
+                if (pinned) holder.itemView.context.obi() else holder.itemView.context.getColor(R.color.text_muted),
             )
             holder.binding.btnPin.setOnClickListener { onTogglePin(item) }
             holder.binding.root.setOnClickListener { onClick(item) }

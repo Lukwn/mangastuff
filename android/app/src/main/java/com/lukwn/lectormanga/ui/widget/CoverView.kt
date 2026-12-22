@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.util.AttributeSet
 import android.widget.ImageView
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.ui.common.obi
 
 /**
  * A cover drawn as a printed volume: 2:3, with the fold of the spine. Its two
@@ -23,6 +24,7 @@ class CoverView @JvmOverloads constructor(
 ) : ImageView(context, attrs) {
 
     private val density = resources.displayMetrics.density
+    private val accent by lazy { context.obi() }
     private val spine = Paint()
     private val label = Paint()
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -69,7 +71,7 @@ class CoverView @JvmOverloads constructor(
         val baseline = labelHeight - 7f * density
         tab?.let {
             val left = 8f * density
-            label.color = context.getColor(R.color.obi)
+            label.color = accent
             canvas.drawRect(left, 0f, left + text.measureText(it) + pad * 2, labelHeight, label)
             text.color = context.getColor(R.color.bg_app)
             canvas.drawText(it, left + pad, baseline, text)

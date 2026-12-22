@@ -2,6 +2,7 @@ package com.lukwn.lectormanga.data.prefs
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.lukwn.lectormanga.ui.common.Accent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,6 +68,12 @@ class AppPrefs(context: Context) {
         get() = prefs.getString(KEY_IMPORTED_TREE_URI, null)
         set(value) {
             prefs.edit().putString(KEY_IMPORTED_TREE_URI, value).apply()
+        }
+
+    var accent: Accent
+        get() = Accent.fromId(prefs.getString(KEY_ACCENT, null))
+        set(value) {
+            prefs.edit().putString(KEY_ACCENT, value.id).apply()
         }
 
     var homeOrigin: String
@@ -257,6 +264,7 @@ class AppPrefs(context: Context) {
         private const val KEY_DOWNLOAD_TREE_URI = "download_tree_uri"
         private const val KEY_DOWNLOAD_TREE_LABEL = "download_tree_label"
         private const val KEY_IMPORTED_TREE_URI = "imported_tree_uri"
+        private const val KEY_ACCENT = "accent"
         private const val KEY_HOME_ORIGIN = "home_origin"
         private const val KEY_LIBRARY_SORT = "library_sort"
         private const val KEY_LIBRARY_SORT_ASC = "library_sort_asc"

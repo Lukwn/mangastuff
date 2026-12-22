@@ -41,7 +41,7 @@
   --font-sans: "M PLUS 1", ui-sans-serif, system-ui, "Hiragino Sans", "Noto Sans JP", "Noto Sans KR", sans-serif;
   --font-title: "Sofia Sans Extra Condensed", "M PLUS 1", ui-sans-serif, system-ui, sans-serif;
 
-  /* A printed page: black, white and one yellow. `solid` is for native menus. */
+  /* A printed page: black, white and one accent. `solid` is for native menus. */
   --color-ground: #0b0b0b;
   --color-solid: #1c1c1c;
   --color-surface: rgb(255 255 255 / 0.05);
@@ -55,8 +55,8 @@
   --color-muted: #adadad;
   --color-faint: #8f8f8f;
 
-  /* White acts; yellow (the paper band of a volume) says there is something new or how far
-     one has got. */
+  /* White acts; the accent (the paper band of a volume, yellow unless another is chosen: see
+     lib/accent.ts) says there is something new or how far one has got. */
   --color-obi: #ffd21f;
   --color-ok: #6fdca4;
   --color-danger: #ff8f8a;

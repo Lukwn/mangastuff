@@ -43,6 +43,6 @@ class AppContainer(context: Context) {
     val recommendations =
         RecommendationRepository(suwayomiApi, aniListApi, File(context.cacheDir, "recommendations.json"), appScope)
     val newChaptersChecker = NewChaptersChecker(suwayomiApi, prefs)
-    val newChaptersNotifier = NewChaptersNotifier(context, suwayomiApi::resolveUrl)
+    val newChaptersNotifier = NewChaptersNotifier(context, suwayomiApi::resolveUrl) { context.getColor(prefs.accent.colorRes) }
     val appUpdater = AppUpdater(context, httpClient.plainClient)
 }

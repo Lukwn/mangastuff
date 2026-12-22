@@ -1,6 +1,7 @@
 package com.lukwn.lectormanga.ui.common
 
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -80,7 +81,7 @@ object UpdateDialogHelper {
         }
         val progressBar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
-            progressTintList = activity.getColorStateList(R.color.obi)
+            progressTintList = ColorStateList.valueOf(activity.obi())
             max = 100
         }
         container.addView(statusLabel)

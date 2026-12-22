@@ -14,6 +14,7 @@ import android.widget.ImageView
 import coil.load
 import coil.size.Scale
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.ui.common.obi
 import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.ui.history.MonthCell
 import com.lukwn.lectormanga.ui.history.ReadingMonth
@@ -150,6 +151,7 @@ class MonthView @JvmOverloads constructor(
         private val density = resources.displayMetrics.density
         private val gap = (3 * density).roundToInt()
         private val days = Array(cell.counts.size) { (cell.day + it).toString() }
+        private val accent = context.obi()
         private val block = Paint()
         private val number = dayPaint(context)
         private val bounds = Rect()
@@ -218,7 +220,7 @@ class MonthView @JvmOverloads constructor(
             for (i in days.indices) {
                 val x = i * step
                 val chosen = i == selected
-                block.color = context.getColor(if (chosen) R.color.obi else R.color.bg_app)
+                block.color = if (chosen) accent else context.getColor(R.color.bg_app)
                 number.color = context.getColor(if (chosen) R.color.bg_app else R.color.text_primary)
                 canvas.drawRect(x, bottom - digits - pad * 2, x + number.measureText(days[i]) + pad * 2, bottom, block)
                 canvas.drawText(days[i], x + pad, bottom - pad, number)

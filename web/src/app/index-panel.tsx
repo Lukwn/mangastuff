@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import { AccentPicker } from './accent-picker';
 
 /** The rest of the site as the table of contents of a magazine, down the left edge. */
 export function IndexPanel({
@@ -33,6 +34,7 @@ export function IndexPanel({
           Cerrar
         </button>
         <ul className="my-auto py-8">{children}</ul>
+        <AccentPicker />
         {note && <p className="text-xs text-faint">{note}</p>}
       </div>
     </dialog>

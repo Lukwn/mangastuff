@@ -9,6 +9,8 @@ import {
   refreshAccessToken,
   useAuthStore,
 } from '../../lib/auth';
+import { useAccentStore } from '../../lib/accent';
+import { accentIcon } from '../../lib/accents';
 
 const REFRESH_SKEW_MS = 60_000;
 
@@ -17,6 +19,7 @@ const REFRESH_SKEW_MS = 60_000;
  * Shows LoginScreen only when Suwayomi rejects requests with 401 (AUTH_MODE=ui_login).
  */
 export function AuthGate({ children }: { children: ReactNode }) {
+  const accent = useAccentStore((state) => state.accent);
   const accessToken = useAuthStore((state) => state.accessToken);
   const refreshToken = useAuthStore((state) => state.refreshToken);
   const authRequired = useAuthStore((state) => state.authRequired);
@@ -70,7 +73,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (refreshing) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4">
-        <img src="/icon.svg" alt="" className="size-14" />
+        <img src={accentIcon(accent)} alt="" className="size-14" />
         <LoadingText>Comprobando sesión…</LoadingText>
       </div>
     );

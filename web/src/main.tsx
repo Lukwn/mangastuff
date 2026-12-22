@@ -7,6 +7,8 @@ import { router } from './app/router';
 import { AuthGate } from './features/auth/auth-gate';
 import { TomeOpening } from './features/reader/tome-opening';
 import { queryClient } from './lib/query-client';
+// Paints the chosen accent before the first render.
+import './lib/accent';
 import './index.css';
 
 registerSW({ immediate: true });

@@ -17,6 +17,8 @@
         <item name="android:alertDialogTheme">@style/Theme.LectorManga.Alert</item>
         <item name="android:switchStyle">@style/Switch</item>
         <item name="android:listChoiceIndicatorMultiple">@drawable/check_multiple</item>
+        <!-- Not in the dialog themes: they inherit it from the activity. -->
+        <item name="obi">@color/obi</item>
     </style>
 
     <style name="Theme.LectorManga.Reader">
@@ -64,5 +66,36 @@
     <style name="SheetAnimation">
         <item name="android:windowEnterAnimation">@anim/sheet_in</item>
         <item name="android:windowExitAnimation">@anim/sheet_out</item>
+    </style>
+
+    <!-- Applied over the theme of every activity when the accent is not yellow. -->
+    <style name="Accent" />
+
+    <style name="Accent.Orange">
+        <item name="obi">@color/obi_orange</item>
+    </style>
+
+    <style name="Accent.Red">
+        <item name="obi">@color/obi_red</item>
+    </style>
+
+    <style name="Accent.Pink">
+        <item name="obi">@color/obi_pink</item>
+    </style>
+
+    <style name="Accent.Purple">
+        <item name="obi">@color/obi_purple</item>
+    </style>
+
+    <style name="Accent.Blue">
+        <item name="obi">@color/obi_blue</item>
+    </style>
+
+    <style name="Accent.Teal">
+        <item name="obi">@color/obi_teal</item>
+    </style>
+
+    <style name="Accent.Green">
+        <item name="obi">@color/obi_green</item>
     </style>
 </resources>

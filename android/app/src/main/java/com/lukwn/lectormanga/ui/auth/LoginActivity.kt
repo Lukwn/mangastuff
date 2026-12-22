@@ -10,7 +10,7 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.AppPrefs
 import com.lukwn.lectormanga.databinding.ActivityLoginBinding
-import com.lukwn.lectormanga.ui.MainActivity
+import com.lukwn.lectormanga.ui.RootActivity
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import kotlinx.coroutines.launch
 
@@ -36,7 +36,7 @@ class LoginActivity : FragmentActivity() {
         binding.btnOffline.setOnClickListener {
             container.prefs.offlineMode = true
             container.prefs.setAuthRequired(false)
-            startActivity(Intent(this, MainActivity::class.java))
+            startActivity(Intent(this, RootActivity::class.java))
             finish()
         }
     }
@@ -71,7 +71,7 @@ class LoginActivity : FragmentActivity() {
                 }
                 container.prefs.serverUrl = serverUrl
                 container.prefs.setTokens(tokens.accessToken, tokens.refreshToken, username)
-                startActivity(Intent(this@LoginActivity, MainActivity::class.java))
+                startActivity(Intent(this@LoginActivity, RootActivity::class.java))
                 finish()
             } catch (t: Throwable) {
                 showError(t.message ?: "No se pudo iniciar sesión.")

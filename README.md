@@ -49,10 +49,11 @@
 - **Búsqueda global:** *Mejores coincidencias* reúne el mismo título de varias fuentes y deja elegir en cuál abrirlo.
 - **Avisos de capítulos nuevos:** consulta al servidor cada pocas horas y avisa de lo que ha encontrado en tu biblioteca (se puede desactivar en *Ajustes*).
 - **Interfaz adaptativa:** el mismo diseño de revista que la web, con la navegación abajo en móvil y arriba en tablets (`sw600dp`).
+- **Color de acento a elegir:** ocho colores en *Ajustes → Color*; el logo y el icono de la app cambian con él.
 - **Actualizaciones desde la app:** comprobación y descarga directa desde **GitHub Releases** en *Ajustes → Buscar actualización*.
 
 ### Cliente Web / PWA (`web/`)
-- **SPA + PWA instalable:** React, TypeScript, Vite y Tailwind CSS, diseñada como una revista de manga impresa: negro, blanco y un amarillo, titulares enormes e ilustraciones a sangre.
+- **SPA + PWA instalable:** React, TypeScript, Vite y Tailwind CSS, diseñada como una revista de manga impresa: negro, blanco y un color de acento a elegir (en *Más*; el logo cambia con él), titulares enormes e ilustraciones a sangre.
 - **Inicio y Descubrir:** el último manga a medias, *Nuevo* en tu biblioteca, *Tu estantería* de lomos, el mes en viñetas y exploración con **AniList** (filtros de origen, estado, géneros y temas, similares y salto directo a extensiones).
 - **Recomendaciones personales:** *Para ti* y *Porque lees…*, con el motivo de cada sugerencia, a partir de lo que recomiendan los lectores de AniList. *No me interesa* se comparte con la app Android.
 - **Historial, cambio de fuente y seguimiento:** historial de lectura por días, paso de un manga a otra fuente conservando el progreso, y envío de lo leído a AniList, MyAnimeList y otras listas (se conectan desde la web; la app Android también envía el progreso).

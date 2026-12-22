@@ -65,6 +65,13 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         refreshLabels()
 
+        binding.accentBar.selected = container.prefs.accent
+        binding.accentBar.onSelect = { accent ->
+            container.prefs.accent = accent
+            // The theme is read when the screen is created.
+            requireActivity().recreate()
+        }
+
         binding.btnChangeFolder.setOnClickListener { folderPicker.launch(null) }
         binding.btnVerifyFiles.setOnClickListener {
             // With the microSD out every file looks deleted: do not forget the whole library.

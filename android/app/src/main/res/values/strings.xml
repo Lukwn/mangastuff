@@ -213,6 +213,16 @@
     <string name="downloads_notification_channel">Descargas de manga</string>
     <string name="downloads_notification_title">Descargando capítulos</string>
 
+    <string name="settings_accent">Color</string>
+    <string name="settings_accent_info">El icono de la app cambia al salir. Puede que tengas que volver a ponerlo en la pantalla de inicio.</string>
+    <string name="accent_yellow">Amarillo</string>
+    <string name="accent_orange">Naranja</string>
+    <string name="accent_red">Rojo</string>
+    <string name="accent_pink">Rosa</string>
+    <string name="accent_purple">Morado</string>
+    <string name="accent_blue">Azul</string>
+    <string name="accent_teal">Turquesa</string>
+    <string name="accent_green">Verde</string>
     <string name="settings_storage">Descargas locales</string>
     <string name="settings_verify_files">Verificar archivos locales</string>
     <string name="settings_notifications">Avisos</string>
