@@ -1,0 +1,101 @@
+package com.lukwn.lectormanga
+
+import com.lukwn.lectormanga.data.db.PendingProgressEntity
+import com.lukwn.lectormanga.data.progress.ChapterProgressTracker
+import com.lukwn.lectormanga.data.progress.ProgressMerge
+import com.lukwn.lectormanga.data.progress.ProgressPush
+import com.lukwn.lectormanga.data.progress.ReadState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ChapterProgressTrackerTest {
+    private val tracker = ChapterProgressTracker()
+
+    @Test
+    fun openingAChapterIsNotAChange() {
+        tracker.begin(chapterId = 1, page = 4, isRead = false)
+        tracker.onPage(4, pageCount = 20)
+        assertNull(tracker.takeUnsaved())
+    }
+
+    @Test
+    fun reachingTheLastPageMarksTheChapterAsRead() {
+        tracker.begin(chapterId = 1, page = 0, isRead = false)
+        tracker.onPage(19, pageCount = 20)
+        assertEquals(ChapterProgressTracker.Snapshot(1, 19, true), tracker.takeUnsaved())
+        // Going back never un-reads it.
+        tracker.onPage(3, pageCount = 20)
+        assertEquals(ChapterProgressTracker.Snapshot(1, 3, true), tracker.takeUnsaved())
+    }
+
+    @Test
+    fun theSameStateIsSavedOnce() {
+        tracker.begin(chapterId = 1, page = 0, isRead = false)
+        tracker.onPage(2, pageCount = 20)
+        tracker.takeUnsaved()
+        assertNull(tracker.takeUnsaved())
+    }
+
+    /** Regression: leaving while the next chapter loaded marked it as read without opening it. */
+    @Test
+    fun nothingIsSavedWhileAnotherChapterLoads() {
+        tracker.begin(chapterId = 1, page = 0, isRead = false)
+        tracker.onPage(19, pageCount = 20)
+        tracker.takeUnsaved()
+        tracker.clear()
+        tracker.onPage(19, pageCount = 0)
+        assertNull(tracker.takeUnsaved())
+
+        tracker.begin(chapterId = 2, page = 0, isRead = false)
+        tracker.onPage(1, pageCount = 20)
+        assertEquals(ChapterProgressTracker.Snapshot(2, 1, false), tracker.takeUnsaved())
+    }
+}
+
+class ProgressMergeTest {
+    private fun pending(page: Int, isRead: Boolean = false, at: Long = 10_000L) =
+        PendingProgressEntity(chapterId = 1, mangaId = 1, lastPageRead = page, isRead = isRead, updatedAt = at)
+
+    @Test
+    fun serverWinsWhenThereIsNothingPending() {
+        assertEquals(ReadState(15, false), ProgressMerge.merge(ReadState(15, false), 5_000L, null))
+    }
+
+    @Test
+    fun newerLocalChangeWins() {
+        assertEquals(ReadState(3, false), ProgressMerge.merge(ReadState(15, false), 5_000L, pending(3)))
+        assertEquals(ProgressPush(3, null), ProgressMerge.pushFor(ReadState(15, false), 5_000L, pending(3)))
+    }
+
+    /** Regression: an old offline position overwrote what had been read later on the web. */
+    @Test
+    fun olderLocalChangeDoesNotOverwriteTheServer() {
+        assertEquals(ReadState(15, false), ProgressMerge.merge(ReadState(15, false), 20_000L, pending(3)))
+        assertNull(ProgressMerge.pushFor(ReadState(15, false), 20_000L, pending(3)))
+    }
+
+    @Test
+    fun aChapterFinishedOfflineStaysReadEvenIfTheServerIsNewer() {
+        assertEquals(ReadState(2, true), ProgressMerge.merge(ReadState(2, false), 20_000L, pending(19, isRead = true)))
+        assertEquals(
+            ProgressPush(null, true),
+            ProgressMerge.pushFor(ReadState(2, false), 20_000L, pending(19, isRead = true)),
+        )
+    }
+
+    @Test
+    fun explicitlyUnreadIsNotTheSameAsUnfinished() {
+        val server = ReadState(19, true)
+        assertEquals(ReadState(3, true), ProgressMerge.merge(server, 5_000L, pending(3)))
+        val unread = pending(ProgressMerge.MARK_UNREAD_PAGE)
+        assertEquals(ReadState(0, false), ProgressMerge.merge(server, 5_000L, unread))
+        assertEquals(ProgressPush(0, false), ProgressMerge.pushFor(server, 5_000L, unread))
+    }
+
+    @Test
+    fun serverTimestampsAreInSeconds() {
+        assertEquals(1_700_000_000_000L, ProgressMerge.serverTimeMs("1700000000"))
+        assertEquals(0L, ProgressMerge.serverTimeMs(null))
+    }
+}

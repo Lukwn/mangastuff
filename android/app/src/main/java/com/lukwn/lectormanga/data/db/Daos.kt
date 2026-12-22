@@ -47,8 +47,8 @@ interface LocalLibraryDao {
     @Query("UPDATE local_chapters SET isRead = :isRead, lastPageRead = CASE WHEN :isRead = 0 THEN 0 ELSE lastPageRead END WHERE id = :chapterId")
     suspend fun setChapterRead(chapterId: Int, isRead: Boolean)
 
-    @Query("UPDATE local_chapters SET isBookmarked = :bookmarked WHERE id = :chapterId")
-    suspend fun setChapterBookmarked(chapterId: Int, bookmarked: Boolean)
+    @Query("UPDATE local_chapters SET lastPageRead = :lastPageRead, isRead = :isRead, isBookmarked = :isBookmarked WHERE id = :chapterId")
+    suspend fun setServerState(chapterId: Int, lastPageRead: Int, isRead: Boolean, isBookmarked: Boolean)
 
     @Query("SELECT COUNT(*) FROM local_chapters WHERE mangaId = :mangaId")
     suspend fun countChaptersForManga(mangaId: Int): Int
@@ -105,6 +105,9 @@ interface DownloadDao {
     @Query("SELECT * FROM download_tasks WHERE status = 'QUEUED' ORDER BY enqueuedAt ASC LIMIT 1")
     suspend fun getNextQueued(): DownloadTaskEntity?
 
+    @Query("SELECT chapterId FROM download_tasks WHERE status IN ('QUEUED', 'DOWNLOADING')")
+    suspend fun getActiveChapterIds(): List<Int>
+
     @Query("SELECT * FROM download_tasks WHERE chapterId = :chapterId")
     suspend fun getTask(chapterId: Int): DownloadTaskEntity?
 
@@ -128,6 +131,15 @@ interface DownloadDao {
 interface PendingProgressDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: PendingProgressEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<PendingProgressEntity>)
+
+    @Query("SELECT * FROM pending_progress WHERE chapterId = :chapterId")
+    suspend fun get(chapterId: Int): PendingProgressEntity?
+
+    @Query("SELECT * FROM pending_progress WHERE mangaId = :mangaId")
+    suspend fun getForManga(mangaId: Int): List<PendingProgressEntity>
 
     @Query("SELECT * FROM pending_progress ORDER BY updatedAt ASC")
     suspend fun getAll(): List<PendingProgressEntity>

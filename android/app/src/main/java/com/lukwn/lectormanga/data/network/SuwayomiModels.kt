@@ -136,6 +136,7 @@ data class ChapterPagesInfo(
     val id: Int,
     val pageCount: Int = -1,
     val lastPageRead: Int = 0,
+    val lastReadAt: String? = null, // seconds
     val isRead: Boolean = false,
 )
 

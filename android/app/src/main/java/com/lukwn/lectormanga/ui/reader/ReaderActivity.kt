@@ -17,14 +17,22 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.prefs.EffectiveReaderSettings
 import com.lukwn.lectormanga.data.prefs.ReaderMode
 import com.lukwn.lectormanga.data.prefs.ReadingDirection
 import com.lukwn.lectormanga.data.prefs.ScreenOrientationLock
+import com.lukwn.lectormanga.data.progress.ChapterProgressTracker
+import com.lukwn.lectormanga.data.progress.ReadState
 import com.lukwn.lectormanga.databinding.ActivityReaderBinding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class ChapterNavEntry(
     val id: Int,
@@ -53,7 +61,8 @@ class ReaderActivity : AppCompatActivity() {
     private var hudVisible: Boolean = false
     private var progressDebounceJob: Job? = null
     private var isScrubbing: Boolean = false
-    private var isAlreadyRead: Boolean = false
+    private val progress = ChapterProgressTracker()
+    private var loadJob: Job? = null
     private var nextChapterPrefetched: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,7 +134,7 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun loadChapterListAndStart() {
         lifecycleScope.launch {
-            val remoteList = runCatching { container.suwayomiApi.mangaChapters(mangaId) }.getOrNull()
+            val remoteList = fetchChapterList()
             val localList = container.db.localLibraryDao().getChaptersForManga(mangaId)
 
             val entries = if (!remoteList.isNullOrEmpty()) {
@@ -145,8 +154,26 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Server chapter list, which also brings progress made on other devices. A downloaded
+     * chapter must open offline, so it does not wait for a server that does not answer.
+     */
+    private suspend fun fetchChapterList(): List<Chapter>? {
+        if (container.prefs.offlineMode) return null
+        val request = container.appScope.async { runCatching { container.progress.chapters(mangaId) }.getOrNull() }
+        val isDownloaded = container.db.localLibraryDao().getChapter(chapterId) != null
+        return if (isDownloaded) withTimeoutOrNull(LIST_TIMEOUT_MS) { request.await() } else request.await()
+    }
+
     private fun loadChapter(targetChapterId: Int, startAtEnd: Boolean) {
         flushProgressNow()
+        loadJob?.cancel()
+        // From here until the new chapter is ready there is no progress to save.
+        progress.clear()
+        binding.readerContainer.removeAllViews()
+        cascadeView = null
+        pagedView = null
+        totalPages = 0
         chapterId = targetChapterId
         nextChapterPrefetched = false
         binding.loadingOverlay.visibility = View.VISIBLE
@@ -159,13 +186,18 @@ class ReaderActivity : AppCompatActivity() {
         activeSource?.close()
         activeSource = null
 
-        lifecycleScope.launch {
+        loadJob = lifecycleScope.launch {
+            var opened: ReaderPageSource? = null
             try {
                 // Check Room first so downloaded chapters open instantaneously offline.
                 val localCh = container.db.localLibraryDao().getChapter(targetChapterId)
-                val source = if (localCh != null && container.safStorage.exists(localCh.cbzUri)) {
-                    isAlreadyRead = localCh.isRead
-                    val s = ReaderPageSource(
+                val hasLocalFile = localCh != null &&
+                    withContext(Dispatchers.IO) { container.safStorage.exists(localCh.cbzUri) }
+                val state: ReadState
+                val source: ReaderPageSource
+                if (localCh != null && hasLocalFile) {
+                    state = ReadState(localCh.lastPageRead, localCh.isRead)
+                    source = ReaderPageSource(
                         context = this@ReaderActivity,
                         chapterId = targetChapterId,
                         localCbzUri = localCh.cbzUri,
@@ -174,12 +206,17 @@ class ReaderActivity : AppCompatActivity() {
                         okHttpClient = container.httpClient.authClient,
                         suwayomiApi = container.suwayomiApi,
                     )
-                    s.open()
-                    s
                 } else {
                     val pagesResult = container.suwayomiApi.fetchChapterPages(targetChapterId)
-                    isAlreadyRead = pagesResult.chapter?.isRead == true
-                    val s = ReaderPageSource(
+                    state = container.progress.mergeOne(
+                        chapterId = targetChapterId,
+                        server = ReadState(
+                            page = pagesResult.chapter?.lastPageRead ?: navEntry?.lastPageRead ?: 0,
+                            isRead = pagesResult.chapter?.isRead ?: (navEntry?.isRead == true),
+                        ),
+                        lastReadAt = pagesResult.chapter?.lastReadAt,
+                    )
+                    source = ReaderPageSource(
                         context = this@ReaderActivity,
                         chapterId = targetChapterId,
                         localCbzUri = null,
@@ -188,23 +225,23 @@ class ReaderActivity : AppCompatActivity() {
                         okHttpClient = container.httpClient.authClient,
                         suwayomiApi = container.suwayomiApi,
                     )
-                    s.open()
-                    s
                 }
+                opened = source
+                withContext(Dispatchers.IO) { source.open() }
 
                 if (source.pageCount <= 0) {
-                    source.close()
                     throw IllegalStateException("Este capítulo no contiene páginas.")
                 }
 
                 activeSource = source
+                opened = null
                 totalPages = source.pageCount
                 currentPage = when {
                     startAtEnd -> (totalPages - 1).coerceAtLeast(0)
-                    localCh != null && !localCh.isRead -> localCh.lastPageRead.coerceIn(0, totalPages - 1)
-                    navEntry != null && !navEntry.isRead -> navEntry.lastPageRead.coerceIn(0, totalPages - 1)
+                    !state.isRead -> state.page.coerceIn(0, totalPages - 1)
                     else -> 0
                 }
+                progress.begin(targetChapterId, currentPage, state.isRead)
 
                 binding.hudSourceBadge.text = if (source.isLocal) {
                     getString(R.string.local_badge)
@@ -223,7 +260,11 @@ class ReaderActivity : AppCompatActivity() {
                 binding.loadingOverlay.visibility = View.GONE
 
                 mountReaderView(container.prefs.effectiveReaderSettings(mangaId), currentPage)
+            } catch (ce: CancellationException) {
+                opened?.close()
+                throw ce
             } catch (t: Throwable) {
+                opened?.close()
                 binding.loadingOverlay.visibility = View.GONE
                 binding.errorOverlay.visibility = View.VISIBLE
                 binding.errorText.text = t.message ?: "No se pudo abrir el capítulo."
@@ -327,9 +368,7 @@ class ReaderActivity : AppCompatActivity() {
             binding.pageScrubber.progress = page.coerceIn(0, binding.pageScrubber.max)
         }
 
-        if (page >= totalPages - 1) {
-            isAlreadyRead = true
-        }
+        progress.onPage(page, totalPages)
         scheduleProgressSave()
 
         if (!nextChapterPrefetched && totalPages > 4 && page >= totalPages - 4) {
@@ -353,31 +392,19 @@ class ReaderActivity : AppCompatActivity() {
         progressDebounceJob?.cancel()
         progressDebounceJob = lifecycleScope.launch {
             delay(1500)
-            persistProgress(chapterId, currentPage, isAlreadyRead)
+            saveProgress()
         }
     }
 
     private fun flushProgressNow() {
         progressDebounceJob?.cancel()
-        if (chapterId > 0 && totalPages > 0) {
-            val ch = chapterId
-            val pg = currentPage
-            val read = isAlreadyRead
-            lifecycleScope.launch { persistProgress(ch, pg, read) }
-        }
+        saveProgress()
     }
 
-    private suspend fun persistProgress(chId: Int, page: Int, isRead: Boolean) {
-        container.db.localLibraryDao().updateChapterProgress(chId, page, isRead)
-        try {
-            container.suwayomiApi.updateChapterProgress(
-                id = chId,
-                lastPageRead = page,
-                isRead = if (isRead) true else null,
-            )
-        } catch (_: Throwable) {
-            container.downloadManager.queueProgressSync(chId, mangaId, page, isRead)
-        }
+    private fun saveProgress() {
+        val state = progress.takeUnsaved() ?: return
+        // Runs outside this activity's scope: it must finish even if the reader is closing.
+        container.progress.save(state.chapterId, mangaId, state.page, state.isRead)
     }
 
     private fun navigateAdjacentChapter(delta: Int, startAtEnd: Boolean = false) {
@@ -525,6 +552,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val LIST_TIMEOUT_MS = 3_000L
         private const val EXTRA_MANGA_ID = "manga_id"
         private const val EXTRA_MANGA_TITLE = "manga_title"
         private const val EXTRA_CHAPTER_ID = "chapter_id"

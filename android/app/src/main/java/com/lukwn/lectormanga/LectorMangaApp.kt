@@ -6,6 +6,7 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import java.io.File
+import kotlinx.coroutines.launch
 
 class LectorMangaApp : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
@@ -14,6 +15,10 @@ class LectorMangaApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.appScope.launch {
+            container.downloadManager.resumeQueue()
+            container.progress.resumeSync()
+        }
     }
 
     override fun newImageLoader(): ImageLoader {

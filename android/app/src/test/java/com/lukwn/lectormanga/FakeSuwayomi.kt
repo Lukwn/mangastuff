@@ -1,0 +1,126 @@
+package com.lukwn.lectormanga
+
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
+
+/** In-memory Suwayomi with just the GraphQL operations the tests need. */
+class FakeSuwayomi {
+    class FakeChapter(
+        val id: Int,
+        val mangaId: Int,
+        val name: String,
+        var lastPageRead: Int = 0,
+        var isRead: Boolean = false,
+        var lastReadAtSeconds: Long = 0L,
+    )
+
+    val mangas = LinkedHashMap<Int, String>()
+    val chapters = LinkedHashMap<Int, FakeChapter>()
+    val operations = CopyOnWriteArrayList<String>()
+
+    /** Called with the chapter id each time a page image is requested. */
+    var onPageRequest: (Int) -> Unit = {}
+
+    @Volatile
+    var down = false
+
+    private val server = MockWebServer()
+    val url: String get() = server.url("/").toString().trimEnd('/')
+
+    fun start() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = respond(request)
+        }
+        server.start()
+    }
+
+    fun stop() = server.shutdown()
+
+    private fun respond(request: RecordedRequest): MockResponse {
+        if (down) return MockResponse().setResponseCode(503)
+        val path = request.path.orEmpty()
+        if (path.startsWith("/page/")) {
+            onPageRequest(path.split('/')[2].toInt())
+            return MockResponse().setBody(Buffer().write(ByteArray(64) { 7 }))
+        }
+        if (path != "/api/graphql") return MockResponse().setResponseCode(404)
+
+        val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+        val vars = body["variables"]?.jsonObject ?: JsonObject(emptyMap())
+        val operation = Regex("""(?:query|mutation)\s+(\w+)""").find(body.getValue("query").jsonPrimitive.content)!!.groupValues[1]
+        operations += operation
+        val data: JsonObject = when (operation) {
+            "ChaptersByIds" -> {
+                val ids = vars.getValue("ids").jsonArray.map { it.jsonPrimitive.int }
+                nodes("chapters", ids.mapNotNull { chapters[it] }.map(::chapterJson))
+            }
+            "MangaChapters" -> {
+                val mangaId = vars.getValue("mangaId").jsonPrimitive.int
+                nodes("chapters", chapters.values.filter { it.mangaId == mangaId }.map(::chapterJson))
+            }
+            "Manga" -> buildJsonObject { put("manga", mangaJson(vars.getValue("id").jsonPrimitive.int)) }
+            "LibraryMangas" -> nodes("mangas", mangas.keys.map(::mangaJson))
+            "FetchChapterPages" -> {
+                val chapter = chapters.getValue(vars.getValue("chapterId").jsonPrimitive.int)
+                buildJsonObject {
+                    put(
+                        "fetchChapterPages",
+                        buildJsonObject {
+                            put("pages", buildJsonArray { repeat(4) { add(JsonPrimitive("/page/${chapter.id}/$it")) } })
+                            put("chapter", chapterJson(chapter))
+                        },
+                    )
+                }
+            }
+            "UpdateChapterProgress" -> {
+                val chapter = chapters.getValue(vars.getValue("id").jsonPrimitive.int)
+                vars["lastPageRead"]?.takeIf { it !is JsonNull }?.let {
+                    chapter.lastPageRead = it.jsonPrimitive.int
+                    chapter.lastReadAtSeconds = System.currentTimeMillis() / 1000L
+                }
+                vars["isRead"]?.takeIf { it !is JsonNull }?.let { chapter.isRead = it.jsonPrimitive.boolean }
+                buildJsonObject { put("updateChapter", buildJsonObject { put("chapter", chapterJson(chapter)) }) }
+            }
+            else -> error("Unexpected operation $operation")
+        }
+        return MockResponse().setBody(buildJsonObject { put("data", data) }.toString())
+    }
+
+    private fun nodes(field: String, items: List<JsonElement>) = buildJsonObject {
+        put(field, buildJsonObject { put("nodes", JsonArray(items)) })
+    }
+
+    private fun mangaJson(id: Int) = buildJsonObject {
+        put("id", id)
+        put("title", mangas.getValue(id))
+        put("inLibrary", true)
+    }
+
+    private fun chapterJson(ch: FakeChapter) = buildJsonObject {
+        put("id", ch.id)
+        put("mangaId", ch.mangaId)
+        put("name", ch.name)
+        put("sourceOrder", ch.id)
+        put("lastPageRead", ch.lastPageRead)
+        put("isRead", ch.isRead)
+        put("lastReadAt", ch.lastReadAtSeconds.toString())
+    }
+}

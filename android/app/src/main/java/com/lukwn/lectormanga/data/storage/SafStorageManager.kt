@@ -19,6 +19,18 @@ data class CreatedCbzFile(
     val outputStream: OutputStream,
 )
 
+data class DownloadedFile(
+    val name: String,
+    val uri: String,
+    val sizeBytes: Long,
+    val lastModifiedMs: Long,
+)
+
+data class DownloadedFolder(
+    val name: String,
+    val files: List<DownloadedFile>,
+)
+
 /**
  * Manages user-selected local download directories via Android Storage Access Framework (SAF).
  * Supports both internal storage and removable microSD cards without broad storage permissions.
@@ -64,7 +76,7 @@ class SafStorageManager(
             throw IOException("La carpeta seleccionada no tiene permisos de escritura.")
         }
 
-        val mangaDirName = SanitizeFilename.sanitize(mangaTitle, fallback = "Manga", maxLength = 80)
+        val mangaDirName = SanitizeFilename.mangaFolderName(mangaTitle)
         val mangaDir = root.findFile(mangaDirName)?.takeIf { it.isDirectory }
             ?: root.createDirectory(mangaDirName)
             ?: throw IOException("No se pudo crear la carpeta del manga.")
@@ -109,6 +121,50 @@ class SafStorageManager(
         }
     }
 
+    /**
+     * `.cbz` files in the selected folder, grouped by the folder that contains them. Looks a
+     * few levels down in case the user picked a parent folder.
+     */
+    fun listDownloads(): List<DownloadedFolder> {
+        val treeUri = getTreeUri() ?: return emptyList()
+        val folders = ArrayList<DownloadedFolder>()
+
+        fun visit(documentId: String, name: String, depth: Int) {
+            val files = ArrayList<DownloadedFile>()
+            val subfolders = ArrayList<Pair<String, String>>()
+            // One query per folder: DocumentFile would need several per file.
+            resolver.query(
+                DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId),
+                CHILD_COLUMNS,
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val childId = cursor.getString(0) ?: continue
+                    val childName = cursor.getString(1) ?: continue
+                    if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (!childName.startsWith(".")) subfolders += childId to childName
+                    } else if (childName.endsWith(".cbz", ignoreCase = true)) {
+                        files += DownloadedFile(
+                            name = childName,
+                            uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId).toString(),
+                            sizeBytes = cursor.getLong(3),
+                            lastModifiedMs = cursor.getLong(4),
+                        )
+                    }
+                }
+            }
+            if (files.isNotEmpty()) folders += DownloadedFolder(name, files)
+            if (depth < MAX_SCAN_DEPTH) subfolders.forEach { (id, childName) -> visit(id, childName, depth + 1) }
+        }
+
+        // The root has a name of its own in case the user picked the folder of a single manga.
+        val rootName = DocumentFile.fromTreeUri(context, treeUri)?.name.orEmpty()
+        visit(DocumentsContract.getTreeDocumentId(treeUri), rootName, depth = 0)
+        return folders
+    }
+
     fun exists(uriString: String): Boolean {
         return runCatching {
             val doc = DocumentFile.fromSingleUri(context, Uri.parse(uriString))
@@ -143,5 +199,16 @@ class SafStorageManager(
             return if (relPath.isNotBlank()) "$storageName / $relPath" else storageName
         }
         return uri.lastPathSegment ?: uri.toString()
+    }
+
+    private companion object {
+        const val MAX_SCAN_DEPTH = 2
+        val CHILD_COLUMNS = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
     }
 }

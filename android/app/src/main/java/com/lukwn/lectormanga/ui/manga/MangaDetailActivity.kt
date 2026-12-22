@@ -77,8 +77,17 @@ class MangaDetailActivity : AppCompatActivity() {
                 Toast.makeText(this, "Carpeta guardada: $label", Toast.LENGTH_SHORT).show()
                 val toQueue = pendingDownloadChapters
                 pendingDownloadChapters = null
-                if (!toQueue.isNullOrEmpty()) {
-                    enqueueWithFolderCheck(toQueue)
+                // The folder may already hold chapters from a previous installation.
+                container.libraryImporter.start { result ->
+                    val imported = result.getOrNull()?.imported ?: 0
+                    if (imported > 0) {
+                        Toast.makeText(
+                            applicationContext,
+                            resources.getQuantityString(R.plurals.import_recovered, imported, imported),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                    if (!toQueue.isNullOrEmpty() && !isDestroyed) enqueueWithFolderCheck(toQueue)
                 }
             }
             .onFailure { err ->
@@ -176,7 +185,7 @@ class MangaDetailActivity : AppCompatActivity() {
         // Refresh Suwayomi cached chapters quickly after returning from the reader (no source re-scrape).
         if (initialLoadComplete && !offlineActive && !container.prefs.offlineMode) {
             lifecycleScope.launch {
-                val refreshed = runCatching { container.suwayomiApi.mangaChapters(mangaId) }.getOrNull()
+                val refreshed = runCatching { container.progress.chapters(mangaId) }.getOrNull()
                 if (refreshed != null) {
                     remoteChapters = refreshed
                     scheduleRenderChapters()
@@ -214,7 +223,7 @@ class MangaDetailActivity : AppCompatActivity() {
             try {
                 val (cached, cachedChapters) = coroutineScope {
                     val mDeferred = async { container.suwayomiApi.manga(mangaId) }
-                    val cDeferred = async { container.suwayomiApi.mangaChapters(mangaId) }
+                    val cDeferred = async { container.progress.chapters(mangaId) }
                     mDeferred.await() to cDeferred.await()
                 }
                 offlineActive = false
@@ -250,7 +259,8 @@ class MangaDetailActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             runCatching {
-                container.suwayomiApi.fetchMangaAndChapters(mangaId, fetchManga = true, fetchChapters = true)
+                val res = container.suwayomiApi.fetchMangaAndChapters(mangaId, fetchManga = true, fetchChapters = true)
+                res.copy(chapters = container.progress.reconcile(mangaId, res.chapters))
             }.onSuccess { res ->
                 offlineActive = false
                 statusMessage = null
@@ -581,25 +591,17 @@ class MangaDetailActivity : AppCompatActivity() {
                             if (it.id == ch.id) it.copy(isRead = targetRead, lastPageRead = if (!targetRead) 0 else it.lastPageRead) else it
                         }
                         scheduleRenderChapters()
-                        container.db.localLibraryDao().setChapterRead(ch.id, targetRead)
-                        runCatching {
-                            container.suwayomiApi.updateChapters(
-                                ids = listOf(ch.id),
-                                isRead = targetRead,
-                                lastPageRead = if (!targetRead) 0 else null,
-                            )
-                        }
+                        container.progress.setRead(mangaId, listOf(ch), targetRead)
                     } else {
-                        val prevIds = currentChapterListSnapshot(remoteChapters, localChaptersMap)
-                            .filter { it.sourceOrder <= ch.sourceOrder }
-                            .map { it.id }
-                            .toSet()
+                        // Only the unread ones: the rest have nothing to sync.
+                        val previous = currentChapterListSnapshot(remoteChapters, localChaptersMap)
+                            .filter { it.sourceOrder <= ch.sourceOrder && !it.isRead }
+                        val prevIds = previous.map { it.id }.toSet()
                         remoteChapters = remoteChapters.map {
                             if (it.id in prevIds) it.copy(isRead = true) else it
                         }
                         scheduleRenderChapters()
-                        prevIds.forEach { container.db.localLibraryDao().setChapterRead(it, true) }
-                        runCatching { container.suwayomiApi.updateChapters(ids = prevIds.toList(), isRead = true) }
+                        container.progress.setRead(mangaId, previous, isRead = true)
                     }
                 }
             }

@@ -22,6 +22,7 @@ import com.lukwn.lectormanga.databinding.FragmentDownloadsBinding
 import com.lukwn.lectormanga.databinding.ItemDownloadTaskBinding
 import com.lukwn.lectormanga.databinding.ItemLocalMangaBinding
 import com.lukwn.lectormanga.ui.common.FormatUtils
+import com.lukwn.lectormanga.ui.common.ImportMessages
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import java.io.File
 import kotlinx.coroutines.launch
@@ -40,6 +41,7 @@ class DownloadsFragment : Fragment() {
             .onSuccess {
                 updateFolderCard()
                 Toast.makeText(requireContext(), "Carpeta configurada", Toast.LENGTH_SHORT).show()
+                scanFolder(quiet = true)
             }
             .onFailure { err ->
                 Toast.makeText(requireContext(), "Error: ${err.message}", Toast.LENGTH_LONG).show()
@@ -55,6 +57,9 @@ class DownloadsFragment : Fragment() {
         updateFolderCard()
 
         binding.btnPickFolder.setOnClickListener { folderPicker.launch(null) }
+        binding.btnScanFolder.setOnClickListener { scanFolder(quiet = false) }
+        // The library is empty after reinstalling, but the files are still in the folder.
+        if (container.libraryImporter.needsFirstScan()) scanFolder(quiet = true)
         binding.btnRetryFailed.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch { container.downloadManager.retryFailed() }
         }
@@ -107,6 +112,14 @@ class DownloadsFragment : Fragment() {
                     }
                 }
                 launch {
+                    container.libraryImporter.running.collect { running ->
+                        binding.btnScanFolder.isEnabled = !running
+                        binding.btnScanFolder.setText(
+                            if (running) R.string.downloads_scanning else R.string.downloads_scan_folder,
+                        )
+                    }
+                }
+                launch {
                     container.db.localLibraryDao().observeTotalBytes().collect { bytes ->
                         val chCount = container.db.localLibraryDao().getAllChapters().size
                         binding.storageStatsText.text = "$chCount capítulos · ${FormatUtils.formatBytes(bytes)} en archivos .cbz"
@@ -121,8 +134,14 @@ class DownloadsFragment : Fragment() {
         if (_binding != null) updateFolderCard()
     }
 
+    private fun scanFolder(quiet: Boolean) {
+        val appContext = requireContext().applicationContext
+        container.libraryImporter.start { result -> ImportMessages.show(appContext, result, quiet) }
+    }
+
     private fun updateFolderCard() {
         val valid = container.safStorage.hasValidDownloadFolder()
+        binding.btnScanFolder.visibility = if (valid) View.VISIBLE else View.GONE
         val label = container.safStorage.getTreeLabel()
         if (valid && !label.isNullOrBlank()) {
             binding.folderPathText.text = label

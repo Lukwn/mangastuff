@@ -250,6 +250,29 @@ class SuwayomiApi(
         ).chapters.nodes
     }
 
+    /** Chapters with these ids, from any manga. Unknown ids are simply missing from the result. */
+    suspend fun chaptersByIds(ids: List<Int>): List<Chapter> {
+        @Serializable
+        data class Nodes(val nodes: List<Chapter> = emptyList())
+        @Serializable
+        data class Resp(val chapters: Nodes)
+        return ids.distinct().chunked(CHAPTER_IDS_PER_REQUEST).flatMap { chunk ->
+            client.execute(
+                query = """
+                    query ChaptersByIds(${'$'}ids: [Int!]) {
+                        chapters(filter: { id: { in: ${'$'}ids } }) {
+                            nodes { $CHAPTER_FIELDS }
+                        }
+                    }
+                """.trimIndent(),
+                variables = buildJsonObject {
+                    put("ids", buildJsonArray { chunk.forEach { add(JsonPrimitive(it)) } })
+                },
+                deserializer = Resp.serializer(),
+            ).chapters.nodes
+        }
+    }
+
     suspend fun fetchMangaAndChapters(id: Int, fetchManga: Boolean = true, fetchChapters: Boolean = true): FetchMangaAndChaptersResult {
         @Serializable
         data class Resp(val fetchMangaAndChapters: FetchMangaAndChaptersResult)
@@ -280,7 +303,7 @@ class SuwayomiApi(
                 mutation FetchChapterPages(${'$'}chapterId: Int!) {
                     fetchChapterPages(input: { chapterId: ${'$'}chapterId }) {
                         pages
-                        chapter { id pageCount lastPageRead isRead }
+                        chapter { id pageCount lastPageRead lastReadAt isRead }
                     }
                 }
             """.trimIndent(),
@@ -447,6 +470,8 @@ class SuwayomiApi(
     }
 
     companion object {
+        private const val CHAPTER_IDS_PER_REQUEST = 200
+
         private const val MANGA_DETAIL_FIELDS = """
             id title thumbnailUrl inLibrary unreadCount downloadCount sourceId
             description author artist genre status realUrl initialized

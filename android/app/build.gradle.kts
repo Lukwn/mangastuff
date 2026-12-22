@@ -17,10 +17,10 @@ android {
         targetSdk = 35
         versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull()
             ?: System.getenv("APP_VERSION_CODE")?.toIntOrNull()
-            ?: 3
+            ?: 4
         versionName = (project.findProperty("versionName") as String?)
             ?: System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() }
-            ?: "1.1.1"
+            ?: "1.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,10 +44,13 @@ android {
 
     buildTypes {
         debug {
+            // Development servers (http://10.0.2.2:4567) have no certificate.
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
         release {
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -85,6 +88,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -117,4 +121,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.okhttp.mockwebserver)
 }

@@ -5,6 +5,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object SuwayomiAuth {
     private val unauthorizedExceptionRegex = Regex("""\bUnauthorizedException\b""", RegexOption.IGNORE_CASE)
@@ -40,6 +42,15 @@ object SuwayomiAuth {
         if (token.isNullOrBlank()) return true
         val expiry = jwtExpiryMs(token) ?: return false
         return expiry <= nowMs + skewMs
+    }
+
+    /**
+     * Whether a request goes to the user's own server. The session token must never be sent
+     * anywhere else: the image loader also fetches covers from third parties (AniList).
+     */
+    fun isServerUrl(url: HttpUrl, serverUrl: String): Boolean {
+        val server = serverUrl.toHttpUrlOrNull() ?: return false
+        return url.scheme == server.scheme && url.host == server.host && url.port == server.port
     }
 
     fun conciseErrorMessage(raw: String): String {

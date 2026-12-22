@@ -18,7 +18,7 @@ class AppPrefs(context: Context) {
     val authRequired: StateFlow<Boolean> = _authRequired.asStateFlow()
 
     var serverUrl: String
-        get() = normalizeServerUrl(prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL)
+        get() = normalizeServerUrl(prefs.getString(KEY_SERVER_URL, null).orEmpty())
         set(value) {
             prefs.edit().putString(KEY_SERVER_URL, normalizeServerUrl(value)).apply()
         }
@@ -57,6 +57,13 @@ class AppPrefs(context: Context) {
         get() = prefs.getString(KEY_DOWNLOAD_TREE_LABEL, null)?.takeIf { it.isNotBlank() }
         set(value) {
             prefs.edit().putString(KEY_DOWNLOAD_TREE_LABEL, value).apply()
+        }
+
+    /** Last folder whose `.cbz` files were all checked against the local library. */
+    var importedTreeUri: String?
+        get() = prefs.getString(KEY_IMPORTED_TREE_URI, null)
+        set(value) {
+            prefs.edit().putString(KEY_IMPORTED_TREE_URI, value).apply()
         }
 
     var homeOrigin: String
@@ -190,7 +197,6 @@ class AppPrefs(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_SERVER_URL = "https://mangastuff.duckdns.org"
         private const val PREFS_NAME = "lector_manga_prefs"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_ACCESS_TOKEN = "access_token"
@@ -199,6 +205,7 @@ class AppPrefs(context: Context) {
         private const val KEY_OFFLINE_MODE = "offline_mode"
         private const val KEY_DOWNLOAD_TREE_URI = "download_tree_uri"
         private const val KEY_DOWNLOAD_TREE_LABEL = "download_tree_label"
+        private const val KEY_IMPORTED_TREE_URI = "imported_tree_uri"
         private const val KEY_HOME_ORIGIN = "home_origin"
         private const val KEY_LIBRARY_SORT = "library_sort"
         private const val KEY_LIBRARY_SORT_ASC = "library_sort_asc"
@@ -212,9 +219,10 @@ class AppPrefs(context: Context) {
         private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
         private const val KEY_DISMISSED_UPDATE_TAG = "dismissed_update_tag"
 
+        /** Without trailing slash and with a scheme (HTTPS unless given); empty if blank. */
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')
-            return if (trimmed.isEmpty()) DEFAULT_SERVER_URL else trimmed
+            return if (trimmed.isEmpty() || "://" in trimmed) trimmed else "https://$trimmed"
         }
     }
 }

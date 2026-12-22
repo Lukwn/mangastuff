@@ -25,10 +25,14 @@ object SanitizeFilename {
         }
     }
 
-    fun chapterCbzName(chapterName: String, chapterId: Int): String {
-        val sanitized = sanitize(chapterName, fallback = "chapter_$chapterId", maxLength = 70)
-        return "${sanitized}_${chapterId}.cbz"
-    }
+    fun mangaFolderName(mangaTitle: String): String = sanitize(mangaTitle, fallback = "Manga", maxLength = 80)
+
+    fun chapterBaseName(chapterName: String, chapterId: Int): String =
+        sanitize(chapterName, fallback = "chapter_$chapterId", maxLength = 70)
+
+    /** The id in the name identifies the file if the app's database is lost: keep it. */
+    fun chapterCbzName(chapterName: String, chapterId: Int): String =
+        "${chapterBaseName(chapterName, chapterId)}_$chapterId.cbz"
 
     fun guessImageExtension(urlOrName: String): String {
         val clean = urlOrName.substringBefore('?').substringBefore('#')

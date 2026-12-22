@@ -8,7 +8,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.lukwn.lectormanga.data.db.AppDatabase
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
-import com.lukwn.lectormanga.data.db.PendingProgressEntity
 import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.storage.SafStorageManager
 import java.io.File
@@ -29,7 +28,9 @@ class LocalDownloadManager(
         chapters: List<Chapter>,
     ) = withContext(Dispatchers.IO) {
         if (chapters.isEmpty()) return@withContext
-        val existingLocalIds = db.localLibraryDao().getChaptersForManga(mangaId).map { it.id }.toSet()
+        // Adding again a chapter that is already in the queue would restart its download.
+        val existingLocalIds = db.localLibraryDao().getChaptersForManga(mangaId).map { it.id }.toSet() +
+            db.downloadDao().getActiveChapterIds()
         val tasks = chapters
             .filter { it.id !in existingLocalIds }
             .map { ch ->
@@ -109,27 +110,24 @@ class LocalDownloadManager(
         removed
     }
 
-    suspend fun queueProgressSync(chapterId: Int, mangaId: Int, lastPageRead: Int, isRead: Boolean) =
-        withContext(Dispatchers.IO) {
-            db.pendingProgressDao().upsert(
-                PendingProgressEntity(
-                    chapterId = chapterId,
-                    mangaId = mangaId,
-                    lastPageRead = lastPageRead,
-                    isRead = isRead,
-                    updatedAt = System.currentTimeMillis(),
-                ),
-            )
-            val req = OneTimeWorkRequestBuilder<ProgressSyncWorker>()
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .build()
-            workManager.enqueueUniqueWork(ProgressSyncWorker.WORK_NAME, ExistingWorkPolicy.REPLACE, req)
-        }
+    fun scheduleProgressSync() {
+        val req = OneTimeWorkRequestBuilder<ProgressSyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        // REPLACE: do not wait for the backoff of a previous attempt.
+        workManager.enqueueUniqueWork(ProgressSyncWorker.WORK_NAME, ExistingWorkPolicy.REPLACE, req)
+    }
+
+    /** Continues a queue left behind by a previous session. */
+    suspend fun resumeQueue() {
+        if (db.downloadDao().getActiveChapterIds().isNotEmpty()) startWorker()
+    }
 
     private fun startWorker() {
         val req = OneTimeWorkRequestBuilder<ChapterDownloadWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        workManager.enqueueUniqueWork(ChapterDownloadWorker.WORK_NAME, ExistingWorkPolicy.KEEP, req)
+        // Not KEEP: a worker that has just found the queue empty would ignore new chapters.
+        workManager.enqueueUniqueWork(ChapterDownloadWorker.WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
     }
 }

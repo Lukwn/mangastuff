@@ -19,6 +19,7 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.databinding.FragmentSettingsBinding
 import com.lukwn.lectormanga.ui.auth.LoginActivity
+import com.lukwn.lectormanga.ui.common.ImportMessages
 import com.lukwn.lectormanga.ui.common.UpdateDialogHelper
 import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
 import java.io.File
@@ -38,6 +39,8 @@ class SettingsFragment : Fragment() {
             .onSuccess { label ->
                 binding.folderText.text = label
                 Toast.makeText(requireContext(), "Carpeta actualizada", Toast.LENGTH_SHORT).show()
+                val appContext = requireContext().applicationContext
+                container.libraryImporter.start { ImportMessages.show(appContext, it, quiet = true) }
             }
             .onFailure { err ->
                 Toast.makeText(requireContext(), "Error: ${err.message}", Toast.LENGTH_LONG).show()
@@ -54,6 +57,11 @@ class SettingsFragment : Fragment() {
 
         binding.btnChangeFolder.setOnClickListener { folderPicker.launch(null) }
         binding.btnVerifyFiles.setOnClickListener {
+            // With the microSD out every file looks deleted: do not forget the whole library.
+            if (!container.safStorage.hasValidDownloadFolder()) {
+                Toast.makeText(requireContext(), R.string.downloads_folder_unavailable, Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
             viewLifecycleOwner.lifecycleScope.launch {
                 val removed = container.downloadManager.verifyLocalChapters()
                 Toast.makeText(
@@ -61,6 +69,8 @@ class SettingsFragment : Fragment() {
                     if (removed == 0) "Todos los archivos locales están correctos" else "Limpiados $removed registro(s) sin archivo",
                     Toast.LENGTH_SHORT,
                 ).show()
+                val appContext = requireContext().applicationContext
+                container.libraryImporter.start { ImportMessages.show(appContext, it, quiet = true) }
             }
         }
 

@@ -25,6 +25,8 @@
     <string name="login_submit">Iniciar sesión</string>
     <string name="login_offline">Modo sin conexión (ver descargados)</string>
     <string name="login_error_empty">Introduce usuario y contraseña.</string>
+    <string name="login_error_server">Introduce la URL de tu servidor.</string>
+    <string name="login_error_https">La URL debe empezar por https:// para no enviar tu contraseña sin cifrar.</string>
 
     <string name="offline_banner">Sin conexión · Mostrando contenido descargado</string>
     <string name="local_badge">Local</string>
@@ -82,6 +84,23 @@
     <string name="downloads_folder_unset">No seleccionada · Elige una carpeta (interna o microSD) para guardar tus capítulos en .cbz</string>
     <string name="downloads_folder_pick">Seleccionar carpeta</string>
     <string name="downloads_folder_change">Cambiar carpeta</string>
+    <string name="downloads_folder_unavailable">No se puede acceder a la carpeta de descargas. Comprueba que la microSD está puesta o vuelve a elegirla.</string>
+    <string name="downloads_scan_folder">Buscar capítulos en la carpeta</string>
+    <string name="downloads_scanning">Buscando capítulos…</string>
+    <string name="import_nothing">No hay capítulos nuevos en la carpeta</string>
+    <string name="import_failed">No se pudo leer la carpeta: %1$s</string>
+    <plurals name="import_recovered">
+        <item quantity="one">%1$d capítulo recuperado de la carpeta</item>
+        <item quantity="other">%1$d capítulos recuperados de la carpeta</item>
+    </plurals>
+    <plurals name="import_need_server">
+        <item quantity="one">%1$d capítulo necesita conexión con el servidor para reconocerse</item>
+        <item quantity="other">%1$d capítulos necesitan conexión con el servidor para reconocerse</item>
+    </plurals>
+    <plurals name="import_unrecognized">
+        <item quantity="one">%1$d archivo incompleto o no reconocido</item>
+        <item quantity="other">%1$d archivos incompletos o no reconocidos</item>
+    </plurals>
     <string name="downloads_queue">Cola de descargas</string>
     <string name="downloads_queue_empty">No hay descargas en curso</string>
     <string name="downloads_local_title">Mangas descargados</string>

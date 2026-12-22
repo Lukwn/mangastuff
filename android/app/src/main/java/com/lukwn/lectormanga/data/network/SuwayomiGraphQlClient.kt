@@ -38,6 +38,7 @@ class SuwayomiGraphQlClient(
         baseUrlOverride: String? = null,
     ): T = withContext(Dispatchers.IO) {
         val baseUrl = baseUrlOverride?.let { AppPrefs.normalizeServerUrl(it) } ?: prefs.serverUrl
+        if (baseUrl.isBlank()) throw GraphQlException("Configura la URL del servidor.")
         val bodyString = buildJsonObject {
             put("query", query)
             put("variables", variables)
@@ -85,6 +86,10 @@ class SuwayomiGraphQlClient(
             val text = res.body?.string().orEmpty()
             if (res.code == 401 || res.code == 403) {
                 throw GraphQlException("Credenciales incorrectas.", isUnauthorized = true)
+            }
+            // Rate limit on login attempts (see infra/caddy/Caddyfile).
+            if (res.code == 429) {
+                throw GraphQlException("Demasiados intentos. Espera unos minutos y vuelve a probar.")
             }
             val root = runCatching { json.decodeFromString(JsonObject.serializer(), text) }.getOrNull()
                 ?: throw GraphQlException("Respuesta inválida del servidor (HTTP ${res.code}).")

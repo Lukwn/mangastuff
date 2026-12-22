@@ -1,9 +1,11 @@
 package com.lukwn.lectormanga.data.storage
 
+import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -30,9 +32,23 @@ class SeekableZipReader(
     private val closeable: Closeable,
 ) : Closeable {
 
-    val pages: List<ZipPageEntry> by lazy { readImageEntries() }
+    private val entries: List<ZipPageEntry> by lazy { readCentralDirectory() }
 
-    private fun readImageEntries(): List<ZipPageEntry> {
+    val pages: List<ZipPageEntry> by lazy {
+        entries.filter { isImageName(it.name) }.sortedWith { a, b -> naturalCompare(a.name, b.name) }
+    }
+
+    /** Contents of a small non-page entry (e.g. metadata), or null if missing or oversized. */
+    @Synchronized
+    fun readEntry(name: String): ByteArray? {
+        val entry = entries.firstOrNull { it.name == name } ?: return null
+        if (entry.uncompressedSize > MAX_IN_MEMORY_ENTRY) return null
+        val out = ByteArrayOutputStream(entry.uncompressedSize.toInt())
+        copyEntry(entry, out)
+        return out.toByteArray()
+    }
+
+    private fun readCentralDirectory(): List<ZipPageEntry> {
         val fileSize = channel.size()
         if (fileSize < EOCD_MIN_SIZE) return emptyList()
 
@@ -85,7 +101,7 @@ class SeekableZipReader(
             pos = nameStart + nameLen + extraLen + commentLen
 
             if (name.endsWith("/")) continue
-            if (isImageName(name) && (method == METHOD_STORED || method == METHOD_DEFLATED)) {
+            if (method == METHOD_STORED || method == METHOD_DEFLATED) {
                 entries.add(
                     ZipPageEntry(
                         name = name,
@@ -98,11 +114,27 @@ class SeekableZipReader(
             }
         }
 
-        return entries.sortedWith { a, b -> naturalCompare(a.name, b.name) }
+        return entries
     }
 
     @Synchronized
     fun extractEntryToFile(entry: ZipPageEntry, destFile: File) {
+        destFile.parentFile?.mkdirs()
+        val tempFile = File(destFile.parentFile, "${destFile.name}.tmp")
+        try {
+            FileOutputStream(tempFile).use { out -> copyEntry(entry, out) }
+            if (destFile.exists()) destFile.delete()
+            if (!tempFile.renameTo(destFile)) {
+                tempFile.copyTo(destFile, overwrite = true)
+                tempFile.delete()
+            }
+        } catch (t: Throwable) {
+            tempFile.delete()
+            throw t
+        }
+    }
+
+    private fun copyEntry(entry: ZipPageEntry, out: OutputStream) {
         val header = ByteBuffer.allocate(30).order(ByteOrder.LITTLE_ENDIAN)
         readFully(header, entry.localHeaderOffset)
         if (header.getInt(0) != LOCAL_HEADER_SIGNATURE) {
@@ -112,42 +144,16 @@ class SeekableZipReader(
         val extraLen = header.getShort(28).toInt() and 0xFFFF
         val dataOffset = entry.localHeaderOffset + 30L + nameLen + extraLen
 
-        destFile.parentFile?.mkdirs()
-        val tempFile = File(destFile.parentFile, "${destFile.name}.tmp")
-        try {
-            FileOutputStream(tempFile).use { out ->
-                val bounded = ChannelBoundedInputStream(channel, dataOffset, entry.compressedSize)
-                if (entry.compressionMethod == METHOD_STORED) {
-                    val buf = ByteArray(BUFFER_SIZE)
-                    while (true) {
-                        val read = bounded.read(buf)
-                        if (read <= 0) break
-                        out.write(buf, 0, read)
-                    }
-                } else {
-                    val inflater = Inflater(true)
-                    try {
-                        InflaterInputStream(bounded, inflater, BUFFER_SIZE).use { zis ->
-                            val buf = ByteArray(BUFFER_SIZE)
-                            while (true) {
-                                val read = zis.read(buf)
-                                if (read <= 0) break
-                                out.write(buf, 0, read)
-                            }
-                        }
-                    } finally {
-                        inflater.end()
-                    }
-                }
+        val bounded = ChannelBoundedInputStream(channel, dataOffset, entry.compressedSize)
+        if (entry.compressionMethod == METHOD_STORED) {
+            bounded.copyTo(out, BUFFER_SIZE)
+        } else {
+            val inflater = Inflater(true)
+            try {
+                InflaterInputStream(bounded, inflater, BUFFER_SIZE).copyTo(out, BUFFER_SIZE)
+            } finally {
+                inflater.end()
             }
-            if (destFile.exists()) destFile.delete()
-            if (!tempFile.renameTo(destFile)) {
-                tempFile.copyTo(destFile, overwrite = true)
-                tempFile.delete()
-            }
-        } catch (t: Throwable) {
-            tempFile.delete()
-            throw t
         }
     }
 
@@ -197,6 +203,7 @@ class SeekableZipReader(
         private const val EOCD_MIN_SIZE = 22
         private const val MAX_COMMENT_SIZE = 65535
         private const val BUFFER_SIZE = 32 * 1024
+        private const val MAX_IN_MEMORY_ENTRY = 1024L * 1024L
         const val METHOD_STORED = 0
         const val METHOD_DEFLATED = 8
 

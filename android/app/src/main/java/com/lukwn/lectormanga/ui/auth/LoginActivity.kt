@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.lukwn.lectormanga.BuildConfig
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.AppPrefs
@@ -45,6 +46,14 @@ class LoginActivity : AppCompatActivity() {
         val username = binding.inputUsername.text?.toString()?.trim().orEmpty()
         val password = binding.inputPassword.text?.toString().orEmpty()
 
+        if (serverUrl.isEmpty()) {
+            showError(getString(R.string.login_error_server))
+            return
+        }
+        if (serverUrl.startsWith("http://") && !BuildConfig.DEBUG) {
+            showError(getString(R.string.login_error_https))
+            return
+        }
         if (username.isEmpty() || password.isEmpty()) {
             showError(getString(R.string.login_error_empty))
             return

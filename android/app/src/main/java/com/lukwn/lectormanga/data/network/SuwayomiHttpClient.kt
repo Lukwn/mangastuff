@@ -42,14 +42,18 @@ class SuwayomiHttpClient(
         .build()
 
     /**
-     * Authenticated client attaching `Authorization: Bearer <token>` on every request
-     * and performing single-flight token refresh on HTTP 401 (for images & downloads).
+     * Authenticated client attaching `Authorization: Bearer <token>` on every request to the
+     * user's server (never to other hosts, e.g. AniList covers) and performing single-flight token refresh on HTTP 401 (for images & downloads).
      */
     val authClient: OkHttpClient = plainClient.newBuilder()
         .addInterceptor { chain ->
             val request = chain.request()
             val token = prefs.accessToken
-            val authed = if (!token.isNullOrBlank() && request.header("Authorization") == null) {
+            val authed = if (
+                !token.isNullOrBlank() &&
+                request.header("Authorization") == null &&
+                SuwayomiAuth.isServerUrl(request.url, prefs.serverUrl)
+            ) {
                 request.newBuilder()
                     .header("Authorization", "Bearer $token")
                     .build()
@@ -61,6 +65,7 @@ class SuwayomiHttpClient(
         .authenticator(
             Authenticator { _: Route?, response: Response ->
                 if (responseCount(response) >= 2) return@Authenticator null
+                if (!SuwayomiAuth.isServerUrl(response.request.url, prefs.serverUrl)) return@Authenticator null
                 val requestToken = response.request.header("Authorization")?.removePrefix("Bearer ")?.trim()
                 val currentToken = prefs.accessToken
                 val nextToken = if (!currentToken.isNullOrBlank() && currentToken != requestToken) {

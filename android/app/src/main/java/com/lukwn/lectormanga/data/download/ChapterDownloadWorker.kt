@@ -13,9 +13,10 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.db.LocalChapterEntity
-import com.lukwn.lectormanga.data.db.LocalMangaEntity
+import com.lukwn.lectormanga.data.storage.CbzChapter
+import com.lukwn.lectormanga.data.storage.CbzManga
+import com.lukwn.lectormanga.data.storage.CbzMetadata
 import com.lukwn.lectormanga.data.storage.SanitizeFilename
-import java.io.File
 import java.io.IOException
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
@@ -24,8 +25,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import okhttp3.Request
 
 class ChapterDownloadWorker(
@@ -34,7 +33,6 @@ class ChapterDownloadWorker(
 ) : CoroutineWorker(appContext, params) {
 
     private val container get() = (applicationContext as LectorMangaApp).container
-    private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun doWork(): Result {
         ensureNotificationChannel()
@@ -53,14 +51,11 @@ class ChapterDownloadWorker(
                     ),
                 )
                 downloadChapter(task)
+            } catch (_: ChapterRemovedException) {
+                // Only this chapter was cancelled: go on with the rest of the queue.
             } catch (ce: CancellationException) {
-                downloadDao.updateProgress(
-                    task.chapterId,
-                    DownloadTaskEntity.STATUS_CANCELLED,
-                    task.downloadedPages,
-                    task.totalPages,
-                    null,
-                )
+                // Stopped by the system (e.g. connection lost): the task stays as DOWNLOADING
+                // and goes back to the queue when WorkManager runs the worker again.
                 throw ce
             } catch (t: Throwable) {
                 downloadDao.updateProgress(
@@ -95,6 +90,22 @@ class ChapterDownloadWorker(
 
         downloadDao.updateProgress(task.chapterId, DownloadTaskEntity.STATUS_DOWNLOADING, 0, pageUrls.size, null)
 
+        val existingManga = libraryDao.getManga(task.mangaId)
+        val manga = runCatching { CbzManga.from(api.manga(task.mangaId)) }.getOrNull()
+            ?: existingManga?.toCbzManga()
+            ?: CbzManga(id = task.mangaId, title = task.mangaTitle, thumbnailUrl = task.mangaThumbnailUrl)
+        val metadata = CbzMetadata(
+            manga = manga,
+            chapter = CbzChapter(
+                id = task.chapterId,
+                name = task.chapterName,
+                chapterNumber = task.chapterNumber,
+                sourceOrder = task.sourceOrder,
+                scanlator = task.scanlator,
+                uploadDateMs = task.uploadDateMs,
+            ),
+        )
+
         val created = storage.createChapterCbzStream(task.mangaTitle, task.chapterName, task.chapterId)
         var succeeded = false
         try {
@@ -102,9 +113,8 @@ class ChapterDownloadWorker(
                 var completed = 0
                 // Download in pairs to keep peak memory small on 2 GB RAM devices.
                 for (chunkStart in pageUrls.indices step 2) {
-                    if (isStopped || downloadDao.getTask(task.chapterId) == null) {
-                        throw CancellationException("Download cancelled")
-                    }
+                    if (isStopped) throw CancellationException("Worker stopped")
+                    if (downloadDao.getTask(task.chapterId) == null) throw ChapterRemovedException()
                     val chunkIndices = (chunkStart until minOf(chunkStart + 2, pageUrls.size)).toList()
                     val downloaded = coroutineScope {
                         chunkIndices.map { pageIdx ->
@@ -137,32 +147,19 @@ class ChapterDownloadWorker(
                         ),
                     )
                 }
+                // Lets the app recognise the file after being reinstalled.
+                storage.writeStoredEntry(zipOut, CbzMetadata.ENTRY_NAME, metadata.encode())
                 zipOut.finish()
             }
+            if (downloadDao.getTask(task.chapterId) == null) throw ChapterRemovedException()
 
-            // Ensure manga metadata and local cover exist in Room for offline browsing.
-            val existingManga = libraryDao.getManga(task.mangaId)
-            val coverPath = existingManga?.coverLocalPath?.takeIf { File(it).exists() }
-                ?: cacheCoverLocally(task.mangaId, task.mangaThumbnailUrl)
-
-            val detail = runCatching { api.manga(task.mangaId) }.getOrNull()
-            libraryDao.upsertManga(
-                LocalMangaEntity(
-                    id = task.mangaId,
-                    title = detail?.title ?: task.mangaTitle,
-                    thumbnailUrl = detail?.thumbnailUrl ?: task.mangaThumbnailUrl,
-                    coverLocalPath = coverPath,
-                    sourceId = detail?.sourceId ?: existingManga?.sourceId.orEmpty(),
-                    sourceName = detail?.source?.displayName ?: existingManga?.sourceName,
-                    author = detail?.author ?: existingManga?.author,
-                    artist = detail?.artist ?: existingManga?.artist,
-                    status = detail?.status ?: existingManga?.status,
-                    description = detail?.description ?: existingManga?.description,
-                    genresJson = if (detail != null) json.encodeToString(detail.genre) else (existingManga?.genresJson ?: "[]"),
-                    inLibrary = detail?.inLibrary ?: (existingManga?.inLibrary == true),
-                    updatedAt = System.currentTimeMillis(),
-                ),
+            // Manga metadata and cover in Room for offline browsing.
+            val cover = container.covers.ensure(
+                task.mangaId,
+                existingManga?.coverLocalPath,
+                manga.thumbnailUrl ?: task.mangaThumbnailUrl,
             )
+            libraryDao.upsertManga(manga.toEntity(cover))
 
             val sizeBytes = created.document.length().coerceAtLeast(0L)
             libraryDao.upsertChapter(
@@ -212,21 +209,6 @@ class ChapterDownloadWorker(
         throw lastError ?: IOException("Error al descargar página")
     }
 
-    private fun cacheCoverLocally(mangaId: Int, rawThumbUrl: String?): String? {
-        val url = container.suwayomiApi.resolveUrl(rawThumbUrl) ?: return null
-        return runCatching {
-            val coversDir = File(applicationContext.filesDir, "covers").apply { mkdirs() }
-            val dest = File(coversDir, "$mangaId.jpg")
-            val req = Request.Builder().url(url).get().build()
-            container.httpClient.authClient.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return null
-                val bytes = res.body?.bytes() ?: return null
-                dest.writeBytes(bytes)
-                dest.absolutePath
-            }
-        }.getOrNull()
-    }
-
     private suspend fun setForegroundSafe(info: ForegroundInfo) {
         runCatching { setForeground(info) }
     }
@@ -259,6 +241,9 @@ class ChapterDownloadWorker(
             mgr.createNotificationChannel(channel)
         }
     }
+
+    /** The user removed this chapter from the queue while it was being downloaded. */
+    private class ChapterRemovedException : Exception()
 
     companion object {
         const val WORK_NAME = "chapter_downloads"
