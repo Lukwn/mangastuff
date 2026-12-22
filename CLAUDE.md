@@ -22,6 +22,7 @@ android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Materia
     data/progress/ ProgressRepository, ChapterProgressTracker, ProgressMerge
     data/db/       Room (local_mangas, local_chapters, download_tasks, pending_progress)
     data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
+                   ReadingDownloads (siguientes capítulos y borrado al leer),
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
     ui/            MainActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader, downloads, history, settings
@@ -212,6 +213,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **Progreso** (`data/progress/`): todo pasa por `ProgressRepository`. Se escribe primero en `pending_progress` y solo se borra cuando el servidor lo confirma, desde `appScope`, para que cerrar el lector no lo pierda. Los conflictos con la web se resuelven por `lastReadAt` (gana el más reciente). «Marcar no leído» se guarda con `lastPageRead = MARK_UNREAD_PAGE` (-1), sin columna nueva.
 - `lastReadAt` solo cambia en Suwayomi al enviar `lastPageRead`, no al enviar solo `isRead`.
 - **Avisos de capítulos nuevos** (`data/notify/`): `NewChaptersWorker` pregunta cada 3 h por los capítulos con `fetchedAt` posterior al último visto; quien busca capítulos es el servidor. La primera vez, y al reactivar los avisos o cambiar de servidor, solo se fija el punto de partida.
+- **Mes en viñetas** (Historial): `ReadingMonth.kt` es la versión en Kotlin de `reading-month.ts` (cambiar las dos a la vez) y lo pinta `MonthView`, solo con portadas: no pide banners a AniList.
+- **Descargas al leer** (`ReadingDownloads`, desactivadas por defecto): al abrir un capítulo de la biblioteca encola los siguientes sin leer si la red no es de uso medido (se mira al encolar, no durante la descarga). Al terminar uno se borra **solo el anterior**, si está leído y sin marcador: el recién terminado sigue en pantalla.
 - **Descargas:** un capítulo que falla no detiene la cola. Cada `.cbz` nuevo lleva `lector-manga.json`.
 - **Recuperar descargas** (`LocalLibraryImporter`): el id del capítulo del nombre del archivo se busca en el servidor; si el servidor se ha reinstalado, se busca por título y nombre; sin conexión, se usan los metadatos del propio `.cbz`. Se lanza al elegir carpeta, la primera vez que se abre Descargas con una carpeta sin revisar, y a mano. Nunca borrar registros porque la carpeta no esté accesible (microSD quitada).
 - **Red:** el token solo se envía al servidor configurado, nunca a otros hosts (portadas de AniList, GitHub). Sin URL por defecto; `http://` solo en *debug*. `login()` comprueba antes con `aboutServer` que la dirección es un Suwayomi (una URL mal escrita puede ser de otra persona) y las peticiones GraphQL no siguen redirecciones (`serverClient` / `authServerClient`).

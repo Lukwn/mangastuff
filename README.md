@@ -13,10 +13,10 @@
     <img src="https://github.com/Lukwn/mangastuff/actions/workflows/android.yml/badge.svg" alt="Android APK & Release" />
   </a>
   <a href="https://github.com/Lukwn/mangastuff/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Lukwn/mangastuff?color=6366F1&label=Release" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/Lukwn/mangastuff?color=FFD21F&label=Release" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(Kotlin)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+ Kotlin" />
-  <img src="https://img.shields.io/badge/Web-React%20%C2%B7%20Vite%20%C2%B7%20TS-6366F1?logo=react&logoColor=white" alt="React Vite TypeScript" />
+  <img src="https://img.shields.io/badge/Web-React%20%C2%B7%20Vite%20%C2%B7%20TS-0B0B0B?logo=react&logoColor=white" alt="React Vite TypeScript" />
   <img src="https://img.shields.io/badge/Docker-AMD64%20%2F%20ARM64-2496ED?logo=docker&logoColor=white" alt="Docker AMD64 ARM64" />
 </p>
 
@@ -39,20 +39,22 @@
 - **Extras de tablet en Android:** navegación con teclas de volumen (con opción de invertir), bloqueo de orientación (*Auto / Vertical / Horizontal*) y `SubsamplingScaleImageView` con *tiling* para evitar límites de textura GPU en tiras largas.
 
 ### App Android nativa (`android/`)
-- **Ultraligera (~1,3 MB release):** Kotlin + Android Views (`ViewBinding`, controles del sistema y unos pocos propios; sin Material, AppCompat, Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
+- **Ultraligera (~1,4 MB release):** Kotlin + Android Views (`ViewBinding`, controles del sistema y unos pocos propios; sin Material, AppCompat, Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
 - **Lectura 100 % sin conexión en `.cbz`:** descarga capítulos individuales o en lote en formato `.cbz` (`STORED`, sin pérdida de calidad) en cualquier carpeta del almacenamiento interno o **tarjeta microSD** mediante *Storage Access Framework (SAF)*, leyendo páginas por acceso aleatorio (`SeekableZipReader`) sin descomprimir el archivo completo.
 - **Lista de capítulos rápida:** reciclado nativo con `ConcatAdapter` + `ListAdapter` (`DiffUtil` en segundo plano), filtro rápido, filtro *Solo locales* y actualización optimista.
-- **Recomendaciones e historial:** *Para ti* y *Porque lees…* a partir de lo que lees, *Similares* en la ficha, *No me interesa* e historial de lectura por días.
+- **Descargas al leer (opcional):** al abrir un capítulo pone en cola los siguientes sin leer (solo con Wi-Fi) y puede borrar los ya leídos.
+- **Inicio, recomendaciones e historial:** *Nuevo* con los últimos capítulos de tu biblioteca, *Para ti* y *Porque lees…* a partir de lo que lees, *Similares* en la ficha, *No me interesa* e historial de lectura con el mes en viñetas.
+- **Búsqueda global:** *Mejores coincidencias* reúne el mismo título de varias fuentes y deja elegir en cuál abrirlo.
 - **Avisos de capítulos nuevos:** consulta al servidor cada pocas horas y avisa de lo que ha encontrado en tu biblioteca (se puede desactivar en *Ajustes*).
-- **Interfaz adaptativa:** barra inferior en móvil y barra lateral (`NavigationRailView`) en tablets `sw600dp`.
+- **Interfaz adaptativa:** el mismo diseño de revista que la web, con la navegación abajo en móvil y arriba en tablets (`sw600dp`).
 - **Actualizaciones desde la app:** comprobación y descarga directa desde **GitHub Releases** en *Ajustes → Buscar actualización*.
 
 ### Cliente Web / PWA (`web/`)
-- **SPA + PWA instalable:** React, TypeScript, Vite y Tailwind CSS con barra superior en escritorio y navegación inferior en móvil.
-- **Inicio y Descubrir:** *Seguir leyendo*, novedades de tu biblioteca y exploración con **AniList** (filtros de origen, estado, géneros y temas, similares y salto directo a extensiones).
+- **SPA + PWA instalable:** React, TypeScript, Vite y Tailwind CSS, diseñada como una revista de manga impresa: negro, blanco y un amarillo, titulares enormes e ilustraciones a sangre.
+- **Inicio y Descubrir:** el último manga a medias, *Nuevo* en tu biblioteca, *Tu estantería* de lomos, el mes en viñetas y exploración con **AniList** (filtros de origen, estado, géneros y temas, similares y salto directo a extensiones).
 - **Recomendaciones personales:** *Para ti* y *Porque lees…*, con el motivo de cada sugerencia, a partir de lo que recomiendan los lectores de AniList. *No me interesa* se comparte con la app Android.
 - **Historial, cambio de fuente y seguimiento:** historial de lectura por días, paso de un manga a otra fuente conservando el progreso, y envío de lo leído a AniList, MyAnimeList y otras listas (se conectan desde la web; la app Android también envía el progreso).
-- **Biblioteca, Explorar y Extensiones:** categorías personalizadas, fuentes fijadas, filtros nativos por extensión, búsqueda global, gestión de repositorios/extensiones de Mihon y cola de descargas en servidor.
+- **Biblioteca, Explorar y Extensiones:** categorías personalizadas, fuentes fijadas, filtros nativos por extensión, búsqueda global con *Mejores coincidencias*, gestión de repositorios/extensiones de Mihon y cola de descargas en servidor.
 
 ---
 
