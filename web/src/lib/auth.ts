@@ -195,6 +195,10 @@ async function requestLoginTokens(
   if (response.status === 401 || response.status === 403) {
     throw new Error(invalidMessage);
   }
+  // Rate limit on login attempts (see infra/caddy/Caddyfile).
+  if (response.status === 429) {
+    throw new Error('Demasiados intentos. Espera unos minutos y vuelve a probar.');
+  }
 
   let body: RawGraphQLResponse<{ login?: { accessToken?: string; refreshToken?: string } }>;
   try {

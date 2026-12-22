@@ -2,6 +2,7 @@
 # :8080 for `tailscale serve` and container healthchecks.
 {
 	admin off
+	order rate_limit before reverse_proxy
 }
 
 (app) {
@@ -10,11 +11,40 @@
 	# Suwayomi: GraphQL (+ websocket subscriptions) and the image URLs it returns.
 	# No timeouts on purpose: scraping a slow source or solving Cloudflare can take long.
 	handle /api/* {
+		# Other ways of trying passwords that neither the web nor the Android app use.
+		@unused {
+			path /api/opds /api/opds/*
+		}
+		respond @unused 404
+		@websocket header Upgrade *
+		respond @websocket 403
+
+		# The matcher below keeps the body in memory; our largest requests are a few KB.
+		request_body {
+			max_size 1MB
+		}
+
+		# Suwayomi does not limit login attempts and answers 200 to all of them. They share
+		# the endpoint with every other operation (and accept any Authorization header), so
+		# they are told apart by the body. Escapes and NULs (UTF-16) are counted as well:
+		# our clients never send them and they could hide the word.
+		@login {
+			path /api/graphql /api/graphql/
+			vars_regexp {http.request.body} (?i)login|\\u|\x00
+		}
+		rate_limit @login {
+			zone login {
+				key {remote_host}
+				events 10
+				window 5m
+			}
+		}
 		reverse_proxy suwayomi:4567
 	}
 
 	header {
 		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
 		Referrer-Policy same-origin
 	}
 

@@ -4,6 +4,8 @@
 # (`tailscale serve --bg --https=8443 http://127.0.0.1:8090` and `--https=8444 http://127.0.0.1:8091`)
 # or via an SSH tunnel (`ssh -L 8090:127.0.0.1:8090 -L 8091:127.0.0.1:8091 oracle-manga`).
 #
+# Image tags are pinned here (checked 2026-12-22: linux/amd64 + linux/arm64).
+#
 # Start:
 #   docker compose -f infra/docker-compose.monitoring.yml --env-file infra/.env.monitoring up -d
 
@@ -17,7 +19,7 @@ x-logging: &default-logging
 
 services:
   beszel:
-    image: henrygd/beszel:latest
+    image: henrygd/beszel:${BESZEL_TAG:-0.21.2}
     restart: unless-stopped
     ports:
       - "127.0.0.1:${BESZEL_PORT:-8090}:8090"
@@ -29,7 +31,8 @@ services:
     logging: *default-logging
 
   beszel-agent:
-    image: henrygd/beszel-agent:latest
+    # Same version as the hub.
+    image: henrygd/beszel-agent:${BESZEL_TAG:-0.21.2}
     restart: unless-stopped
     network_mode: host
     depends_on:
@@ -44,7 +47,7 @@ services:
     logging: *default-logging
 
   dozzle:
-    image: amir20/dozzle:latest
+    image: amir20/dozzle:${DOZZLE_TAG:-v11.6.4}
     restart: unless-stopped
     ports:
       - "127.0.0.1:${DOZZLE_PORT:-8091}:8080"

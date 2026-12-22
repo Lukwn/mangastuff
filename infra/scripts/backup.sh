@@ -1,23 +1,37 @@
 #!/usr/bin/env sh
 # Copies Suwayomi's backups out of its Docker volume, onto the VM's disk.
 #
-#   infra/scripts/backup.sh [--full] [DEST]
+#   infra/scripts/backup.sh [--full [--with-downloads]] [DEST]
 #
 # - Default: copies the automatic daily backups Suwayomi writes to its data volume
 #   (backups/*.tachibk: library, categories, read progress, settings; kept 14 days by
 #   Suwayomi) into DEST. Cheap, no downtime.
-# - --full: also archives the whole data volume (database, installed extensions,
-#   downloads) into DEST/full-<date>.tar.gz. Stops Suwayomi for the copy so the
-#   database file is consistent (usually a few seconds), then starts it again.
+# - --full: also archives the data volume (database, installed extensions, settings) into
+#   DEST/full-<date>.tar.gz. Stops Suwayomi for the copy so the database file is
+#   consistent (usually a few seconds), then starts it again.
+# - --with-downloads: include the chapters downloaded on the server too. They can be
+#   downloaded again and take gigabytes in every copy, so they are left out by default.
 #
 # DEST defaults to /var/backups/lector-manga. Files older than KEEP_DAYS (default 30)
 # are pruned from DEST. Copy DEST off the VM too (see docs/despliegue.md).
 set -eu
 
 FULL=false
-if [ "${1:-}" = "--full" ]; then
-  FULL=true
+# Re-downloadable bulk (cache, bundled WebUI, logs, KCEF, chapters) is left out.
+EXCLUDES="--exclude=./cache --exclude=./webUI --exclude=./logs --exclude=./bin"
+DOWNLOADS_EXCLUDE="--exclude=./downloads"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --full) FULL=true ;;
+    --with-downloads) DOWNLOADS_EXCLUDE="" ;;
+    --*) echo "Unknown option: $1" >&2; exit 2 ;;
+    *) break ;;
+  esac
   shift
+done
+if [ -z "$DOWNLOADS_EXCLUDE" ] && [ "$FULL" = false ]; then
+  echo "--with-downloads only makes sense with --full" >&2
+  exit 2
 fi
 DEST=${1:-/var/backups/lector-manga}
 KEEP_DAYS=${KEEP_DAYS:-30}
@@ -44,12 +58,12 @@ if [ "$FULL" = true ]; then
   $COMPOSE stop suwayomi
   # Always restart Suwayomi, even if the archive fails.
   trap '$COMPOSE start suwayomi >/dev/null' EXIT
-  # Re-downloadable bulk (cache, bundled WebUI, logs, KCEF) is left out.
+  # shellcheck disable=SC2086 # the excludes are meant to be split into words
   docker run --rm --entrypoint tar \
     -v "$VOLUME:/data:ro" -v "$DEST:/dest" \
     lector-manga-web:local \
     -czf "/dest/full-$STAMP.tar.gz" -C /data \
-    --exclude=./cache --exclude=./webUI --exclude=./logs --exclude=./bin .
+    $EXCLUDES $DOWNLOADS_EXCLUDE .
   echo "$(date -Is) full: $DEST/full-$STAMP.tar.gz ($(du -h "$DEST/full-$STAMP.tar.gz" | cut -f1))"
 fi
 
