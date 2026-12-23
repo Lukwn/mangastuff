@@ -1,15 +1,26 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { buttonClass } from '../../components/styles';
 import { coverOf } from '../../lib/own-cover';
 import { relativeDay } from '../../lib/relative-day';
 import type { LibraryManga } from '../library/library-utils';
 import { isGathered } from '../manga/chapter-batch';
 import { chapterNumber } from '../manga/chapter-label';
+import { IssueCover } from '../issue/issue-cover';
+import type { LibraryIssue } from '../issue/issue-queries';
+import { seriesLeft } from '../issue/weekly-issue';
 
 const WEEK_MS = 7 * 86_400_000;
 
 /** The contents page: the chapters that have just come out, by number. */
-export function News({ mangas }: { mangas: readonly LibraryManga[] }) {
+export function News({
+  mangas,
+  issue,
+}: {
+  mangas: readonly LibraryManga[];
+  /** The issue of the week, while there is something of it to read. */
+  issue?: { status: 'new' | 'reading'; issue: LibraryIssue } | undefined;
+}) {
   const [now] = useState(() => Date.now());
   const [pointed, setPointed] = useState<LibraryManga | null>(null);
   if (mangas.length === 0) return null;
@@ -29,15 +40,37 @@ export function News({ mangas }: { mangas: readonly LibraryManga[] }) {
           Nuevo
         </h2>
         <p className="mt-4 max-w-72 font-semibold md:mt-6">
-          {thisWeek === 0
-            ? 'Esta semana no ha salido nada. Esto es lo último.'
-            : thisWeek === 1
-              ? 'Un capítulo esta semana.'
-              : `${thisWeek} mangas con capítulo esta semana.`}
-          {upToDate > 0 && ` ${upToDate === 1 ? 'Uno te pone' : `${upToDate} te ponen`} al día.`}
+          {issue ? (
+            issueSentence(issue)
+          ) : (
+            <>
+              {thisWeek === 0
+                ? 'Esta semana no ha salido nada. Esto es lo último.'
+                : thisWeek === 1
+                  ? 'Un capítulo esta semana.'
+                  : `${thisWeek} mangas con capítulo esta semana.`}
+              {upToDate > 0 && ` ${upToDate === 1 ? 'Uno te pone' : `${upToDate} te ponen`} al día.`}
+            </>
+          )}
         </p>
-        {cover && (
-          <img src={cover} alt="" className="mt-9 aspect-[2/3] w-56 object-cover max-md:hidden" />
+        {issue ? (
+          <div className="mt-7 w-[54%] md:mt-9 md:w-full">
+            <Link
+              to="/numero"
+              aria-label={`Abrir el número ${issue.issue.number}`}
+              className="block outline-3 outline-ground transition-[translate] duration-200 hover:-translate-y-1.5"
+            >
+              <IssueCover issue={issue.issue} className="aspect-[3/4.05] w-full" />
+            </Link>
+            <Link
+              to="/numero"
+              className={buttonClass('primary', 'lg', 'mt-5 bg-ground! text-fg! hover:bg-fg! hover:text-ground!')}
+            >
+              {issue.status === 'new' ? 'Leer el número' : 'Seguir con el número'}
+            </Link>
+          </div>
+        ) : (
+          cover && <img src={cover} alt="" className="mt-9 aspect-[2/3] w-56 object-cover max-md:hidden" />
         )}
       </div>
       <ul className="border-b-2 border-ground">
@@ -61,6 +94,14 @@ export function News({ mangas }: { mangas: readonly LibraryManga[] }) {
       </ul>
     </section>
   );
+}
+
+function issueSentence({ status, issue }: { status: 'new' | 'reading'; issue: LibraryIssue }): string {
+  if (status === 'new') {
+    return `Ha salido el número ${issue.number}: ${issue.series.length} series para leer de una sentada.`;
+  }
+  const left = seriesLeft(issue).length;
+  return `Vas por el número ${issue.number}. ${left === 1 ? 'Te queda una serie.' : `Te quedan ${left} series.`}`;
 }
 
 function NewsNumber({ children }: { children: string }) {

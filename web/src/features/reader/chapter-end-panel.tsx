@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { buttonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import { unreadLeft } from '../manga/chapter-copies';
 import { chapterNumber, chapterTitle } from '../manga/chapter-label';
+import { entryOf } from '../issue/weekly-issue';
 import type { EndingLocationState } from './reader-location';
+import type { ReaderIssue } from './reader-session';
 import { finishDate } from './reading-pace';
 
 interface ChapterEndPanelProps {
@@ -18,13 +20,26 @@ interface ChapterEndPanelProps {
   paged: boolean;
   /** Set when this was the end of the series: the way to its closing page. */
   ending?: { mangaTitle: string; open: () => void } | undefined;
+  /** Read inside the issue: what follows a series is the next one, or the end of the magazine. */
+  issue?: (ReaderIssue & { onwards: string | undefined; goOn: () => void; back: () => void }) | undefined;
 }
+
+/** Leaves modified clicks to the browser. */
+const instead = (action: () => void) => (event: MouseEvent) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  action();
+};
+
+const FOLLOWING =
+  'group flex flex-col justify-between gap-10 bg-obi p-5 text-ground focus-visible:outline-ground max-sm:min-h-[52dvh] sm:aspect-[2/3] sm:p-[8%]';
+const FOLLOW_BUTTON = buttonClass('primary', 'lg', 'bg-ground! text-fg! group-hover:bg-fg! group-hover:text-ground!');
 
 /**
  * Last spread of a chapter: the one just read and the one that follows. In cascade it is
  * tall on purpose, so that the last page can reach the "current page" line.
  */
-export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged, ending }: ChapterEndPanelProps) {
+export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged, ending, issue }: ChapterEndPanelProps) {
   const [now] = useState(() => new Date());
   // This one may not be saved as read yet.
   const left = unreadLeft(chapters, chapter.id);
@@ -41,8 +56,12 @@ export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged, 
           <ChapterMark chapter={chapter} className="max-sm:text-[5rem]" />
           <p className="flex items-center justify-between gap-4 font-bold">
             Leído.
-            <Link to={`/manga/${mangaId}`} className="underline decoration-2 underline-offset-4 focus-visible:outline-ground">
-              Volver a la ficha
+            <Link
+              to={issue ? '/numero' : `/manga/${mangaId}`}
+              onClick={issue && instead(issue.back)}
+              className="underline decoration-2 underline-offset-4 focus-visible:outline-ground"
+            >
+              {issue ? 'Volver al número' : 'Volver a la ficha'}
             </Link>
           </p>
         </div>
@@ -51,6 +70,7 @@ export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged, 
           <Link
             to={`/manga/${mangaId}/chapter/${next.id}`}
             replace
+            state={issue?.at ? issue.state : undefined}
             aria-label={`Siguiente: ${next.name}`}
             className="group flex flex-col justify-between gap-10 bg-obi p-5 text-ground focus-visible:outline-ground max-sm:min-h-[52dvh] sm:aspect-[2/3] sm:p-[8%]"
           >
@@ -66,23 +86,19 @@ export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged, 
               </span>
             </span>
           </Link>
+        ) : issue ? (
+          <IssueEnd issue={issue} />
         ) : ending ? (
           <Link
             to={`/manga/${mangaId}/fin`}
             state={{ justRead: chapter.id } satisfies EndingLocationState}
-            onClick={(event) => {
-              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              ending.open();
-            }}
-            className="group flex flex-col justify-between gap-10 bg-obi p-5 text-ground focus-visible:outline-ground max-sm:min-h-[52dvh] sm:aspect-[2/3] sm:p-[8%]"
+            onClick={instead(ending.open)}
+            className={FOLLOWING}
           >
             <span className="title text-[13rem] leading-[0.78] sm:text-[min(16rem,32dvh)]">Fin</span>
             <span className="space-y-5">
               <span className="block max-w-72 font-bold">Has terminado {ending.mangaTitle}.</span>
-              <span className={buttonClass('primary', 'lg', 'bg-ground! text-fg! group-hover:bg-fg! group-hover:text-ground!')}>
-                Ver el final
-              </span>
+              <span className={FOLLOW_BUTTON}>Ver el final</span>
             </span>
           </Link>
         ) : (
@@ -93,6 +109,35 @@ export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged, 
         )}
       </div>
     </section>
+  );
+}
+
+function IssueEnd({ issue }: { issue: NonNullable<ChapterEndPanelProps['issue']> }) {
+  const { at, onwards, state, goOn } = issue;
+  // While the issue loads there is no telling what follows.
+  if (!at || !onwards) return <div aria-busy="true" className="bg-obi max-sm:min-h-[52dvh] sm:aspect-[2/3]" />;
+  const series = at.place.nextSeries;
+  return (
+    <Link
+      to={onwards}
+      state={state}
+      replace
+      onClick={instead(goOn)}
+      aria-label={series ? `Siguiente serie: ${series.manga.title}` : 'Cerrar la revista'}
+      className={FOLLOWING}
+    >
+      {series ? (
+        <ChapterMark chapter={entryOf(series)} className="max-sm:text-[13rem]" />
+      ) : (
+        <span className="title text-[13rem] leading-[0.78] sm:text-[min(16rem,32dvh)]">Fin</span>
+      )}
+      <span className="space-y-5">
+        <span className="title line-clamp-3 block text-5xl">
+          {series ? series.manga.title : `Esta era la última serie del número ${at.issue.number}.`}
+        </span>
+        <span className={FOLLOW_BUTTON}>{series ? 'Seguir' : 'Cerrar la revista'}</span>
+      </span>
+    </Link>
   );
 }
 

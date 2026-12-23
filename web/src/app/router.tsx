@@ -63,6 +63,30 @@ export const router = createBrowserRouter([
     },
   },
   {
+    path: '/numero',
+    ErrorBoundary: RouteError,
+    lazy: async () => {
+      const { IssuePage } = await import('../features/issue/issue-page');
+      return { Component: IssuePage };
+    },
+  },
+  {
+    path: '/numero/fin',
+    ErrorBoundary: RouteError,
+    lazy: async () => {
+      const { ClosingPage } = await import('../features/issue/closing-page');
+      return { Component: ClosingPage };
+    },
+  },
+  {
+    path: '/numero/:mangaId',
+    ErrorBoundary: RouteError,
+    lazy: async () => {
+      const { TitlePage } = await import('../features/issue/title-page');
+      return { Component: TitlePage };
+    },
+  },
+  {
     // Full-screen, outside the app chrome, and in its own chunk.
     path: '/manga/:mangaId/chapter/:chapterId',
     ErrorBoundary: RouteError,

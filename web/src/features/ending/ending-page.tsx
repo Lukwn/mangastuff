@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { EmptyState, LoadingText } from '../../components/feedback';
 import { TEXT_LINK, buttonClass } from '../../components/styles';
 import type { ChapterListItemFragment, MangaDetailFragment } from '../../graphql/generated/graphql';
+import { usePageScroll } from '../../lib/use-page-scroll';
 import type { Clip } from '../clips/clips-api';
 import { Wall } from '../clips/wall';
 import { localesOf } from '../covers/volume-queries';
@@ -20,9 +21,6 @@ const MAX_CLIPS = 24;
 /** Longer pieces of the sentence may break: on a phone they would not fit in a line. */
 const MAX_UNBROKEN = 18;
 const HEADING = 'title mb-6.5 text-[clamp(3.5rem,9vw,7rem)]';
-
-/** Where each visit was left, for coming back to it from the cover picker. */
-const scrollPositions = new Map<string, number>();
 
 export function EndingPage() {
   const mangaId = Number(useParams().mangaId);
@@ -42,17 +40,7 @@ export function EndingPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [navigate, mangaId]);
 
-  // Outside the app layout there is nothing that restores the scroll.
-  useLayoutEffect(() => {
-    const top = scrollPositions.get(location.key) ?? 0;
-    // Once what measures itself (the wall) has its height.
-    const frame = requestAnimationFrame(() => window.scrollTo(0, top));
-    window.scrollTo(0, top);
-    return () => {
-      cancelAnimationFrame(frame);
-      scrollPositions.set(location.key, window.scrollY);
-    };
-  }, [location.key]);
+  usePageScroll();
 
   const error = manga.error ?? chapters.error;
   if (!valid || (error && (!manga.data || !chapters.data))) {

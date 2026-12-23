@@ -7,6 +7,7 @@ import { Icon } from '../../components/icon';
 import { InkTitle } from '../../components/ink-title';
 import { COVER_GRID, buttonClass, chipClass } from '../../components/styles';
 import { MonthPage } from '../history/month-page';
+import { useIssue } from '../issue/issue-queries';
 import { categoriesQueryOptions, libraryMangasQueryOptions } from '../library/library-queries';
 import { type LibraryManga, buildTabs } from '../library/library-utils';
 import type { DiscoverMedia, DiscoverOrigin, DiscoverSort, DiscoverStatus } from './anilist-client';
@@ -68,6 +69,7 @@ export function HomePage() {
   const mangas = useQuery(libraryMangasQueryOptions());
   const categories = useQuery(categoriesQueryOptions());
   const { origin, setOrigin } = useHomeSettings();
+  const { status, issue } = useIssue();
 
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -153,7 +155,10 @@ export function HomePage() {
       {libraryList.length > 0 && (
         <div>
           {latest && <ContinueHero key={latest.id} manga={latest} />}
-          <News mangas={recentUpdates} />
+          <News
+            mangas={recentUpdates}
+            issue={issue && (status === 'new' || status === 'reading') ? { status, issue } : undefined}
+          />
         </div>
       )}
 

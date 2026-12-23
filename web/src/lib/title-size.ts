@@ -47,10 +47,10 @@ export function widthInLines(words: readonly number[], lines: number): number {
  * CSS font size that fills a box: `--title-w` wide and `--title-h` high, never over
  * `--title-max`. To be used with `text-wrap: balance`.
  */
-export function titleSize(title: string): string {
+export function titleSize(title: string, maxLines = MAX_LINES): string {
   const words = title.trim().split(/\s+/).map(textWidth);
   const options: string[] = [];
-  for (let lines = 1; lines <= Math.min(MAX_LINES, words.length); lines++) {
+  for (let lines = 1; lines <= Math.min(maxLines, words.length); lines++) {
     // What the block has on its right, and some room for error.
     const width = (widthInLines(words, lines) * 1.02 + 0.12).toFixed(2);
     options.push(`min(var(--title-h) / ${(lines * TITLE_LINE_HEIGHT).toFixed(2)}, var(--title-w) / ${width})`);

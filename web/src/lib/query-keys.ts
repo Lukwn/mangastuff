@@ -7,6 +7,10 @@ export const queryKeys = {
   userCodes: ['userCodes'] as const,
   categories: ['categories'] as const,
   libraryMangas: ['libraryMangas'] as const,
+  /** Under `libraryMangas`, so that saving progress refreshes them too. */
+  issueChaptersRoot: ['libraryMangas', 'issue'] as const,
+  /** The last issue of «El número de la semana» that was opened. */
+  issueRecord: ['issueRecord'] as const,
   libraryUpdateStatus: ['libraryUpdateStatus'] as const,
   downloadStatus: ['downloadStatus'] as const,
   /** Which series the server skips when updating. */

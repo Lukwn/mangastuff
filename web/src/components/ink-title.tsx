@@ -12,6 +12,7 @@ export function InkTitle({
   children,
   className,
   start = 'var(--edge-start)',
+  maxLines,
 }: {
   as?: 'h1' | 'h2' | 'h3';
   id?: string;
@@ -19,6 +20,7 @@ export function InkTitle({
   className: string;
   /** Distance from the left edge of the block to the text. */
   start?: string;
+  maxLines?: number;
 }) {
   const line: CSSProperties = { paddingInlineStart: start };
   return (
@@ -26,7 +28,7 @@ export function InkTitle({
       <Heading
         id={id}
         className="title grid py-[0.16em] text-balance wrap-anywhere"
-        style={{ '--title-w': `(100cqw - ${start})`, fontSize: titleSize(children) } as CSSProperties}
+        style={{ '--title-w': `(100cqw - ${start})`, fontSize: titleSize(children, maxLines) } as CSSProperties}
       >
         {/* The padding above is what the blocks stick out of their lines.
             All the blocks first: otherwise each line would cover the tails of the one above. */}

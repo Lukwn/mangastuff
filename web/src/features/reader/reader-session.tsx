@@ -7,6 +7,11 @@ import type { ChapterListItemFragment, MangaDetailFragment } from '../../graphql
 import { CastDialog } from '../cast/cast-dialog';
 import { EndingWarmup } from '../ending/ending-warmup';
 import { isSeriesFinished } from '../ending/series-ending';
+import { IssueEdge } from '../issue/issue-edge';
+import { useBackToIssue } from '../issue/issue-nav';
+import { type IssueChapterItem, type LibraryIssue, patchIssueChapter } from '../issue/issue-queries';
+import { type IssuePlace, entryOf, placeIn } from '../issue/weekly-issue';
+import type { LibraryManga } from '../library/library-utils';
 import { copiesOf } from '../manga/chapter-copies';
 import { CascadeReader } from './cascade/cascade-reader';
 import { ChapterEndPanel } from './chapter-end-panel';
@@ -20,7 +25,7 @@ import { useLongPress } from './clipping/use-long-press';
 import { toggleFullscreen } from './fullscreen';
 import { PagedReader } from './paged/paged-reader';
 import { ReaderChrome } from './reader-chrome';
-import type { EndingLocationState, ReaderLocationState } from './reader-location';
+import type { EndingLocationState, IssueLocationState, ReaderLocationState } from './reader-location';
 import { type AdjacentChapters, chapterPagesQueryOptions } from './reader-queries';
 import {
   READER_BACKGROUND_CLASS,
@@ -44,6 +49,13 @@ const PREVIOUS_CHAPTER_PREFETCH_THRESHOLD = 1;
 const MODE_TOAST_MS = 1200;
 const NO_URLS: readonly string[] = [];
 
+/** Reading inside «El número de la semana». */
+export interface ReaderIssue {
+  state: IssueLocationState;
+  /** Null while the issue is loading. */
+  at: { issue: LibraryIssue; place: IssuePlace<LibraryManga, IssueChapterItem> } | null;
+}
+
 interface ReaderSessionProps {
   mangaId: number;
   mangaTitle: string;
@@ -57,6 +69,7 @@ interface ReaderSessionProps {
   startAtEnd: boolean;
   /** Open at this page only to look at it (from a clipping). */
   visitPage: number | undefined;
+  issue?: ReaderIssue | undefined;
 }
 
 /** One chapter being read. Mounted with key=chapterId, so all state resets per chapter. */
@@ -70,6 +83,7 @@ export function ReaderSession({
   chapters,
   startAtEnd,
   visitPage,
+  issue,
 }: ReaderSessionProps) {
   const navigate = useNavigate();
   const settings = useMangaSettings(mangaId);
@@ -140,6 +154,13 @@ export function ReaderSession({
   });
 
   const queryClient = useQueryClient();
+
+  // The issue's list may lag behind: what has just been finished counts as read at once.
+  const readInIssue = issue?.at != null && pages.length > 0 && currentPage >= pages.length - 1;
+  useEffect(() => {
+    if (readInIssue) patchIssueChapter(queryClient, chapter.id, { isRead: true });
+  }, [readInIssue, queryClient, chapter.id]);
+
   const clips = useClipSession();
   /** Cutting a clipping; `press` is where the long press that started it was. */
   const [clipping, setClipping] = useState<{ press: Point | null } | null>(null);
@@ -176,9 +197,12 @@ export function ReaderSession({
   // "next chapter" is instant. Paged modes do the same backwards on the first page.
   const nearEnd = pages.length > 0 && currentPage >= pages.length - NEXT_CHAPTER_PREFETCH_THRESHOLD;
   const nearStart = paged && visible.first < PREVIOUS_CHAPTER_PREFETCH_THRESHOLD;
+  // After the last chapter of a series in the issue comes the first of the next one.
+  const nextSeries = issue?.at?.place.nextSeries;
+  const followingId = adjacent.next?.id ?? (nextSeries && entryOf(nextSeries).id);
   const nextPages = useQuery({
-    ...chapterPagesQueryOptions(adjacent.next?.id ?? -1),
-    enabled: nearEnd && adjacent.next !== undefined,
+    ...chapterPagesQueryOptions(followingId ?? -1),
+    enabled: nearEnd && followingId !== undefined,
   });
   const previousPages = useQuery({
     ...chapterPagesQueryOptions(adjacent.previous?.id ?? -1),
@@ -193,14 +217,17 @@ export function ReaderSession({
 
   const goToChapter = useCallback(
     (target: Pick<ChapterListItemFragment, 'id'>, atEnd = false) => {
-      const state: ReaderLocationState | undefined = atEnd ? { startAt: 'end' } : undefined;
+      // A chapter outside the issue leaves it.
+      const stays = issue?.at && placeIn(issue.at.issue, target.id) ? issue.state : undefined;
+      const state: ReaderLocationState | undefined = atEnd ? { startAt: 'end', ...stays } : stays;
       void navigate(`/manga/${mangaId}/chapter/${target.id}`, { replace: true, state });
     },
-    [navigate, mangaId],
+    [navigate, mangaId, issue],
   );
 
   // A visit to look at a page does not finish anything that had not been read.
   const finished =
+    !issue &&
     !adjacent.next &&
     (!visiting || chapter.isRead) &&
     manga !== undefined &&
@@ -218,6 +245,18 @@ export function ReaderSession({
     await navigate(`/manga/${mangaId}/fin`, { state });
   };
 
+  // In the issue: past the last chapter of a series, on to the next title page or the closing one.
+  const onwards =
+    issue?.at && !adjacent.next ? (nextSeries ? `/numero/${nextSeries.manga.id}` : '/numero/fin') : undefined;
+  const leaving = useRef(false);
+  const goOn = () => {
+    if (!onwards || leaving.current) return;
+    leaving.current = true;
+    flushSync(() => handlePageChange(pages.length - 1));
+    void navigate(onwards, { replace: true, state: issue?.state });
+  };
+  const backToIssue = useBackToIssue(issue?.state.over === true);
+
   // Cascade reads top to bottom: only paged modes follow the reading direction.
   const rtl = paged && settings.direction === 'rtl';
   const viewRef = useRef<ReaderViewHandle>(null);
@@ -234,6 +273,7 @@ export function ReaderSession({
     cast: () => openCast?.(),
     escape: () => {
       if (settingsOpen) setSettingsOpen(false);
+      else if (issue) backToIssue();
       else void navigate(`/manga/${mangaId}`);
     },
   });
@@ -263,6 +303,7 @@ export function ReaderSession({
       rtl={rtl}
       paged={paged}
       ending={finished ? { mangaTitle, open: () => void openEnding() } : undefined}
+      issue={issue && { ...issue, onwards, goOn, back: backToIssue }}
     />
   );
   const floatingPageLabel =
@@ -293,6 +334,18 @@ export function ReaderSession({
         }}
         onSelectChapter={(target) => goToChapter(target)}
         onInteract={chrome.show}
+        onBack={issue ? backToIssue : undefined}
+        linkState={issue?.at ? issue.state : undefined}
+        edge={
+          issue?.at && (
+            <IssueEdge
+              issue={issue.at.issue}
+              current={{ chapterId: chapter.id, page: currentPage, pageCount: pages.length }}
+              state={issue.state}
+              replace
+            />
+          )
+        }
       />
       {pages.length === 0 ? (
         <p className="flex min-h-dvh items-center justify-center text-sm text-muted">
@@ -315,7 +368,7 @@ export function ReaderSession({
           onPastEnd={() => {
             if (adjacent.next) goToChapter(adjacent.next);
           }}
-          onFinish={finished ? () => void openEnding() : undefined}
+          onFinish={onwards ? goOn : finished ? () => void openEnding() : undefined}
           onBeforeStart={() => {
             if (adjacent.previous) goToChapter(adjacent.previous, true);
           }}

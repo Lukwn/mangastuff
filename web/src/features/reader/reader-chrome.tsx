@@ -1,9 +1,10 @@
-import { type PointerEvent, useMemo } from 'react';
+import { type PointerEvent, type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../components/icon';
 import { iconButtonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import { rangeFill } from './range-fill';
+import type { ReaderLocationState } from './reader-location';
 import { ReaderSettingsPanel } from './reader-settings-panel';
 
 interface ReaderChromeProps {
@@ -32,6 +33,12 @@ interface ReaderChromeProps {
   onSelectChapter: (chapter: ChapterListItemFragment) => void;
   /** Any use of the controls: keeps them from auto-hiding mid-interaction. */
   onInteract: () => void;
+  /** Read inside the issue: the way back goes to it instead of to the manga. */
+  onBack: (() => void) | undefined;
+  /** Router state of the previous and next chapter. */
+  linkState: ReaderLocationState | undefined;
+  /** The edge of the issue, over the bottom strip. */
+  edge: ReactNode;
 }
 
 const BAR = 'pointer-events-none fixed inset-x-0 z-20 text-white';
@@ -65,6 +72,9 @@ export function ReaderChrome({
   onSeek,
   onSelectChapter,
   onInteract,
+  onBack,
+  linkState,
+  edge,
 }: ReaderChromeProps) {
   const top = `${blockClass(visible, '-translate-y-full')} h-[calc(4.25rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)]`;
   const pageLabel =
@@ -86,8 +96,13 @@ export function ReaderChrome({
         <div className="flex justify-between">
           <div className={`flex min-w-0 items-center pr-5 max-sm:flex-1 sm:pr-8 ${top}`}>
             <Link
-              to={`/manga/${mangaId}`}
-              aria-label="Volver a la ficha"
+              to={onBack ? '/numero' : `/manga/${mangaId}`}
+              aria-label={onBack ? 'Volver al número' : 'Volver a la ficha'}
+              onClick={(event) => {
+                if (!onBack || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                onBack();
+              }}
               className="flex h-full w-14 shrink-0 items-center justify-center hover:text-obi sm:w-17"
             >
               <Icon name="back" />
@@ -163,10 +178,11 @@ export function ReaderChrome({
       </header>
 
       <footer className={`${BAR} bottom-0`} onPointerDown={onInteract}>
+        {edge && <div className={blockClass(visible, 'translate-y-full')}>{edge}</div>}
         <div
           className={`flex h-[calc(4.25rem+env(safe-area-inset-bottom))] items-center gap-2 px-2 pb-[env(safe-area-inset-bottom)] sm:gap-5 sm:px-4 ${blockClass(visible, 'translate-y-full')} ${rtl ? 'flex-row-reverse' : ''}`}
         >
-          <ChapterLink mangaId={mangaId} chapter={previous} label="Anterior" icon={rtl ? 'right' : 'left'} />
+          <ChapterLink mangaId={mangaId} chapter={previous} state={linkState} label="Anterior" icon={rtl ? 'right' : 'left'} />
           <div className={`flex min-w-0 flex-1 items-center gap-3 sm:gap-4 ${rtl ? 'flex-row-reverse' : ''}`}>
             <input
               type="range"
@@ -185,7 +201,7 @@ export function ReaderChrome({
               {pageLabel}
             </span>
           </div>
-          <ChapterLink mangaId={mangaId} chapter={next} label="Siguiente" icon={rtl ? 'left' : 'right'} />
+          <ChapterLink mangaId={mangaId} chapter={next} state={linkState} label="Siguiente" icon={rtl ? 'left' : 'right'} />
         </div>
       </footer>
     </>
@@ -197,12 +213,14 @@ function ChapterLink({
   chapter,
   label,
   icon,
+  state,
 }: {
   mangaId: number;
   chapter: ChapterListItemFragment | undefined;
   label: string;
   /** The side it is on, which depends on the reading direction. */
   icon: 'left' | 'right';
+  state: ReaderLocationState | undefined;
 }) {
   const className = iconButtonClass('ghost', `h-11 min-w-11 text-white hover:bg-transparent hover:text-obi gap-1 text-sm sm:px-4 ${icon === 'right' ? 'flex-row-reverse' : ''}`);
   const content = (
@@ -212,7 +230,7 @@ function ChapterLink({
     </>
   );
   return chapter ? (
-    <Link to={`/manga/${mangaId}/chapter/${chapter.id}`} replace title={chapter.name} className={className}>
+    <Link to={`/manga/${mangaId}/chapter/${chapter.id}`} replace state={state} title={chapter.name} className={className}>
       {content}
     </Link>
   ) : (

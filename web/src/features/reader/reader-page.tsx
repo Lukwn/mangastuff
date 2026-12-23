@@ -10,10 +10,12 @@ import {
   findAdjacentChapters,
   mangaChaptersQueryOptions,
 } from './reader-queries';
+import { useIssue } from '../issue/issue-queries';
+import { placeIn } from '../issue/weekly-issue';
 import { mangaQueryOptions } from '../manga/manga-queries';
 import { applyPending, pendingEntry } from './pending-progress';
-import { isStartAtEndState, pageFromState } from './reader-location';
-import { ReaderSession } from './reader-session';
+import { isStartAtEndState, issueFromState, pageFromState } from './reader-location';
+import { type ReaderIssue, ReaderSession } from './reader-session';
 
 export function ReaderPage() {
   const params = useParams();
@@ -29,6 +31,10 @@ export function ReaderPage() {
 
   // For the closing page of a finished series: never blocks reading either.
   const mangaQuery = useQuery({ ...mangaQueryOptions(mangaId), enabled: validIds });
+
+  // Opened from «El número de la semana»: previous and next are the issue's.
+  const issueState = issueFromState(location.state);
+  const weekly = useIssue({ opened: true, enabled: validIds && issueState !== undefined });
 
   // Progress that never reached the server, read once per chapter opened: the reader must not
   // move when it gets sent.
@@ -69,9 +75,17 @@ export function ReaderPage() {
   }
 
   const chapter = applyPending(chapterQuery.data, opened.pending);
-  const adjacent = chaptersQuery.data
-    ? findAdjacentChapters(chaptersQuery.data, chapter)
-    : { previous: undefined, next: undefined };
+  const place = issueState && weekly.issue ? placeIn(weekly.issue, chapter.id) : null;
+  // Not in it, or it could not be loaded: the normal reader. Until it is known, no neighbours.
+  const issue: ReaderIssue | undefined =
+    issueState && (place || weekly.isPending)
+      ? { state: issueState, at: place && weekly.issue ? { issue: weekly.issue, place } : null }
+      : undefined;
+  const adjacent = issue
+    ? { previous: issue.at?.place.previous, next: issue.at?.place.next }
+    : chaptersQuery.data
+      ? findAdjacentChapters(chaptersQuery.data, chapter)
+      : { previous: undefined, next: undefined };
 
   return (
     <ReaderSession
@@ -85,6 +99,7 @@ export function ReaderPage() {
       chapters={chaptersQuery.data ?? NO_CHAPTERS}
       startAtEnd={isStartAtEndState(location.state)}
       visitPage={pageFromState(location.state)}
+      issue={issue}
     />
   );
 }

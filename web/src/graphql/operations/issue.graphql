@@ -1,0 +1,10 @@
+# Chapters of «El número de la semana». Reads Suwayomi's DB only (no scraping).
+
+query IssueChapters($filter: ChapterFilterInput!) {
+  chapters(filter: $filter, order: [{ by: SOURCE_ORDER, byType: ASC }]) {
+    nodes {
+      ...ChapterListItem
+      fetchedAt
+    }
+  }
+}

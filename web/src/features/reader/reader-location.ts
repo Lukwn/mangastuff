@@ -1,5 +1,18 @@
+/** Router state of what is read inside «El número de la semana»: the reader and its pages. */
+export interface IssueLocationState {
+  issue?: true;
+  /** The page below in the history is the issue's: going back to it is going back. */
+  over?: true;
+}
+
+export function issueFromState(state: unknown): IssueLocationState | undefined {
+  if (typeof state !== 'object' || state === null) return undefined;
+  const { issue, over } = state as IssueLocationState;
+  return issue === true ? { issue, ...(over === true ? { over } : {}) } : undefined;
+}
+
 /** Router state of the reader. */
-export interface ReaderLocationState {
+export interface ReaderLocationState extends IssueLocationState {
   /** Going back from the start of the next chapter. */
   startAt?: 'end';
   /** Visiting a given page (0-based), e.g. the one a clipping was cut from. */

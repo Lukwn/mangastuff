@@ -42,10 +42,12 @@ query LibraryMangas {
         id
         lastReadAt
         chapterNumber
+        sourceOrder
       }
       lastReadChapter {
         id
         lastReadAt
+        scanlator
       }
       latestUploadedChapter {
         id
