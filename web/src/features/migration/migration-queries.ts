@@ -16,6 +16,7 @@ import { setInLibraryInCatalogs } from '../browse/browse-queries';
 import { storedAniListId } from '../home/home-utils';
 import { ANILIST_ID_META, encodeAniListId } from '../home/recommender';
 import { DEFAULT_CATEGORY_ID } from '../library/library-utils';
+import { BATCH_META, batchSize } from '../manga/chapter-batch';
 import { useReaderSettings } from '../reader/reader-settings';
 import type { MigrationPlan } from './migration-utils';
 
@@ -73,6 +74,8 @@ async function migrate({ from, to, plan, removeOld }: Migration) {
   // Uploaded covers are never deleted: both mangas can point at the same one.
   const cover = ownCoverId(from.meta);
   if (cover && !ownCoverId(to.meta)) metas.push({ key: OWN_COVER_META, value: cover });
+  const batch = batchSize(from.meta);
+  if (batch && !batchSize(to.meta)) metas.push({ key: BATCH_META, value: String(batch) });
   if (metas.length > 0) await execute(SetMangaMetasDocument, { items: [{ mangaIds: [to.id], metas }] });
   useReaderSettings.getState().copyManga(from.id, to.id);
 

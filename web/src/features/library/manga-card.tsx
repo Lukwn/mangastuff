@@ -4,6 +4,7 @@ import { Icon } from '../../components/icon';
 import { CoverTab, MangaCover } from '../../components/manga-cover';
 import { coverOf } from '../../lib/own-cover';
 import { markCover } from '../../lib/view-transition';
+import { batchSize, isGathering } from '../manga/chapter-batch';
 import type { LibraryManga } from './library-utils';
 
 /** Library grid cell: cover, title, unread badge and a "continue reading" shortcut. */
@@ -16,14 +17,18 @@ export const MangaCard = memo(function MangaCard({
   note?: string | undefined;
 }) {
   const continueChapter = manga.firstUnreadChapter;
+  const batch = isGathering(manga) ? batchSize(manga.meta) : 0;
 
   return (
     <article className="group relative" data-testid="manga-card">
       <Link to={`/manga/${manga.id}`} onClick={markCover} viewTransition className="block">
         <MangaCover title={manga.title} thumbnailUrl={coverOf(manga)}>
           {manga.unreadCount > 0 && (
-            <CoverTab tone="obi" title={`${manga.unreadCount} capítulos sin leer`}>
-              {manga.unreadCount}
+            <CoverTab
+              tone="obi"
+              title={batch ? `${manga.unreadCount} de ${batch} capítulos juntados` : `${manga.unreadCount} capítulos sin leer`}
+            >
+              {batch ? `${manga.unreadCount}/${batch}` : manga.unreadCount}
             </CoverTab>
           )}
           {manga.downloadCount > 0 && (

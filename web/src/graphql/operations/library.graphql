@@ -22,6 +22,7 @@ query LibraryMangas {
     totalCount
     nodes {
       ...MangaCard
+      status
       genre
       inLibraryAt
       meta {
@@ -35,6 +36,7 @@ query LibraryMangas {
       }
       firstUnreadChapter {
         id
+        fetchedAt
       }
       latestReadChapter {
         id
@@ -143,6 +145,23 @@ mutation ReorderCategory($id: Int!, $position: Int!) {
       name
       order
       default
+    }
+  }
+}
+
+# Which series the server skips when looking for new chapters; per account.
+query UserUpdateSettings {
+  userSettings {
+    excludeUnreadChapters
+    excludeNotStarted
+  }
+}
+
+mutation SetUserUpdateSettings($userSettings: PartialUserSettingsTypeInput!) {
+  setUserSettings(input: { userSettings: $userSettings }) {
+    userSettings {
+      excludeUnreadChapters
+      excludeNotStarted
     }
   }
 }

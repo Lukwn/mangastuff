@@ -30,10 +30,12 @@ fragment MangaDetail on MangaType {
     id
     name
     lastPageRead
+    fetchedAt
   }
   lastReadChapter {
     id
     lastPageRead
+    lastReadAt
   }
   trackRecords {
     nodes {

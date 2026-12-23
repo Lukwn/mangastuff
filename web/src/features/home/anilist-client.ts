@@ -492,3 +492,94 @@ export async function matchTitles(titles: readonly string[], signal?: AbortSigna
   const data = await anilistRequest<Record<string, AniListPage | undefined>>(query, variables, signal);
   return titles.map((title, index) => bestTitleMatch(title, data[`s${index}`]?.media ?? []));
 }
+
+const MANGA_STAFF_QUERY = `
+query MangaStaff($id: Int!) {
+  media: Media(id: $id, type: MANGA) {
+    staff(sort: [RELEVANCE], perPage: 12) {
+      edges {
+        role
+        node {
+          id
+          name {
+            full
+            native
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+const STAFF_QUERY = `
+query Staff($id: Int!, $page: Int!) {
+  staff: Staff(id: $id) {
+    id
+    name {
+      full
+      native
+    }
+    yearsActive
+    staffMedia(type: MANGA, sort: [POPULARITY_DESC], page: $page, perPage: 25) {
+      pageInfo {
+        hasNextPage
+      }
+      edges {
+        staffRole
+        node {
+          isAdult
+          ${MEDIA_FIELDS}
+        }
+      }
+    }
+  }
+}
+`;
+
+/** At most 100 works: AniList limits requests. */
+const MAX_STAFF_PAGES = 4;
+
+export interface StaffRef {
+  id: number;
+  name: { full: string | null; native: string | null };
+}
+
+export interface StaffEdge {
+  role: string | null;
+  node: StaffRef;
+}
+
+export interface StaffWorkEdge {
+  staffRole: string | null;
+  node: DiscoverMedia & { isAdult?: boolean | null };
+}
+
+export interface Staff extends StaffRef {
+  yearsActive: number[] | null;
+}
+
+/** Everyone who took part in a manga, the most relevant first. */
+export async function fetchMangaStaff(mediaId: number, signal?: AbortSignal): Promise<StaffEdge[]> {
+  const { media } = await anilistRequest<{ media?: { staff?: { edges?: StaffEdge[] } } | null }>(
+    MANGA_STAFF_QUERY,
+    { id: mediaId },
+    signal,
+  );
+  return media?.staff?.edges ?? [];
+}
+
+/** A person and the manga they took part in, the most popular first. */
+export async function fetchStaff(staffId: number, signal?: AbortSignal): Promise<{ staff: Staff; works: StaffWorkEdge[] }> {
+  type Response = Staff & {
+    staffMedia?: { pageInfo?: { hasNextPage?: boolean }; edges?: StaffWorkEdge[] };
+  };
+  const works: StaffWorkEdge[] = [];
+  for (let page = 1; ; page += 1) {
+    const { staff } = await anilistRequest<{ staff?: Response | null }>(STAFF_QUERY, { id: staffId, page }, signal);
+    if (!staff) throw new Error('AniList no ha devuelto al autor.');
+    const { staffMedia, ...person } = staff;
+    works.push(...(staffMedia?.edges ?? []));
+    if (page === MAX_STAFF_PAGES || !staffMedia?.pageInfo?.hasNextPage) return { staff: person, works };
+  }
+}

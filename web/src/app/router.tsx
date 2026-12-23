@@ -31,6 +31,13 @@ export const router = createBrowserRouter([
       { path: 'extensions', Component: ExtensionsPage },
       { path: 'downloads', Component: DownloadsPage },
       { path: 'manga/:mangaId', Component: MangaPage },
+      {
+        path: 'manga/:mangaId/autor',
+        lazy: async () => {
+          const { AuthorPage } = await import('../features/author/author-page');
+          return { Component: AuthorPage };
+        },
+      },
       { path: 'clips', Component: ClipsPage },
       { path: 'history', Component: HistoryPage },
       { path: 'tracking', Component: TrackersPage },

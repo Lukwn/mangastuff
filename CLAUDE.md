@@ -23,13 +23,14 @@ android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Materia
     data/notify/   NewChaptersWorker, NewChaptersChecker, NewChaptersNotifier (avisos de capítulos nuevos)
     data/progress/ ProgressRepository, ChapterProgressTracker, ProgressMerge
     data/clips/    ClipRepository (recortes: primero en el dispositivo, luego en el servidor), ClipsApi
+    data/library/  ChapterBatch (reglas de «Juntar capítulos»), BatchRepository
     data/covers/   CoverRepository (portadas propias y de los tomos), CoversApi, OwnCover (coverOf)
     data/db/       Room (local_mangas, local_chapters, download_tasks, pending_progress)
     data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
                    ReadingDownloads (siguientes capítulos y borrado al leer),
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
-    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader (reader/clipping: recortar), clips (mural y marcadores), covers (elegir portada), ending (página final), downloads, history, settings
+    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader (reader/clipping: recortar), clips (mural y marcadores), covers (elegir portada), ending (página final), author (página de autor), downloads, history, settings
   licenses/      licencia de la fuente de los titulares (OFL)
   app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
 .github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
@@ -41,7 +42,7 @@ web/     Frontend (Vite + React + TS, PWA)
   accent-icons.ts                   plugin de Vite: icono y manifiesto de cada color de acento
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, clips, search, extensions, downloads, history, migration, tracking, covers, ending, auth, users
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, clips, search, extensions, downloads, history, migration, tracking, covers, ending, author, auth, users
   src/components/                   componentes compartidos (icon, dialog, ink-title, controls, shelf, feedback…) y styles.ts
   src/assets/                       fuentes M PLUS 1 (texto) y Sofia Sans Extra Condensed (titulares), OFL y autoalojadas
   src/lib/                          graphql-client (execute), authorized-fetch, query-client, title-size, cover-tone, sharpest-cover
@@ -79,7 +80,7 @@ Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scrapin
 
 | Necesidad | Operación | Notas |
 |---|---|---|
-| Biblioteca / categorías | `LibraryMangas`, `Categories`, `CreateCategory`, `RenameCategory`, `DeleteCategory`, `ReorderCategory`, `UpdateLibrary`, `LibraryUpdateStatus`, `StopLibraryUpdate` | `mangas(condition: { inLibrary: true }, filter: { categoryId })`. La categoría por defecto es `id: 0` |
+| Biblioteca / categorías | `LibraryMangas`, `Categories`, `CreateCategory`, `RenameCategory`, `DeleteCategory`, `ReorderCategory`, `UpdateLibrary`, `LibraryUpdateStatus`, `StopLibraryUpdate`, `UserUpdateSettings`, `SetUserUpdateSettings` | `mangas(condition: { inLibrary: true }, filter: { categoryId })`. La categoría por defecto es `id: 0` |
 | Ficha (caché) | `Manga`, `MangaChapters` | Capítulos ordenados por `SOURCE_ORDER DESC` |
 | Ficha (remoto) | `FetchMangaAndChapters` | Si `initialized` es false o la lista está obsoleta (`chaptersLastFetchedAt`) |
 | Ficha (acciones) | `SetMangaInLibrary`, `UpdateMangaCategories`, `UpdateChapters` | Categorías con `addToCategories` / `removeFromCategories` (diferencia, no `clearCategories`) |
@@ -207,14 +208,21 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Botón principal: «Empezar a leer» / «Seguir por el <número>» (`firstUnreadChapter`) / «Releer desde el principio» (`readTarget`).
 - Lo demás (biblioteca, categorías, seguimiento, cambio de fuente…) está en el menú «···» (`more-menu.tsx`); las mutaciones invalidan ficha, biblioteca y categorías.
 - **Tomos** (`volume-groups.ts`, `use-volume-groups.ts`, `volume-shelf.tsx`, `volume-panel.tsx`): tira de portadas y, debajo, el tomo abierto con sus capítulos. La vista elegida («Tomos» o «Capítulos») se recuerda (`lector.manga-page-settings`). Manda el nombre del capítulo («Vol.7 Ch.55») y, si no lo dice, los rangos de MangaDex, que tienen muchos huecos: lo dudoso va a un grupo sin tomo («Entre el 7 y el 61»), nunca bajo una portada que pueda no ser la suya, y con menos de la mitad de los capítulos colocados no se ofrece la vista. Los webtoons no la tienen. Se espera a los datos 2,5 s como mucho; si llegan después, solo aparece la pestaña, para no mover lo que se está leyendo.
+- **Juntar capítulos** (`chapter-batch.ts`, `batch-dialog.tsx`, menú «···»): la serie no sale en «Nuevo» ni en la portada de Inicio, y Android no avisa, hasta que reúne 3, 5, 10 o 20 capítulos sin leer (meta `lector.batch`). Solo se junta lo que llega estando al día: quien va por la mitad de un lote la sigue viendo. Una serie terminada nunca espera. Suwayomi, por defecto, no busca capítulos en las series con alguno sin leer ni en las no empezadas, así que al elegir un tamaño se desactivan antes `excludeUnreadChapters` y `excludeNotStarted` de la cuenta (`setUserSettings`); si eso falla, no se guarda nada.
 - «Similares» (`similar-mangas.tsx`): recomendaciones de AniList para ese manga; oculto si no está en AniList.
 - Lista de capítulos: recientes/antiguos y «Ocultar leídos» (persistentes, `lector.manga-page-settings`), progreso «Página X de Y», marcador, descargado. Acciones por capítulo en línea (marcar leído / no leído —que reinicia `lastPageRead`—, marcar anteriores como leídos, marcador) con actualización optimista. Filas con `content-visibility: auto` para listas largas.
+
+## Página de autor (`web/src/features/author/`)
+
+- `/manga/:id/autor`, al pulsar un nombre en «Autor»: sus obras, primero las de la biblioteca con el progreso («En tu biblioteca») y después el resto desde AniList («Por descubrir»). Si hay varios autores (guion y dibujo) se elige con chips (`?id=`).
+- `authors.ts` decide quién cuenta como autor por su papel (fuera ayudantes, traductores y editores) y descarta novelas y obras para adultos que no estén en la biblioteca. AniList: una petición para el equipo del manga y como mucho 4 por autor (100 obras), guardadas 1 h.
+- Sin ficha en AniList o con un error, siempre ofrece buscar el nombre en las fuentes.
 
 ## Historial, cambio de fuente y seguimiento
 
 - **Historial** (`features/history/`, `/history`): capítulos leídos agrupados por día; varios seguidos del mismo manga son una sola entrada (misma regla en Android, `HistoryRows.kt`).
 - **El mes en viñetas** (`reading-month.ts`, `month-page.tsx`): cada día muestra el manga más leído y varios días seguidos del mismo se unen en una viñeta. Suwayomi solo guarda la última lectura de cada capítulo, así que releer mueve el capítulo de día. Las viñetas anchas (varios días) usan siempre la ilustración de AniList, con otro encuadre cada vez (`FRAMES`); si no la hay, la portada una vez y el título sobre el color de su lomo (`SpinePanel`). Una portada nunca se estira a todo el ancho.
-- **Cambio de fuente** (`features/migration/`): `planMigration` empareja capítulos por número y calcula qué escribir. Copia leídos, marcadores, página a medias, categorías, seguimiento y ajustes del lector. El manga antiguo solo se toca al final, así que si falla a medias se puede repetir.
+- **Cambio de fuente** (`features/migration/`): `planMigration` empareja capítulos por número y calcula qué escribir. Copia leídos, marcadores, página a medias, categorías, seguimiento, tamaño de «Juntar capítulos» y ajustes del lector. El manga antiguo solo se toca al final, así que si falla a medias se puede repetir.
 - **Seguimiento** (`features/tracking/`, `/tracking`): lo gestiona Suwayomi. El permiso de AniList y similares pasa por suwayomi.org, que devuelve a `/tracker/login/oauth`. Antes de editar un registro se lanza `FetchTrack`: Suwayomi envía el registro entero y una copia vieja desharía cambios hechos en la web externa. Al terminar un capítulo, el lector llama a `TrackProgress` tras guardar.
 - Caddy limita las operaciones cuyo texto contiene «login»: que solo lo mencionen las que de verdad inician sesión.
 
@@ -280,6 +288,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
   - Cada lector descarga sus páginas en una carpeta propia (`ReaderPageSource`): «Leer desde aquí» puede abrir el mismo capítulo dos veces y uno no debe borrar las del otro. Las que queden se limpian al arrancar.
 - **Portada propia** (`data/covers/`, `ui/covers/`): como en la web. Donde se enseñe un manga del usuario, `manga.cover` (`OwnCover.kt`), nunca `thumbnailUrl`. `CoverChange` abre el selector y ofrece deshacer en un `NoticeBar`; las pantallas que siguen vivas debajo observan `ownCovers.changes`. Se enmarca leyendo solo la zona elegida del archivo (`PageRegion`).
 - **Tomos en la ficha** (`VolumeStrip.kt`, `AppPrefs.mangaByVolume`): como en la web; `VolumeGroups.kt` ↔ `volume-groups.ts` (cambiar las dos a la vez). Si los tomos llegan tarde (más de 2,5 s) o con la lista ya desplazada, solo aparece la pestaña: la página no salta.
+- **Juntar capítulos:** `ChapterBatch.kt` ↔ `chapter-batch.ts` (cambiar las dos a la vez). `NewChaptersChecker` avisa una sola vez, en la comprobación que completa el lote («5 capítulos listos para leer»).
+- **Página de autor** (`ui/author/`): como en la web; `Authors.kt` ↔ `authors.ts` (cambiar las dos a la vez).
 - **Página final** (`ui/ending/`): `EndingActivity` es una sola `RecyclerView` cuyas secciones se añaden en orden, cada una cuando se resuelven las de arriba; si no hay nada que enseñar, no existe. `EndingModel` la conserva al rotar. El friso (`FriezeView`) solo mantiene bitmaps de las tiras en pantalla. En el lector, al abrir el último capítulo con servidor se mira si la serie está terminada: en paginado, pasar la última página abre la página final (y atrás vuelve a la última página); en cascada, botón en el panel.
   - Misma lógica que la web, cambiar las dos a la vez: `SeriesEnding.kt` ↔ `series-ending.ts` (y `inReadingOrder` / `evenly` de `ending-page.tsx`), `VolumeLocales.kt` ↔ `volume-queries.ts`, `Framing.kt` ↔ el encuadre de `features/covers/`.
   - Diferencia: en un manga fuera de la biblioteca, Android no ofrece «Usar de portada» sobre los recortes.

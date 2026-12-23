@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { ErrorText, Spinner } from '../../components/feedback';
 import { InkTitle } from '../../components/ink-title';
@@ -10,7 +10,9 @@ import { COVER_TRANSITION } from '../../lib/view-transition';
 import { useMangaArt } from '../home/manga-art';
 import { useOpenTome } from '../reader/open-tome';
 import { TrackingDialog } from '../tracking/tracking-dialog';
+import { BatchDialog } from './batch-dialog';
 import { CategoryDialog } from './category-dialog';
+import { batchSize, hasEnded, isGathering } from './chapter-batch';
 import type { ReadTarget } from './chapter-utils';
 import { useSetInLibrary, useUpdateMangaCategories } from './manga-queries';
 import { MENU_ITEM, MoreMenu } from './more-menu';
@@ -46,6 +48,7 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
   const [expanded, setExpanded] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [trackingOpen, setTrackingOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
   const setInLibrary = useSetInLibrary(manga.id);
   const updateCategories = useUpdateMangaCategories(manga.id);
 
@@ -56,13 +59,29 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
   const longDescription = description !== undefined && (description.length > 320 || description.split('\n').length > 5);
   const searchUrl = `/browse/search?q=${encodeURIComponent(manga.title)}`;
 
+  const batch = batchSize(manga.meta);
+  const canBatch = batch > 0 || !hasEnded(manga.status);
+  const batchFact = isGathering(manga) ? `${manga.unreadCount} de ${batch}` : `De ${batch} en ${batch}`;
+
   const facts: [label: string, value: ReactNode][] = [
-    ['Autor', authors.join(', ')],
+    [
+      'Autor',
+      authors.length > 0 &&
+        authors.map((name, index) => (
+          <Fragment key={name}>
+            {index > 0 && ', '}
+            <Link to={`/manga/${manga.id}/autor`} state={{ author: name }} className={TEXT_LINK}>
+              {name}
+            </Link>
+          </Fragment>
+        )),
+    ],
     ['Estado', STATUS_LABELS[manga.status]],
     ['Capítulos', progress],
     ['Fuente', manga.source?.displayName],
     ['Género', manga.genre.join(', ')],
     ['Categorías', manga.inLibrary && categoryNames.join(', ')],
+    ['Juntar', manga.inLibrary && batch > 0 && batchFact],
     ['Seguimiento', manga.trackRecords.nodes.length > 0 && 'Activado'],
   ];
 
@@ -132,6 +151,13 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
                       <li>
                         <button type="button" onClick={run(() => setCategoriesOpen(true))} className={MENU_ITEM}>
                           Categorías
+                        </button>
+                      </li>
+                    )}
+                    {manga.inLibrary && canBatch && (
+                      <li>
+                        <button type="button" onClick={run(() => setBatchOpen(true))} className={MENU_ITEM}>
+                          Juntar capítulos
                         </button>
                       </li>
                     )}
@@ -241,6 +267,7 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
         </dl>
       </div>
 
+      {batchOpen && <BatchDialog mangaId={manga.id} current={batch} onClose={() => setBatchOpen(false)} />}
       {trackingOpen && <TrackingDialog manga={manga} onClose={() => setTrackingOpen(false)} />}
       {categoriesOpen && (
         <CategoryDialog

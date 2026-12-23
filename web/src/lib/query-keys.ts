@@ -9,6 +9,8 @@ export const queryKeys = {
   libraryMangas: ['libraryMangas'] as const,
   libraryUpdateStatus: ['libraryUpdateStatus'] as const,
   downloadStatus: ['downloadStatus'] as const,
+  /** Which series the server skips when updating. */
+  updateSettings: ['userUpdateSettings'] as const,
   downloadSettings: ['downloadSettings'] as const,
   discoverHome: (origin: string, genresKey: string) => ['discoverHome', origin, genresKey] as const,
   discoverBrowse: (origin: string, genresKey: string, tagsKey: string, status: string, sort: string) =>
@@ -18,6 +20,9 @@ export const queryKeys = {
   /** Recommendations computed from the mangas that weigh most (`seedsKey`). */
   personalRecommendations: (seedsKey: string) => ['personalRecommendations', seedsKey] as const,
   aniListId: (mangaId: number) => ['aniListId', mangaId] as const,
+  /** Who made a manga, by its AniList id. */
+  mangaStaff: (mediaId: number) => ['mangaStaff', mediaId] as const,
+  staff: (staffId: number) => ['staff', staffId] as const,
   hiddenMedia: ['hiddenMedia'] as const,
   /** Root of cached manga details, for invalidating after bulk/library changes. */
   mangaRoot: ['manga'] as const,

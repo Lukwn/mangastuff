@@ -1,4 +1,5 @@
 import { type LibraryManga, lastReadAt, normalizeForSearch } from '../library/library-utils';
+import { isGathering } from '../manga/chapter-batch';
 import type { DiscoverMedia } from './anilist-client';
 import { ANILIST_ID_META, type LibraryEntry, decodeAniListId } from './recommender';
 
@@ -142,7 +143,7 @@ const toNumber = (value: string | null | undefined) => (value ? Number(value) : 
 /** Library mangas with reading progress and unread chapters, most recently read first. */
 export function continueReadingMangas(mangas: readonly LibraryManga[], limit = 12): LibraryManga[] {
   return mangas
-    .filter((manga) => lastReadAt(manga) > 0 && manga.firstUnreadChapter != null)
+    .filter((manga) => lastReadAt(manga) > 0 && manga.firstUnreadChapter != null && !isGathering(manga))
     .sort((a, b) => lastReadAt(b) - lastReadAt(a))
     .slice(0, limit);
 }
@@ -150,7 +151,9 @@ export function continueReadingMangas(mangas: readonly LibraryManga[], limit = 1
 /** Library mangas with unread chapters, sorted by most recent chapter upload. */
 export function recentLibraryUpdates(mangas: readonly LibraryManga[], limit = 12): LibraryManga[] {
   return mangas
-    .filter((manga) => manga.unreadCount > 0 && toNumber(manga.latestUploadedChapter?.uploadDate) > 0)
+    .filter(
+      (manga) => manga.unreadCount > 0 && toNumber(manga.latestUploadedChapter?.uploadDate) > 0 && !isGathering(manga),
+    )
     .sort((a, b) => toNumber(b.latestUploadedChapter?.uploadDate) - toNumber(a.latestUploadedChapter?.uploadDate))
     .slice(0, limit);
 }

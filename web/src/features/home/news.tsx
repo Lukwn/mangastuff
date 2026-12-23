@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { coverOf } from '../../lib/own-cover';
 import { relativeDay } from '../../lib/relative-day';
 import type { LibraryManga } from '../library/library-utils';
+import { isGathered } from '../manga/chapter-batch';
 import { chapterNumber } from '../manga/chapter-label';
 
 const WEEK_MS = 7 * 86_400_000;
@@ -71,5 +72,6 @@ function NewsNumber({ children }: { children: string }) {
 }
 
 function whenOf(manga: LibraryManga): string {
+  if (isGathered(manga)) return `${manga.unreadCount} capítulos listos`;
   return relativeDay(Number(manga.latestUploadedChapter?.uploadDate));
 }
