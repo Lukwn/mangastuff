@@ -418,8 +418,10 @@ class ScreensTest {
 
         val position = adapter.currentList.indexOfFirst { it.key == "matches" }
         fun shelf() = list.findViewHolderForAdapterPosition(position)?.itemView as RecyclerView?
-        waitFor(activity) { (shelf()?.childCount ?: 0) > 0 }
-        shelf()!!.getChildAt(0).performClick()
+        // The shelf compares its cards on its own: for a moment it still shows the ones loading, which open nothing.
+        fun match() = shelf()?.getChildAt(0)?.takeIf { it.findViewById<TextView>(R.id.subtitle).text == "En 2 fuentes" }
+        waitFor(activity) { match() != null }
+        match()!!.performClick()
         shadowOf(activity.mainLooper).idle()
 
         val sheet = activity.supportFragmentManager.fragments.filterIsInstance<MatchSourcesSheet>().single()
