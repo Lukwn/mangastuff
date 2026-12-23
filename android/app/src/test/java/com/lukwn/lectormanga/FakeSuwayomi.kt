@@ -76,6 +76,9 @@ class FakeSuwayomi {
     /** What uploading or reading a cover answers with instead. */
     @Volatile
     var coverStatus: Int? = null
+    /** Covers are not answered until it is open. */
+    @Volatile
+    var coverGate: java.util.concurrent.CountDownLatch? = null
     /** The `volumes` array of the service, and what it answers with instead. */
     @Volatile
     var volumes = "[]"
@@ -392,6 +395,7 @@ class FakeSuwayomi {
     }
 
     private fun respondCovers(request: RecordedRequest, path: String): MockResponse {
+        coverGate?.await(15, java.util.concurrent.TimeUnit.SECONDS)
         coverStatus?.let { return MockResponse().setResponseCode(it) }
         if (request.method == "GET") {
             val image = covers[path.removePrefix("/")] ?: return MockResponse().setResponseCode(404)

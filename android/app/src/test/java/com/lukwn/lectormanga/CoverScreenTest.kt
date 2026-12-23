@@ -31,6 +31,7 @@ import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.widget.FlowGroup
 import com.lukwn.lectormanga.ui.widget.NoticeBar
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -163,9 +164,13 @@ class CoverScreenTest {
         val activity = open().get()
         chooseFirstVolume(activity)
         assertTrue(activity.findViewById<CoverFrameView>(R.id.cover_frame).movable)
+        val gate = CountDownLatch(1)
+        suwayomi.coverGate = gate
         activity.use().performClick()
-        assertEquals("Guardando…", activity.use().text.toString())
         activity.use().performClick()
+        // Not at once: the picture may have just been loaded, and its change goes first.
+        waitFor { activity.use().text.toString() == "Guardando…" }
+        gate.countDown()
         waitFor { activity.isFinishing }
 
         val id = suwayomi.covers.keys.single()
