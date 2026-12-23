@@ -40,7 +40,7 @@ web/     Frontend (Vite + React + TS, PWA)
   src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, search, extensions, downloads, history, migration, tracking, auth, users
   src/components/                   componentes compartidos (icon, dialog, ink-title, controls, shelf, feedback…) y styles.ts
   src/assets/                       fuentes M PLUS 1 (texto) y Sofia Sans Extra Condensed (titulares), OFL y autoalojadas
-  src/lib/                          graphql-client (execute), query-client, title-size, cover-tone, sharpest-image
+  src/lib/                          graphql-client (execute), query-client, title-size, cover-tone, sharpest-cover
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
   src/graphql/operations/*.graphql  queries/mutations del proyecto
   src/graphql/generated/            salida de codegen (NO se commitea; dev/build la regeneran)
@@ -106,7 +106,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **Buscar** (`features/search/`): capa a pantalla completa con la biblioteca, que también se abre escribiendo en cualquier pantalla menos el lector (`useTypeToSearch`; no si el foco está en un campo o hay un diálogo abierto).
 - `<ScrollRestoration/>` en `app-layout.tsx`: sin él, una página nueva se abre con el desplazamiento de la anterior.
 - La portada viaja de la tarjeta a la ficha con *view transitions* (`markCover` en `lib/view-transition.ts`): solo se nombra la pulsada, para no animar toda la rejilla. Todo respeta `prefers-reduced-motion`.
-- `useMangaArt` (`features/home/manga-art.ts`) pide a AniList el banner solo si ya se conoce su id; si no, se usa la portada. `useSharpestImage` elige la mayor de las dos versiones de una portada (Suwayomi / AniList).
+- `useMangaArt` (`features/home/manga-art.ts`) pide a AniList el banner solo si ya se conoce su id; si no, se usa la portada. `useSharpestCover` prefiere la mayor de las dos versiones de una portada (Suwayomi / AniList), pero nunca cambia la que se está viendo, porque suelen ser dibujos distintos: la recuerda (`lector.sharp-covers`) y la usa desde la siguiente visita.
 - En listas `grid` de una columna, poner `grid-cols-1`: con la columna implícita, un nombre largo ensancha la fila y se sale en móvil.
 
 ## Reglas del lector (prioridad máxima)

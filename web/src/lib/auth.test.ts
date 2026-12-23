@@ -18,6 +18,7 @@ describe('signing in', () => {
 
   it('forgets personal data only when another account comes in', async () => {
     localStorage.setItem('lector.recommendations', 'mine');
+    localStorage.setItem('lector.sharp-covers', '[[1,"/a.jpg"]]');
     await signIn('1');
     useAuthStore.getState().clearAuth();
     await signIn('1');
@@ -26,6 +27,7 @@ describe('signing in', () => {
     useAuthStore.getState().clearAuth();
     await signIn('2');
     expect(localStorage.getItem('lector.recommendations')).toBeNull();
+    expect(localStorage.getItem('lector.sharp-covers')).toBeNull();
     expect(useAuthStore.getState().userId).toBe(2);
   });
 

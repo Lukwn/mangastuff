@@ -4,7 +4,7 @@ import { ErrorText, Spinner } from '../../components/feedback';
 import { InkTitle } from '../../components/ink-title';
 import { TEXT_LINK, buttonClass } from '../../components/styles';
 import type { MangaDetailFragment, MangaStatus } from '../../graphql/generated/graphql';
-import { useSharpestImage } from '../../lib/sharpest-image';
+import { useSharpestCover } from '../../lib/sharpest-cover';
 import { COVER_TRANSITION } from '../../lib/view-transition';
 import { useMangaArt } from '../home/manga-art';
 import { useOpenTome } from '../reader/open-tome';
@@ -35,7 +35,7 @@ interface MangaHeaderProps {
 
 export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh }: MangaHeaderProps) {
   const art = useMangaArt(manga);
-  const cover = useSharpestImage(manga.thumbnailUrl, art?.coverImage.extraLarge);
+  const cover = useSharpestCover(manga.id, manga.thumbnailUrl, art?.coverImage.extraLarge);
   const openTome = useOpenTome(manga);
   const [bannerLoaded, setBannerLoaded] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -70,8 +70,13 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
           className="absolute inset-y-0 right-0 w-full md:w-[44vw]"
           style={{ viewTransitionName: COVER_TRANSITION }}
         >
-          {cover && (
-            <img src={cover} alt={`Portada de ${manga.title}`} className="h-full w-full object-cover object-[50%_22%]" />
+          {cover.src && (
+            <img
+              src={cover.src}
+              onError={cover.onError}
+              alt={`Portada de ${manga.title}`}
+              className="h-full w-full object-cover object-[50%_22%]"
+            />
           )}
         </div>
         {art?.bannerImage && (

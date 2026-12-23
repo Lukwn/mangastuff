@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { InkTitle } from '../../components/ink-title';
 import { buttonClass } from '../../components/styles';
-import { useSharpestImage } from '../../lib/sharpest-image';
+import { useSharpestCover } from '../../lib/sharpest-cover';
 import { markCover } from '../../lib/view-transition';
 import type { LibraryManga } from '../library/library-utils';
 import { chapterReference } from '../manga/chapter-label';
@@ -13,7 +13,7 @@ import { useMangaArt } from './manga-art';
 /** Front page: the manga read last, one click away from its next page. */
 export function ContinueHero({ manga }: { manga: LibraryManga }) {
   const art = useMangaArt(manga);
-  const cover = useSharpestImage(manga.thumbnailUrl, art?.coverImage.extraLarge);
+  const cover = useSharpestCover(manga.id, manga.thumbnailUrl, art?.coverImage.extraLarge);
   // Same list the reader and the manga page use: it also gets them ready.
   const chapters = useQuery(mangaChaptersQueryOptions(manga.id));
   const next = chapters.data?.find((chapter) => chapter.id === manga.firstUnreadChapter?.id);
@@ -40,8 +40,13 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
         className="-ms-(--edge-start) -me-(--edge-end) block h-[min(27rem,56svh)] overflow-hidden md:absolute md:inset-y-0 md:right-0 md:ms-0 md:h-auto md:w-[44vw]"
       >
         <div data-cover="" data-tome="" className="h-full bg-raised">
-          {cover && (
-            <img src={cover} alt={`Portada de ${manga.title}`} className="h-full w-full object-cover object-[50%_22%]" />
+          {cover.src && (
+            <img
+              src={cover.src}
+              onError={cover.onError}
+              alt={`Portada de ${manga.title}`}
+              className="h-full w-full object-cover object-[50%_22%]"
+            />
           )}
         </div>
       </Link>

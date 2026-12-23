@@ -7,6 +7,7 @@ import {
   RefreshTokenDocument,
 } from '../graphql/generated/graphql';
 import { decodeJwtPayload, tokenUserId } from './jwt';
+import { forgetSharpestCovers } from './sharpest-cover';
 
 const GRAPHQL_ENDPOINT = '/api/graphql';
 const AUTH_COOKIE_NAME = 'suwayomi-server-token';
@@ -112,6 +113,7 @@ export const useAuthStore = create<AuthState>()(
 /** What the browser keeps about one account's reading. */
 function forgetPersonalData(): void {
   localStorage.removeItem('lector.recommendations');
+  forgetSharpestCovers();
 }
 
 interface RawGraphQLResponse<TData> {

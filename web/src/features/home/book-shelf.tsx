@@ -126,9 +126,10 @@ const Book = memo(function Book({
   };
 
   return (
+    // max-width moves too: lifted at once, a book that still grows would take the whole gap.
     <li
-      className={`h-[calc((100%-0.875rem)*var(--book))] min-w-11 transition-[flex] duration-450 ease-out sm:min-w-12 ${
-        open ? 'aspect-[2/3] flex-none' : 'max-w-20 flex-[1_1_0]'
+      className={`h-[calc((100%-0.875rem)*var(--book))] min-w-11 transition-[flex-grow,flex-shrink,flex-basis,max-width] duration-450 ease-out [--open:calc(12.5rem*var(--book))] sm:min-w-12 sm:[--open:calc(15.5rem*var(--book))] ${
+        open ? 'max-w-(--open) flex-[0_0_var(--open)]' : 'max-w-20 flex-[1_1_0rem]'
       }`}
       style={{ '--book': height } as CSSProperties}
     >
