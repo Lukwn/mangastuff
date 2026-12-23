@@ -51,6 +51,7 @@
 - **Interfaz adaptativa:** el mismo diseño de revista que la web, con la navegación abajo en móvil y arriba en tablets (`sw600dp`).
 - **Color de acento a elegir:** ocho colores en *Ajustes → Color*; el logo y el icono de la app cambian con él.
 - **Recortes y marcadores:** mantén pulsada una viñeta para guardarla, también sin conexión (se sube después). El mural es el mismo que en la web.
+- **Portada propia y página final:** las mismas que en la web; en el lector se llega al final pasando la última página o, en cascada, desde el botón *Ver el final*.
 - **Actualizaciones desde la app:** comprobación y descarga directa desde **GitHub Releases** en *Ajustes → Buscar actualización*.
 
 ### Cliente Web / PWA (`web/`)

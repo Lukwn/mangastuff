@@ -23,12 +23,13 @@ android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Materia
     data/notify/   NewChaptersWorker, NewChaptersChecker, NewChaptersNotifier (avisos de capítulos nuevos)
     data/progress/ ProgressRepository, ChapterProgressTracker, ProgressMerge
     data/clips/    ClipRepository (recortes: primero en el dispositivo, luego en el servidor), ClipsApi
+    data/covers/   CoverRepository (portadas propias y de los tomos), CoversApi, OwnCover (coverOf)
     data/db/       Room (local_mangas, local_chapters, download_tasks, pending_progress)
     data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
                    ReadingDownloads (siguientes capítulos y borrado al leer),
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
-    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader (reader/clipping: recortar), clips (mural y marcadores), downloads, history, settings
+    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader (reader/clipping: recortar), clips (mural y marcadores), covers (elegir portada), ending (página final), downloads, history, settings
   licenses/      licencia de la fuente de los titulares (OFL)
   app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
 .github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
@@ -270,6 +271,10 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
   - Misma lógica que la web, cambiar las dos a la vez: `FindPanels.kt` ↔ `find-panels.ts`, `ClipArea.kt` ↔ `clip-area.ts`, `StageLayout.kt` ↔ `stage-layout.ts`, `WallLayout.kt` ↔ `wall-layout.ts`, `ChapterProgressTracker.visitLimit` ↔ `use-reader-progress.ts`.
   - Se corta del archivo de la página (`PageRegion`, solo la zona pedida), no de la pantalla: la página nunca se decodifica entera, salvo en los formatos que `BitmapRegionDecoder` no lee.
   - Cada lector descarga sus páginas en una carpeta propia (`ReaderPageSource`): «Leer desde aquí» puede abrir el mismo capítulo dos veces y uno no debe borrar las del otro. Las que queden se limpian al arrancar.
+- **Portada propia** (`data/covers/`, `ui/covers/`): como en la web. Donde se enseñe un manga del usuario, `manga.cover` (`OwnCover.kt`), nunca `thumbnailUrl`. `CoverChange` abre el selector y ofrece deshacer en un `NoticeBar`; las pantallas que siguen vivas debajo observan `ownCovers.changes`. Se enmarca leyendo solo la zona elegida del archivo (`PageRegion`).
+- **Página final** (`ui/ending/`): `EndingActivity` es una sola `RecyclerView` cuyas secciones se añaden en orden, cada una cuando se resuelven las de arriba; si no hay nada que enseñar, no existe. `EndingModel` la conserva al rotar. El friso (`FriezeView`) solo mantiene bitmaps de las tiras en pantalla. En el lector, al abrir el último capítulo con servidor se mira si la serie está terminada: en paginado, pasar la última página abre la página final (y atrás vuelve a la última página); en cascada, botón en el panel.
+  - Misma lógica que la web, cambiar las dos a la vez: `SeriesEnding.kt` ↔ `series-ending.ts` (y `inReadingOrder` / `evenly` de `ending-page.tsx`), `VolumeLocales.kt` ↔ `volume-queries.ts`, `Framing.kt` ↔ el encuadre de `features/covers/`.
+  - Diferencia: en un manga fuera de la biblioteca, Android no ofrece «Usar de portada» sobre los recortes.
 - **Red:** el token solo se envía al servidor configurado, nunca a otros hosts (portadas de AniList, GitHub). Sin URL por defecto; `http://` solo en *debug*. `login()` comprueba antes con `aboutServer` que la dirección es un Suwayomi (una URL mal escrita puede ser de otra persona) y las peticiones GraphQL no siguen redirecciones (`serverClient` / `authServerClient`).
 - Las queries van como texto en `data/network/`: tras cambiarlas o subir `SUWAYOMI_TAG`, ejecutar `pnpm check:android-graphql`.
 - **Publicar:** subir `versionCode` y `versionName`. Un push a `main` con una versión nueva **publica una Release pública**.
