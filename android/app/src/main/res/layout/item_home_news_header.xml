@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginStart="-12dp"
     android:layout_marginTop="26dp"
     android:layout_marginEnd="-12dp"
     android:background="?attr/obi"
+    android:baselineAligned="false"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/gutter"
     android:paddingTop="26dp">
@@ -25,4 +27,35 @@
         android:fontFamily="sans-serif-medium"
         android:textColor="@color/bg_app"
         android:textSize="15sp" />
+
+    <!-- The weekly issue, a little over half as wide. -->
+    <LinearLayout
+        android:id="@+id/issue"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"
+        android:visibility="gone"
+        android:weightSum="100">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="54"
+            android:orientation="vertical">
+
+            <com.lukwn.lectormanga.ui.issue.IssueCoverView
+                android:id="@+id/issue_cover"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/bg_app"
+                app:issueOutline="true" />
+
+            <Button
+                android:id="@+id/btn_issue"
+                style="@style/Button.Primary.Large"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_button_ink"
+                android:textColor="@color/text_primary" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

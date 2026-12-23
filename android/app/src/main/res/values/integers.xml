@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Covers per row on the last page of the weekly issue; 0 = all of them in one. -->
+    <integer name="issue_columns">2</integer>
+</resources>

@@ -56,6 +56,8 @@ data class ChapterRef(
     val uploadDate: String? = null,
     val chapterNumber: Double = -1.0,
     val fetchedAt: String? = null, // seconds
+    val sourceOrder: Int = 0,
+    val scanlator: String? = null,
 )
 
 /** Which series the server skips when looking for new chapters; per account. */
@@ -152,6 +154,7 @@ data class Chapter(
     val lastPageRead: Int = 0,
     val lastReadAt: String? = null, // seconds
     val pageCount: Int = -1,
+    val fetchedAt: String? = null, // seconds
 ) : NumberedChapter
 
 @Serializable

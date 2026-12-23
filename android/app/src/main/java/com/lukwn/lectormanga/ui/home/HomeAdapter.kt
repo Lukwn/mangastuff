@@ -20,6 +20,7 @@ import com.lukwn.lectormanga.databinding.ItemMangaCardBinding
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.setUpCoverRow
+import com.lukwn.lectormanga.ui.issue.IssueFront
 import com.lukwn.lectormanga.ui.widget.FlowGroup
 
 sealed interface HomeRow {
@@ -54,9 +55,12 @@ sealed interface HomeRow {
         enum class Size(val sp: Float) { SMALL(22f), NORMAL(34f), BIG(64f) }
     }
 
-    data class NewsHeader(val summary: String) : HomeRow {
+    data class NewsHeader(val summary: String, val issue: Teaser? = null) : HomeRow {
         override val key = "news"
     }
+
+    /** The weekly issue, inside «Nuevo»: what it says, its front page and its button. */
+    data class Teaser(val text: String, val front: IssueFront, val button: String)
 
     /** A manga of «Nuevo»; the [last] one closes the yellow block. */
     data class NewsItem(val card: UiMangaCard, val number: String, val whenText: String, val last: Boolean) : HomeRow {
@@ -104,6 +108,7 @@ class HomeAdapter(
     private val onSearch: () -> Unit = {},
     private val onOrigin: (String) -> Unit = {},
     private val onContinue: (HomeRow.Hero) -> Unit = {},
+    private val onIssue: () -> Unit = {},
     private val onOpen: (card: UiMangaCard, inLibrary: Boolean) -> Unit,
     private val onAction: (HomeRow.Action) -> Unit,
 ) : ListAdapter<HomeRow, RecyclerView.ViewHolder>(DIFF) {
@@ -159,7 +164,7 @@ class HomeAdapter(
                 (holder as MangaCardAdapter.VH).bind(row.card)
                 holder.itemView.setOnClickListener { onOpen(row.card, false) }
             }
-            is HomeRow.NewsHeader -> (holder as NewsHeaderVH).b.summary.text = row.summary
+            is HomeRow.NewsHeader -> (holder as NewsHeaderVH).bind(row)
             is HomeRow.NewsItem -> (holder as NewsVH).bind(row)
             HomeRow.Search, HomeRow.Loading -> Unit
         }
@@ -184,7 +189,18 @@ class HomeAdapter(
         }
     }
 
-    private class NewsHeaderVH(val b: ItemHomeNewsHeaderBinding) : RecyclerView.ViewHolder(b.root)
+    private inner class NewsHeaderVH(private val b: ItemHomeNewsHeaderBinding) : RecyclerView.ViewHolder(b.root) {
+        fun bind(row: HomeRow.NewsHeader) {
+            val issue = row.issue
+            b.summary.text = issue?.text ?: row.summary
+            b.issue.visibility = if (issue == null) View.GONE else View.VISIBLE
+            if (issue == null) return
+            b.issueCover.show(issue.front)
+            b.btnIssue.text = issue.button
+            b.issueCover.setOnClickListener { onIssue() }
+            b.btnIssue.setOnClickListener { onIssue() }
+        }
+    }
 
     private inner class NewsVH(private val b: ItemHomeNewsBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(row: HomeRow.NewsItem) {

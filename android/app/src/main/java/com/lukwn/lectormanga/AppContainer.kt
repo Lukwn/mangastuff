@@ -13,6 +13,7 @@ import com.lukwn.lectormanga.data.download.LocalDownloadManager
 import com.lukwn.lectormanga.data.download.LocalLibraryImporter
 import com.lukwn.lectormanga.data.download.ReadingDownloads
 import com.lukwn.lectormanga.data.library.BatchRepository
+import com.lukwn.lectormanga.data.library.IssueRepository
 import com.lukwn.lectormanga.data.network.AniListApi
 import com.lukwn.lectormanga.data.network.SuwayomiApi
 import com.lukwn.lectormanga.data.network.SuwayomiGraphQlClient
@@ -53,6 +54,7 @@ class AppContainer(context: Context) {
         suwayomiApi, CoversApi(ClipsHttp(prefs, httpClient)), recommendations, aniListApi, covers, appScope,
     )
     val batches = BatchRepository(suwayomiApi)
+    val issues = IssueRepository(suwayomiApi, progress, appScope)
     val newChaptersChecker = NewChaptersChecker(suwayomiApi, prefs)
     val newChaptersNotifier = NewChaptersNotifier(context, suwayomiApi::resolveUrl) { context.getColor(prefs.accent.colorRes) }
     val appUpdater = AppUpdater(context, httpClient.plainClient)
@@ -70,5 +72,6 @@ class AppContainer(context: Context) {
         prefs.newChaptersSince = 0L
         newChaptersNotifier.dismissAll()
         recommendations.clear()
+        issues.clear()
     }
 }

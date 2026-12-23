@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- `contents` and `closing` are different views in portrait and landscape: a saved state would crash the other one. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:id="@+id/contents"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:saveEnabled="false"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/front_box"
+                    android:layout_width="240dp"
+                    android:layout_height="match_parent">
+
+                    <com.lukwn.lectormanga.ui.issue.IssueCoverView
+                        android:id="@+id/front"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <ImageButton
+                        android:id="@+id/btn_issue_back"
+                        style="@style/IconButton.Ink"
+                        android:contentDescription="@string/action_back"
+                        android:src="@drawable/ic_back" />
+                </FrameLayout>
+
+            <ScrollView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/gutter"
+                    android:paddingTop="32dp"
+                    android:paddingBottom="32dp">
+
+                    <TextView
+                        style="@style/Title.Page"
+                        android:layout_marginBottom="24dp"
+                        android:text="@string/issue_contents" />
+
+                    <LinearLayout
+                        android:id="@+id/rows"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <Button
+                        android:id="@+id/btn_start"
+                        style="@style/Button.Primary.Large"
+                        android:layout_marginTop="24dp" />
+                </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
+
+        <include
+            android:id="@+id/title_page"
+            layout="@layout/part_issue_title" />
+
+        <FrameLayout
+            android:id="@+id/closing"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:saveEnabled="false">
+
+            <LinearLayout
+                android:id="@+id/covers"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical" />
+
+            <LinearLayout
+                android:layout_width="420dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:background="@color/bg_app"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/gutter"
+                android:paddingTop="24dp"
+                android:paddingBottom="32dp">
+
+                <TextView
+                    style="@style/Title.Page"
+                    android:text="@string/issue_bye" />
+
+                <TextView
+                    android:id="@+id/summary"
+                    style="@style/Text"
+                    android:layout_marginTop="16dp"
+                    android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/btn_close"
+                    style="@style/Button.Primary.Large"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/issue_close" />
+
+                <Button
+                    android:id="@+id/btn_skipped"
+                    style="@style/Button.Text"
+                    android:layout_marginStart="-10dp"
+                    android:layout_marginTop="8dp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <ProgressBar
+            android:id="@+id/loading"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center" />
+
+        <LinearLayout
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="32dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/status_title"
+                style="@style/Title"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/status_detail"
+                style="@style/Empty"
+                android:padding="16dp" />
+
+            <Button
+                android:id="@+id/btn_status_retry"
+                style="@style/Button.Primary"
+                android:text="@string/action_retry" />
+
+            <Button
+                android:id="@+id/btn_status_back"
+                style="@style/Button.Text"
+                android:layout_marginTop="4dp"
+                android:text="@string/issue_home" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <com.lukwn.lectormanga.ui.issue.IssueEdgeView
+        android:id="@+id/edge"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

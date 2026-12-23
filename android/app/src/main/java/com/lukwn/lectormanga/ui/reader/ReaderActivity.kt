@@ -26,6 +26,9 @@ import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.clips.ClipDraft
 import com.lukwn.lectormanga.data.db.LocalChapterEntity
+import com.lukwn.lectormanga.data.library.Issue
+import com.lukwn.lectormanga.data.library.IssuePlace
+import com.lukwn.lectormanga.data.library.placeIn
 import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.network.NumberedChapter
 import com.lukwn.lectormanga.data.prefs.EffectiveReaderSettings
@@ -37,6 +40,9 @@ import com.lukwn.lectormanga.data.progress.ReadState
 import com.lukwn.lectormanga.databinding.ActivityReaderBinding
 import com.lukwn.lectormanga.ui.clips.ClipsActivity
 import com.lukwn.lectormanga.ui.common.Dialogs
+import com.lukwn.lectormanga.ui.issue.IssueActivity
+import com.lukwn.lectormanga.ui.issue.edge
+import com.lukwn.lectormanga.ui.issue.entryNumber
 import com.lukwn.lectormanga.ui.ending.EndingActivity
 import com.lukwn.lectormanga.ui.common.copiesOf
 import com.lukwn.lectormanga.ui.common.nextChapter
@@ -143,6 +149,11 @@ class ReaderActivity : FragmentActivity() {
     private var seriesFinished = false
     private var finishedJob: Job? = null
     private var openingEnding = false
+    /** Opened from the weekly issue: previous and next are the ones of the issue. */
+    private var inIssue = false
+    /** Null until it is loaded. */
+    private var issue: Issue? = null
+    private var leavingToIssue = false
 
     private val closeClipOnBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closeClip()
@@ -157,6 +168,7 @@ class ReaderActivity : FragmentActivity() {
         mangaTitle = intent.getStringExtra(EXTRA_MANGA_TITLE).orEmpty()
         chapterId = intent.getIntExtra(EXTRA_CHAPTER_ID, 0)
         visitPage = if (intent.hasExtra(EXTRA_PAGE)) intent.getIntExtra(EXTRA_PAGE, 0) else null
+        inIssue = intent.getBooleanExtra(EXTRA_ISSUE, false)
         savedInstanceState?.let(::restoreState)
         (supportFragmentManager.findFragmentByTag(SETTINGS_TAG) as? ReaderSettingsSheet)
             ?.onSettingsChanged = ::onSettingsChanged
@@ -212,7 +224,71 @@ class ReaderActivity : FragmentActivity() {
         val initialSettings = container.prefs.effectiveReaderSettings(mangaId)
         applyWindowFlags(initialSettings)
         applyScrubberDirection(initialSettings)
+        showIssueLabels()
         loadChapterListAndStart()
+        if (inIssue) loadIssue()
+    }
+
+    /** The chapter opens without waiting for it; until it is known there is nothing next. */
+    private fun loadIssue() {
+        lifecycleScope.launch {
+            issue = try {
+                container.issues.opened()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (issue == null) inIssue = false
+            showIssueLabels()
+            // Already on screen: it now knows what surrounds it.
+            if (totalPages > 0) {
+                showNeighbours()
+                updateEnd()
+                updateEdge()
+                checkSeriesFinished(chapterId)
+                if (currentPage >= totalPages - 4) prepare(1)
+            }
+        }
+    }
+
+    /** Where the chapter is in the issue; null outside it. */
+    private fun place(): IssuePlace? = if (inIssue) issue?.let { placeIn(it, chapterId) } else null
+
+    private fun showIssueLabels() {
+        binding.btnBack.contentDescription =
+            getString(if (inIssue) R.string.issue_back else R.string.reader_back_to_manga)
+        binding.btnErrorBack.setText(if (inIssue) R.string.issue_back else R.string.reader_back_to_manga)
+    }
+
+    private fun showNeighbours() {
+        binding.btnPrevChapter.alpha = if (adjacentChapter(-1) != null) 1f else 0.35f
+        binding.btnNextChapter.alpha = if (adjacentChapter(1) != null) 1f else 0.35f
+    }
+
+    private fun updateEnd() {
+        val end = chapterEnd()
+        cascadeView?.setEnd(end)
+        pagedView?.setEnd(end)
+    }
+
+    private fun updateEdge() {
+        val shown = issue?.takeIf { hudVisible && place() != null }
+        binding.issueEdge.visibility = if (shown == null) View.GONE else View.VISIBLE
+        shown ?: return
+        binding.issueEdge.show(
+            shown.edge(container.suwayomiApi::resolveUrl, chapterId, currentPage, totalPages),
+            lifecycleScope,
+        )
+    }
+
+    /** To the title page of the next series, or to the last page of the issue. */
+    private fun leaveToIssue(place: IssuePlace) {
+        if (leavingToIssue) return
+        leavingToIssue = true
+        flushProgressNow()
+        startActivity(IssueActivity.createIntent(this, place.nextSeries?.manga?.id ?: IssueActivity.CLOSING))
+        finish()
     }
 
     private fun restoreState(state: Bundle) {
@@ -220,6 +296,7 @@ class ReaderActivity : FragmentActivity() {
         restoredPage = if (state.containsKey(STATE_PAGE)) state.getInt(STATE_PAGE) else null
         visitPage = if (state.containsKey(STATE_VISIT_PAGE)) state.getInt(STATE_VISIT_PAGE) else null
         visitUpTo = if (state.containsKey(STATE_VISIT_LIMIT)) state.getInt(STATE_VISIT_LIMIT) else null
+        inIssue = state.getBoolean(STATE_ISSUE, inIssue)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -230,6 +307,7 @@ class ReaderActivity : FragmentActivity() {
         page?.let { outState.putInt(STATE_PAGE, it) }
         visitPage?.let { outState.putInt(STATE_VISIT_PAGE, it) }
         visitUpTo?.let { outState.putInt(STATE_VISIT_LIMIT, it) }
+        outState.putBoolean(STATE_ISSUE, inIssue)
     }
 
     private fun loadChapterListAndStart() {
@@ -338,8 +416,7 @@ class ReaderActivity : FragmentActivity() {
                 val origin = getString(if (source.isLocal) R.string.local_badge else R.string.online_badge)
                 binding.hudChapterName.text = listOfNotNull(navEntry?.name, origin).joinToString(" · ")
 
-                binding.btnPrevChapter.alpha = if (adjacentChapter(-1) != null) 1f else 0.35f
-                binding.btnNextChapter.alpha = if (adjacentChapter(1) != null) 1f else 0.35f
+                showNeighbours()
 
                 binding.pageScrubber.max = (totalPages - 1).coerceAtLeast(0)
                 binding.loadingOverlay.visibility = View.GONE
@@ -409,6 +486,13 @@ class ReaderActivity : FragmentActivity() {
     /** The chapter before or after the one being read. */
     private fun adjacentChapter(delta: Int): ChapterNavEntry? {
         val current = chapters.find { it.id == chapterId } ?: return null
+        if (inIssue && delta != 0) {
+            val loaded = issue ?: return null
+            placeIn(loaded, chapterId)?.let { place ->
+                val id = (if (delta > 0) place.next else place.previous)?.id
+                return chapters.find { it.id == id }
+            }
+        }
         return when {
             delta > 0 -> nextChapter(chapters, current)
             delta < 0 -> previousChapter(chapters, current)
@@ -510,7 +594,7 @@ class ReaderActivity : FragmentActivity() {
             view.onToggleHud = { setHudVisible(!hudVisible) }
             view.onNextChapter = { navigateAdjacentChapter(1) }
             view.onBackToManga = { finish() }
-            view.onFinish = ::openEnding
+            view.onFinish = ::finishChapters
             view.onLongPress = ::onPageLongPress
             binding.readerContainer.addView(view)
             view.bind(
@@ -535,7 +619,7 @@ class ReaderActivity : FragmentActivity() {
             view.onNextChapter = { navigateAdjacentChapter(1) }
             view.onPrevChapter = { navigateAdjacentChapter(-1, startAtEnd = true) }
             view.onBackToManga = { finish() }
-            view.onFinish = ::openEnding
+            view.onFinish = ::finishChapters
             view.onLongPress = ::onPageLongPress
             binding.readerContainer.addView(view)
             view.bind(
@@ -558,19 +642,36 @@ class ReaderActivity : FragmentActivity() {
         updateFloatingPill(settings)
     }
 
+    /** Past the last page: to the issue, or to the ending of the series. */
+    private fun finishChapters() {
+        val place = place()
+        if (place == null) openEnding() else if (place.next == null) leaveToIssue(place)
+    }
+
     private fun chapterEnd(): ChapterEnd {
+        val place = place()
+        val turn = if (place != null && place.next == null) {
+            val after = place.nextSeries
+            IssueTurn(issue!!.number, after?.let(::entryNumber), after?.manga?.title)
+        } else {
+            null
+        }
         return ChapterEnd(
             read = adjacentChapter(0),
             next = adjacentChapter(1),
             // Without this one, which may not be saved as read yet.
-            left = unreadLeft(chapters, chapterId),
+            left = if (turn != null) 0 else unreadLeft(chapters, chapterId),
             finished = seriesFinished,
             mangaTitle = mangaTitle,
+            issue = turn,
+            inIssue = place != null,
         )
     }
 
     /** Only a chapter with none after it can end a series; asked in the background, and only with a server. */
     private fun checkSeriesFinished(loaded: Int) {
+        // Inside the issue a series does not end: the next one follows.
+        if (inIssue && (issue == null || place() != null)) return
         if (container.prefs.offlineMode || chapters.none { it.id == loaded } || adjacentChapter(1) != null) return
         // Looking at a page is not reading the chapter.
         val justRead = loaded.takeIf { visitPage == null }
@@ -635,6 +736,7 @@ class ReaderActivity : FragmentActivity() {
         }
 
         if (progress.onPage(page, totalPages)) onChapterFinished()
+        updateEdge()
         scheduleProgressSave()
 
         if (totalPages > 0 && page >= totalPages - 4) prepare(1)
@@ -653,6 +755,7 @@ class ReaderActivity : FragmentActivity() {
             // The reader may be closing.
             container.appScope.launch { progressRepository.setRead(manga, marked, isRead = true, keepPage = true) }
         }
+        container.issues.markRead(read)
         container.readingDownloads.onChapterFinished(chapterId, chapters)
     }
 
@@ -691,6 +794,12 @@ class ReaderActivity : FragmentActivity() {
                 dialog.dismiss()
                 val chosen = reversed[which]
                 if (chosen.id != chapterId) {
+                    // Outside the issue it is normal reading from then on.
+                    if (issue?.let { placeIn(it, chosen.id) } == null) {
+                        inIssue = false
+                        showIssueLabels()
+                        updateEdge()
+                    }
                     loadChapter(chosen.id, startAtEnd = false)
                 }
             }
@@ -779,6 +888,7 @@ class ReaderActivity : FragmentActivity() {
         binding.hudTop.visibility = if (visible) View.VISIBLE else View.GONE
         binding.hudBottom.visibility = if (visible) View.VISIBLE else View.GONE
         updateFloatingPill(container.prefs.effectiveReaderSettings(mangaId))
+        updateEdge()
 
         val controller = WindowInsetsControllerCompat(window, binding.root)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -961,6 +1071,8 @@ class ReaderActivity : FragmentActivity() {
         private const val EXTRA_MANGA_TITLE = "manga_title"
         private const val EXTRA_CHAPTER_ID = "chapter_id"
         private const val EXTRA_PAGE = "page"
+        private const val EXTRA_ISSUE = "issue"
+        private const val STATE_ISSUE = "issue"
         private const val STATE_CHAPTER = "chapter_id"
         private const val STATE_PAGE = "page"
         private const val STATE_VISIT_PAGE = "visit_page"
@@ -974,12 +1086,14 @@ class ReaderActivity : FragmentActivity() {
             mangaTitle: String,
             chapterId: Int,
             page: Int? = null,
+            issue: Boolean = false,
         ): Intent =
             Intent(context, ReaderActivity::class.java).apply {
                 putExtra(EXTRA_MANGA_ID, mangaId)
                 putExtra(EXTRA_MANGA_TITLE, mangaTitle)
                 putExtra(EXTRA_CHAPTER_ID, chapterId)
                 page?.let { putExtra(EXTRA_PAGE, it) }
+                if (issue) putExtra(EXTRA_ISSUE, true)
             }
     }
 }

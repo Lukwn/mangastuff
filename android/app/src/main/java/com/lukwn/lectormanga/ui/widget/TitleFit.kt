@@ -18,10 +18,11 @@ object TitleFit {
         maxHeight: Float,
         maxSize: Float,
         extraHeight: Float = 0f,
+        maxLines: Int = MAX_LINES,
         measure: (String) -> Float,
     ): Fit {
         val words = title.trim().split(Regex("\\s+"))
-        return (1..minOf(MAX_LINES, words.size)).map { count ->
+        return (1..minOf(maxLines, words.size)).map { count ->
             val lines = split(words, count, measure)
             val widest = lines.maxOf(measure) + END
             Fit(minOf(maxSize, maxHeight / (count * LINE_HEIGHT + extraHeight), width / widest), lines)

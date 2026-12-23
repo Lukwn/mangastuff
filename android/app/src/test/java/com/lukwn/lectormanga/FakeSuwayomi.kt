@@ -36,6 +36,7 @@ class FakeSuwayomi {
         @Volatile var isDownloaded: Boolean = false,
         val number: Double? = null,
         val scanlator: String? = null,
+        var pageCount: Int = -1,
     )
 
     /** The patches of `UpdateChapters`, with the ids they were for. */
@@ -73,6 +74,8 @@ class FakeSuwayomi {
     val latestRead = java.util.concurrent.ConcurrentHashMap<Int, Int>()
     /** Chapter id of the last one opened, by manga. */
     val lastRead = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+    /** When the latest chapter of a manga was published, in milliseconds. */
+    val latestUploaded = java.util.concurrent.ConcurrentHashMap<Int, Long>()
 
     /** What the account excludes from looking for new chapters. */
     @Volatile
@@ -225,6 +228,10 @@ class FakeSuwayomi {
                 val ids = vars.getValue("ids").jsonArray.map { it.jsonPrimitive.int }
                 nodes("chapters", ids.mapNotNull { chapters[it] }.map(::chapterJson))
             }
+            "UnreadChapters" -> {
+                val ids = vars.getValue("mangaIds").jsonArray.map { it.jsonPrimitive.int }
+                nodes("chapters", chapters.values.filter { it.mangaId in ids && !it.isRead }.map(::chapterJson))
+            }
             "MangaChapters" -> {
                 val mangaId = vars.getValue("mangaId").jsonPrimitive.int
                 nodes("chapters", chapters.values.filter { it.mangaId == mangaId }.map(::chapterJson))
@@ -251,6 +258,7 @@ class FakeSuwayomi {
             }
             "FetchChapterPages" -> {
                 val chapter = chapters.getValue(vars.getValue("chapterId").jsonPrimitive.int)
+                chapter.pageCount = 4
                 buildJsonObject {
                     put(
                         "fetchChapterPages",
@@ -499,13 +507,24 @@ class FakeSuwayomi {
                 buildJsonObject {
                     put("id", chapter)
                     put("lastReadAt", (chapters[chapter]?.lastReadAtSeconds ?: 0L).toString())
+                    chapters[chapter]?.scanlator?.let { put("scanlator", it) }
                 },
             )
         }
         latestRead[id]?.let { chapter ->
-            put("latestReadChapter", buildJsonObject { put("id", chapter); chapters[chapter]?.number?.let { put("chapterNumber", it) } })
+            put(
+                "latestReadChapter",
+                buildJsonObject {
+                    put("id", chapter)
+                    put("sourceOrder", chapter)
+                    chapters[chapter]?.number?.let { put("chapterNumber", it) }
+                },
+            )
         }
         unreadCounts[id]?.let { put("unreadCount", it) }
+        latestUploaded[id]?.let {
+            put("latestUploadedChapter", buildJsonObject { put("id", 0); put("uploadDate", it.toString()) })
+        }
         thumbnails[id]?.let { put("thumbnailUrl", it) }
         // Fresh: the page does not need to ask the source for anything.
         put("initialized", true)
@@ -561,5 +580,7 @@ class FakeSuwayomi {
         put("isRead", ch.isRead)
         put("isDownloaded", ch.isDownloaded)
         put("lastReadAt", ch.lastReadAtSeconds.toString())
+        put("fetchedAt", ch.fetchedAtSeconds.toString())
+        put("pageCount", ch.pageCount)
     }
 }

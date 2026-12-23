@@ -28,7 +28,9 @@ import com.lukwn.lectormanga.data.discover.DiscoverGenres
 import com.lukwn.lectormanga.data.discover.LibraryIndex
 import com.lukwn.lectormanga.data.discover.RecommendationRepository
 import com.lukwn.lectormanga.data.discover.Recommender
+import com.lukwn.lectormanga.data.library.IssueRepository
 import com.lukwn.lectormanga.data.library.isGathering
+import com.lukwn.lectormanga.data.library.seriesLeft
 import com.lukwn.lectormanga.data.network.DiscoverHomeData
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaCard
@@ -44,6 +46,8 @@ import com.lukwn.lectormanga.ui.common.coverColumns
 import com.lukwn.lectormanga.ui.common.kept
 import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.history.HistoryActivity
+import com.lukwn.lectormanga.ui.issue.IssueActivity
+import com.lukwn.lectormanga.ui.issue.front
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import com.lukwn.lectormanga.ui.widget.FlowGroup
@@ -81,6 +85,8 @@ class HomeFragment : Fragment() {
     private var discoverJob: Job? = null
     private var personal by kept(::model, HomeModel::personal)
     private var personalJob: Job? = null
+    private var issue by kept(::model, HomeModel::issue)
+    private var issueJob: Job? = null
 
     /** Changes of own covers already on screen. */
     private var seenCovers = 0
@@ -111,6 +117,7 @@ class HomeFragment : Fragment() {
                 val id = hero.card.key.toInt()
                 startActivity(ReaderActivity.createIntent(requireContext(), id, hero.card.title, hero.chapterId))
             },
+            onIssue = { startActivity(IssueActivity.createIntent(requireContext())) },
             onOpen = ::openCard,
             onAction = ::runAction,
         )
@@ -135,6 +142,8 @@ class HomeFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Coming back from reading it, it may say something else.
+                loadIssue()
                 launch {
                     container.db.localLibraryDao().observeDownloadedSummaries().collect {
                         downloaded = it
@@ -181,11 +190,13 @@ class HomeFragment : Fragment() {
                     offline = false
                     library = mangas
                     loadPersonal()
+                    loadIssue()
                 }
                 .onFailure {
                     ensureActive()
                     offline = true
                     library = emptyList()
+                    issue = null
                 }
             render()
         }
@@ -201,6 +212,35 @@ class HomeFragment : Fragment() {
             personal = result ?: RecommendationRepository.Personal()
             render()
         }
+    }
+
+    /** Another extra: until it is known, or if it fails, «Nuevo» is as always. */
+    private fun loadIssue() {
+        if (library.isEmpty() || offline || container.prefs.offlineMode) return
+        val mangas = library
+        issueJob?.cancel()
+        issueJob = viewLifecycleOwner.lifecycleScope.launch {
+            val found = runCatching { container.issues.current(mangas) }.getOrNull()
+            ensureActive()
+            issue = found
+            render()
+        }
+    }
+
+    private fun teaser(): HomeRow.Teaser? {
+        val current = issue?.takeIf { it.status != IssueRepository.Status.DONE && !offline } ?: return null
+        val found = current.issue
+        val new = current.status == IssueRepository.Status.NEW
+        val left = seriesLeft(found).size
+        return HomeRow.Teaser(
+            text = if (new) {
+                getString(R.string.issue_out, found.number, found.series.size)
+            } else {
+                resources.getQuantityString(R.plurals.issue_going, left, found.number, left)
+            },
+            front = found.front(requireContext(), container.suwayomiApi::resolveUrl),
+            button = getString(if (new) R.string.issue_open else R.string.issue_resume),
+        )
     }
 
     private fun loadGenreShelf(origin: String, genres: List<String>) {
@@ -375,7 +415,7 @@ class HomeFragment : Fragment() {
 
     private fun MutableList<HomeRow>.addNews() {
         val news = HomeNews.of(library, System.currentTimeMillis()) ?: return
-        add(HomeRow.NewsHeader(news.summary))
+        add(HomeRow.NewsHeader(news.summary, teaser()))
         news.items.forEachIndexed { index, item ->
             add(HomeRow.NewsItem(toUiCard(item.manga), item.number, item.whenText, index == news.items.lastIndex))
         }
@@ -602,4 +642,5 @@ internal class HomeModel : ViewModel() {
     var discoverError: String? = null
     var personal: RecommendationRepository.Personal? = null
     var genreShelf: GenreShelf? = null
+    var issue: IssueRepository.Current? = null
 }

@@ -74,7 +74,7 @@ class PagedReaderView @JvmOverloads constructor(
     var onNextChapter: (() -> Unit)? = null
     var onPrevChapter: (() -> Unit)? = null
     var onBackToManga: (() -> Unit)? = null
-    /** Passing the last page of a finished series. */
+    /** Passing the last page of a finished series, or of a series of the weekly issue. */
     var onFinish: (() -> Unit)? = null
 
     /** With the point of the reader that was held; true if it is taken. */
@@ -178,7 +178,7 @@ class PagedReaderView @JvmOverloads constructor(
                 if (state != ViewPager2.SCROLL_STATE_IDLE) return
                 // What was measured during the swipe.
                 scheduleRegroup()
-                if (!end.finished) return
+                if (!end.leaves) return
                 if (spreads.getOrNull(pager.currentItem)?.isEndPanel != true) return
                 // Not from inside the callback of the scroll.
                 pager.post { finishSeries() }
@@ -252,7 +252,7 @@ class PagedReaderView @JvmOverloads constructor(
     fun step(readingDelta: Int) {
         val next = currentSpreadIndex + readingDelta
         when {
-            readingDelta > 0 && end.finished && spreads.getOrNull(next)?.isEndPanel != false -> finishSeries()
+            readingDelta > 0 && end.leaves && spreads.getOrNull(next)?.isEndPanel != false -> finishSeries()
             next in spreads.indices -> pager.setCurrentItem(next, pageTransitions)
             next >= spreads.size && end.next != null -> onNextChapter?.invoke()
             next < 0 -> onPrevChapter?.invoke()

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The title page of a series, with its cover on the right. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:baselineAligned="false">
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="56" />
+
+        <com.lukwn.lectormanga.ui.widget.ArtView
+            android:id="@+id/art"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="44" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingVertical="20dp"
+        android:weightSum="1">
+
+        <TextView
+            android:id="@+id/number"
+            style="@style/Title"
+            android:layout_width="360dp"
+            android:layout_height="@dimen/issue_number_height"
+            android:layout_marginStart="@dimen/gutter"
+            android:autoSizeMaxTextSize="400dp"
+            android:autoSizeMinTextSize="48dp"
+            android:autoSizeTextType="uniform"
+            android:maxLines="1" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <com.lukwn.lectormanga.ui.widget.InkTitle
+            android:id="@+id/name"
+            android:layout_width="480dp"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/gutter"
+            app:titleMaxHeight="150dp"
+            app:titleMaxSize="96dp" />
+
+        <TextView
+            android:id="@+id/detail"
+            style="@style/Text"
+            android:layout_marginTop="16dp"
+            android:paddingStart="@dimen/gutter"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

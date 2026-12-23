@@ -20,4 +20,7 @@
     <dimen name="ending_next_size">80sp</dimen>
     <dimen name="ending_pick_size">42sp</dimen>
     <dimen name="ending_frieze_height">300dp</dimen>
+    <!-- The weekly issue: its edge, the number of a title page and the covers of the last page. -->
+    <dimen name="issue_edge">8dp</dimen>
+    <dimen name="issue_number_height">200dp</dimen>
 </resources>

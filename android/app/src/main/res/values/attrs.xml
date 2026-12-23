@@ -3,6 +3,11 @@
     <!-- The accent colour: the theme sets it and the Accent.* overlays change it. -->
     <attr name="obi" format="color" />
 
+    <declare-styleable name="IssueCoverView">
+        <!-- A rule of ink around it, to tell it from the page it lies on. -->
+        <attr name="issueOutline" format="boolean" />
+    </declare-styleable>
+
     <declare-styleable name="InkTitle">
         <!-- The letters are as large as they fit, up to this size and this height of the block. -->
         <attr name="titleMaxSize" format="dimension" />

@@ -447,4 +447,43 @@
     <string name="cast_supporting">Secundarios</string>
     <string name="cast_empty">AniList no tiene el reparto de este manga.</string>
     <string name="cast_failed">No se pudo cargar el reparto. %1$s</string>
+
+    <string name="issue_date">N.º %1$d · %2$s</string>
+    <string name="issue_cover_description">Número %1$d: %2$s</string>
+    <string name="issue_title_description">Leer %1$s</string>
+    <string name="issue_out">Ha salido el número %1$d: %2$d series para leer de una sentada.</string>
+    <plurals name="issue_going">
+        <item quantity="one">Vas por el número %1$d. Te queda una serie.</item>
+        <item quantity="other">Vas por el número %1$d. Te quedan %2$d series.</item>
+    </plurals>
+    <string name="issue_open">Leer el número</string>
+    <string name="issue_resume">Seguir con el número</string>
+    <string name="issue_contents">En este número</string>
+    <string name="issue_start">Empezar</string>
+    <string name="issue_continue">Seguir</string>
+    <string name="issue_again">Leer otra vez</string>
+    <string name="issue_read">Leído</string>
+    <plurals name="issue_pages">
+        <item quantity="one">%d página</item>
+        <item quantity="other">%d páginas</item>
+    </plurals>
+    <plurals name="issue_chapters">
+        <item quantity="one">%d capítulo</item>
+        <item quantity="other">%d capítulos</item>
+    </plurals>
+    <string name="issue_none">Todavía no hay número</string>
+    <string name="issue_none_detail">Sale los domingos, cuando al menos dos de las series que llevas al día tienen capítulo nuevo.</string>
+    <string name="issue_failed">No se pudo abrir el número</string>
+    <string name="issue_home">Volver a Inicio</string>
+    <string name="issue_bye">Hasta la semana que viene</string>
+    <string name="issue_amount">%1$s y %2$s</string>
+    <string name="issue_next">%1$s. El próximo número sale el domingo %2$s.</string>
+    <plurals name="issue_skipped">
+        <item quantity="one">Te falta una serie</item>
+        <item quantity="other">Te faltan %d series</item>
+    </plurals>
+    <string name="issue_close">Cerrar la revista</string>
+    <string name="issue_next_series">Seguir</string>
+    <string name="issue_end">Esta era la última serie del número %1$d.</string>
+    <string name="issue_back">Volver al número</string>
 </resources>

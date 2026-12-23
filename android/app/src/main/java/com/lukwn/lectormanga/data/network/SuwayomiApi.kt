@@ -178,8 +178,8 @@ class SuwayomiApi(
                             meta { key value }
                             categories { nodes { id } }
                             firstUnreadChapter { id name lastPageRead chapterNumber fetchedAt }
-                            latestReadChapter { id name lastReadAt lastPageRead chapterNumber }
-                            lastReadChapter { id lastReadAt }
+                            latestReadChapter { id name lastReadAt lastPageRead chapterNumber sourceOrder }
+                            lastReadChapter { id lastReadAt scanlator }
                             latestUploadedChapter { id uploadDate chapterNumber }
                         }
                     }
@@ -337,6 +337,25 @@ class SuwayomiApi(
                 deserializer = Resp.serializer(),
             ).chapters.nodes
         }
+    }
+
+    /** The unread chapters of these mangas, as the server has them. */
+    suspend fun unreadChapters(mangaIds: List<Int>): List<Chapter> {
+        @Serializable
+        data class Nodes(val nodes: List<Chapter> = emptyList())
+        @Serializable
+        data class Resp(val chapters: Nodes)
+        return client.execute(
+            query = """
+                query UnreadChapters(${'$'}mangaIds: [Int!]) {
+                    chapters(filter: { mangaId: { in: ${'$'}mangaIds }, isRead: { equalTo: false } }) {
+                        nodes { $CHAPTER_FIELDS }
+                    }
+                }
+            """.trimIndent(),
+            variables = buildJsonObject { put("mangaIds", buildJsonArray { mangaIds.forEach { add(JsonPrimitive(it)) } }) },
+            deserializer = Resp.serializer(),
+        ).chapters.nodes
     }
 
     suspend fun fetchMangaAndChapters(id: Int, fetchManga: Boolean = true, fetchChapters: Boolean = true): FetchMangaAndChaptersResult {
@@ -839,7 +858,7 @@ class SuwayomiApi(
 
         private const val CHAPTER_FIELDS = """
             id mangaId name chapterNumber sourceOrder scanlator uploadDate
-            isRead isBookmarked isDownloaded lastPageRead lastReadAt pageCount
+            isRead isBookmarked isDownloaded lastPageRead lastReadAt pageCount fetchedAt
         """
 
         private const val FILTER_LEAF_FIELDS = """

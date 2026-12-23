@@ -19,7 +19,16 @@ class ChapterEnd(
     val left: Int,
     val finished: Boolean = false,
     val mangaTitle: String = "",
-)
+    /** Set at the end of a series read inside the weekly issue. */
+    val issue: IssueTurn? = null,
+    val inIssue: Boolean = false,
+) {
+    /** Passing the last page leaves the chapters of this manga. */
+    val leaves: Boolean get() = finished || issue != null
+}
+
+/** What comes after a series in the issue; with no [title], its end. */
+class IssueTurn(val number: Int, val mark: String? = null, val title: String? = null)
 
 class ChapterEndHolder(private val b: ItemReaderEndPanelBinding) : RecyclerView.ViewHolder(b.root) {
     constructor(parent: ViewGroup) :
@@ -27,11 +36,16 @@ class ChapterEndHolder(private val b: ItemReaderEndPanelBinding) : RecyclerView.
 
     fun bind(end: ChapterEnd, onNext: () -> Unit, onBack: () -> Unit, onFinish: () -> Unit = {}) {
         val context = b.root.context
+        b.btnBackToManga.setText(if (end.inIssue) R.string.issue_back else R.string.reader_back_to_manga)
         end.read?.let { showChapter(it, b.readMark, b.readTitle) }
         b.btnBackToManga.setOnClickListener { onBack() }
 
         val next = end.next
-        if (end.finished) {
+        val issue = end.issue
+        if (issue != null) {
+            b.nextMark.text = issue.mark ?: context.getString(R.string.ending_fin)
+            show(b.nextTitle, issue.title ?: context.getString(R.string.issue_end, issue.number))
+        } else if (end.finished) {
             b.nextMark.text = context.getString(R.string.ending_fin)
             show(b.nextTitle, context.getString(R.string.reader_finished, end.mangaTitle))
         } else if (next == null) {
@@ -42,11 +56,18 @@ class ChapterEndHolder(private val b: ItemReaderEndPanelBinding) : RecyclerView.
         }
         show(b.nextLeft, if (end.left > 1 && !end.finished) context.getString(R.string.reader_left, end.left) else "")
         val action = when {
-            end.finished -> onFinish
+            end.leaves -> onFinish
             next != null -> onNext
             else -> null
         }
-        b.btnNextChapter.setText(if (end.finished) R.string.reader_see_ending else R.string.reader_continue)
+        b.btnNextChapter.setText(
+            when {
+                issue?.title != null -> R.string.issue_next_series
+                issue != null -> R.string.issue_close
+                end.finished -> R.string.reader_see_ending
+                else -> R.string.reader_continue
+            },
+        )
         b.btnNextChapter.visibility = if (action == null) View.GONE else View.VISIBLE
         b.btnNextChapter.setOnClickListener { action?.invoke() }
         b.nextBlock.setOnClickListener(if (action == null) null else View.OnClickListener { action() })

@@ -215,6 +215,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+        <!-- The edge of the weekly issue, while reading inside it. -->
+        <com.lukwn.lectormanga.ui.issue.IssueEdgeView
+            android:id="@+id/issue_edge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/hud_bottom"
             android:layout_width="match_parent"

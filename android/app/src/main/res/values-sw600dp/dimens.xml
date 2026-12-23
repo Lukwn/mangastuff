@@ -8,4 +8,6 @@
     <dimen name="ending_next_size">150sp</dimen>
     <dimen name="ending_pick_size">72sp</dimen>
     <dimen name="ending_frieze_height">440dp</dimen>
+    <dimen name="issue_edge">12dp</dimen>
+    <dimen name="issue_number_height">320dp</dimen>
 </resources>

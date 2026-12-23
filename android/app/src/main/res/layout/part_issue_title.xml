@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The title page of a series: the number, its name and its cover under it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/gutter"
+        android:paddingTop="24dp">
+
+        <TextView
+            android:id="@+id/number"
+            style="@style/Title"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/issue_number_height"
+            android:autoSizeMaxTextSize="400dp"
+            android:autoSizeMinTextSize="48dp"
+            android:autoSizeTextType="uniform"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/detail"
+            style="@style/Text"
+            android:layout_marginTop="12dp"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <com.lukwn.lectormanga.ui.widget.InkTitle
+        android:id="@+id/name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:layout_marginEnd="@dimen/gutter"
+        android:paddingStart="@dimen/gutter"
+        android:translationZ="1dp"
+        xmlns:app="http://schemas.android.com/apk/res-auto"
+        app:titleMaxHeight="220dp"
+        app:titleMaxSize="96dp" />
+
+    <com.lukwn.lectormanga.ui.widget.ArtView
+        android:id="@+id/art"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="@dimen/ink_overlap"
+        android:layout_weight="1" />
+</LinearLayout>
