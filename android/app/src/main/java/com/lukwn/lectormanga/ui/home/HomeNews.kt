@@ -1,5 +1,7 @@
 package com.lukwn.lectormanga.ui.home
 
+import com.lukwn.lectormanga.data.library.isGathered
+import com.lukwn.lectormanga.data.library.isGathering
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.ui.common.ChapterLabel
 import com.lukwn.lectormanga.ui.common.FormatUtils
@@ -14,7 +16,7 @@ data class HomeNews(val items: List<Item>, val summary: String) {
 
         fun of(library: List<MangaCard>, now: Long): HomeNews? {
             val recent = library
-                .filter { it.unreadCount > 0 && it.uploadedAt() > 0 }
+                .filter { it.unreadCount > 0 && it.uploadedAt() > 0 && !isGathering(it) }
                 .sortedByDescending { it.uploadedAt() }
                 .take(MAX_ITEMS)
             if (recent.isEmpty()) return null
@@ -22,7 +24,11 @@ data class HomeNews(val items: List<Item>, val summary: String) {
                 Item(
                     manga = manga,
                     number = manga.latestUploadedChapter?.let { ChapterLabel.number(it.chapterNumber) } ?: "—",
-                    whenText = FormatUtils.relativeDay(manga.uploadedAt(), now),
+                    whenText = if (isGathered(manga)) {
+                        "${manga.unreadCount} capítulos listos"
+                    } else {
+                        FormatUtils.relativeDay(manga.uploadedAt(), now)
+                    },
                 )
             }
             return HomeNews(items, summary(recent, now))

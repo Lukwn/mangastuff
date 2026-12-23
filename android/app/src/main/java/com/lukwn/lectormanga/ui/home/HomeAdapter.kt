@@ -89,6 +89,8 @@ sealed interface HomeRow {
         data object CloseBrowse : Action
         data object ShowHidden : Action
         data object Retry : Action
+        /** Looks [query] up in the sources; only for rows of text. */
+        data class Search(val query: String) : Action
         data class SeeAll(val sort: String) : Action
         data class OpenSource(val source: SourceItem) : Action
     }
@@ -216,7 +218,7 @@ class HomeAdapter(
                     HomeRow.Action.CloseBrowse -> R.string.home_browse_close
                     HomeRow.Action.ShowHidden -> R.string.home_hidden_restore_action
                     HomeRow.Action.Retry -> R.string.action_retry
-                    is HomeRow.Action.SeeAll, is HomeRow.Action.OpenSource -> R.string.home_see_all
+                    is HomeRow.Action.SeeAll, is HomeRow.Action.OpenSource, is HomeRow.Action.Search -> R.string.home_see_all
                 },
             )
             button.setOnClickListener { onAction(action) }

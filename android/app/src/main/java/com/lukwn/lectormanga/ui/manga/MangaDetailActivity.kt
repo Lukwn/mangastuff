@@ -3,6 +3,7 @@ package com.lukwn.lectormanga.ui.manga
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Bundle
 import android.text.Editable
@@ -11,6 +12,10 @@ import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
@@ -29,6 +34,10 @@ import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.db.LocalChapterEntity
 import com.lukwn.lectormanga.data.discover.LibraryIndex
+import com.lukwn.lectormanga.data.library.BATCH_SIZES
+import com.lukwn.lectormanga.data.library.batchSize
+import com.lukwn.lectormanga.data.library.hasEnded
+import com.lukwn.lectormanga.data.library.isGathering
 import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaDetail
@@ -36,6 +45,7 @@ import com.lukwn.lectormanga.data.network.ServerDownload
 import com.lukwn.lectormanga.databinding.ActivityMangaDetailBinding
 import com.lukwn.lectormanga.databinding.ItemChapterRowBinding
 import com.lukwn.lectormanga.databinding.ItemMangaDetailHeaderBinding
+import com.lukwn.lectormanga.ui.author.AuthorActivity
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.common.ChapterLabel
 import com.lukwn.lectormanga.ui.common.Dialogs
@@ -75,6 +85,8 @@ class MangaDetailActivity : FragmentActivity() {
     private val coverChange = CoverChange(this) { binding.notice }
     /** Changes of own covers already on screen. */
     private var seenCovers = 0
+    /** Changes of «Juntar capítulos» already on screen. */
+    private var seenBatches = 0
     private var detail: MangaDetail? = null
     private var remoteChapters: List<Chapter> = emptyList()
     private var localChaptersMap: Map<Int, LocalChapterEntity> = emptyMap()
@@ -144,6 +156,7 @@ class MangaDetailActivity : FragmentActivity() {
         mangaTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         mangaThumbUrl = intent.getStringExtra(EXTRA_THUMB_URL)
         seenCovers = container.ownCovers.changes.value
+        seenBatches = container.batches.changes.value
         savedInstanceState?.let(volumeView::restore)
 
         container.newChaptersNotifier.dismiss(mangaId)
@@ -166,8 +179,10 @@ class MangaDetailActivity : FragmentActivity() {
             onShowCategories = { showCategoriesDialog() },
             onReadPrimary = { openPrimaryChapter() },
             onOpenSimilar = { card -> similar.find { it.id.toString() == card.key }?.let(::openPreview) },
+            onOpenAuthor = { name -> startActivity(AuthorActivity.createIntent(this, mangaId, mangaTitle, name)) },
             onSearchOther = { startActivity(GlobalSearchActivity.createIntent(this, mangaTitle)) },
             onChangeCover = { coverChange.open(mangaId, mangaTitle) },
+            onBatch = ::showBatchDialog,
             onSeeEnding = { startActivity(EndingActivity.createIntent(this, mangaId, mangaTitle)) },
             onShowVolumes = { show ->
                 volumeView.choice = show
@@ -277,6 +292,17 @@ class MangaDetailActivity : FragmentActivity() {
             }
         }
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                container.batches.changes.collect { batches ->
+                    if (!initialLoadComplete || batches == seenBatches || !isOnline()) return@collect
+                    val manga = runCatching { container.suwayomiApi.manga(mangaId) }.getOrNull() ?: return@collect
+                    seenBatches = batches
+                    bindDetail(manga)
+                }
+            }
+        }
+
         loadCacheFirst()
     }
 
@@ -304,6 +330,10 @@ class MangaDetailActivity : FragmentActivity() {
                 if (refreshed != null) {
                     remoteChapters = refreshed
                     scheduleRenderChapters()
+                }
+                // What has been read changes how many are gathered.
+                if (detail?.let { batchSize(it.meta) > 0 } == true) {
+                    runCatching { container.suwayomiApi.manga(mangaId) }.onSuccess(::bindDetail)
                 }
             }
         }
@@ -463,6 +493,7 @@ class MangaDetailActivity : FragmentActivity() {
         val store = container.covers
         container.appScope.launch { store.sync(m.id, m.thumbnailUrl, ownCoverId(m.meta)) }
         binding.toolbarTitle.text = m.title
+        val batch = batchSize(m.meta)
         headerAdapter.updateState {
             it.copy(
                 title = m.title,
@@ -471,6 +502,12 @@ class MangaDetailActivity : FragmentActivity() {
                 description = FormatUtils.stripHtml(m.description),
                 coverModel = mangaThumbUrl ?: it.coverModel,
                 inLibrary = m.inLibrary,
+                canBatch = batch > 0 || !hasEnded(m.status),
+                batchFact = when {
+                    batch == 0 -> null
+                    isGathering(m) -> getString(R.string.manga_batch_gathering, m.unreadCount, batch)
+                    else -> getString(R.string.manga_batch_every, batch, batch)
+                },
             )
         }
         updateEndingLink()
@@ -771,6 +808,59 @@ class MangaDetailActivity : FragmentActivity() {
         }
     }
 
+    private fun showBatchDialog() {
+        val current = batchSize(detail?.meta ?: return)
+        val content = Dialogs.column(this)
+        val minHeight = (48 * resources.displayMetrics.density).toInt()
+        fun text(id: Int) = TextView(this, null, 0, R.style.Text).apply {
+            setText(id)
+            setTextColor(getColor(R.color.text_muted))
+        }
+        content.addView(text(R.string.manga_batch_info))
+        val choices = RadioGroup(this)
+        (listOf(0) + BATCH_SIZES).forEach { size ->
+            val choice = RadioButton(this).apply {
+                id = View.generateViewId()
+                tag = size
+                text = if (size == 0) getString(R.string.manga_batch_off) else size.toString()
+                minimumHeight = minHeight
+            }
+            choices.addView(choice, RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT)
+            if (size == current) choices.check(choice.id)
+        }
+        content.addView(choices)
+        val widens = text(R.string.manga_batch_widens).apply { visibility = View.GONE }
+        content.addView(widens)
+        lifecycleScope.launch {
+            // Only a notice: saving asks again, and says what fails.
+            val exclusions = runCatching { container.suwayomiApi.updateExclusions() }.getOrNull()
+            if (exclusions?.any == true) widens.visibility = View.VISIBLE
+        }
+        Dialogs.builder(this)
+            .setTitle(R.string.manga_batch)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton(R.string.action_save) { _, _ ->
+                val size = choices.findViewById<View>(choices.checkedRadioButtonId)?.tag as? Int
+                if (size != null) setBatch(size)
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun setBatch(size: Int) {
+        val batches = container.batches
+        // Outside the screen: leaving it must not stop between the server's setting and the manga's.
+        val request = container.appScope.async { runCatching { batches.set(mangaId, size) }.exceptionOrNull() }
+        lifecycleScope.launch {
+            val error = request.await() ?: return@launch
+            Toast.makeText(
+                this@MangaDetailActivity,
+                getString(R.string.manga_batch_failed, error.readable()),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     private fun handleChapterDownloadClick(ch: Chapter) {
         val local = localChaptersMap[ch.id]
         val task = taskMap[ch.id]
@@ -1029,6 +1119,9 @@ class MangaDetailActivity : FragmentActivity() {
         val description: String = "",
         val coverModel: Any? = null,
         val inLibrary: Boolean = false,
+        val canBatch: Boolean = false,
+        /** «Juntar capítulos», while the manga is in the library and has it on. */
+        val batchFact: String? = null,
         val offlineVisible: Boolean = false,
         val chaptersCountText: String = "",
         val readButtonEnabled: Boolean = false,
@@ -1049,8 +1142,10 @@ class MangaDetailActivity : FragmentActivity() {
         private val onShowCategories: () -> Unit,
         private val onReadPrimary: () -> Unit,
         private val onOpenSimilar: (UiMangaCard) -> Unit,
+        private val onOpenAuthor: (String) -> Unit,
         private val onSearchOther: () -> Unit,
         private val onChangeCover: () -> Unit,
+        private val onBatch: () -> Unit,
         private val onSeeEnding: () -> Unit,
         private val onShowVolumes: (Boolean) -> Unit,
         private val onToggleSort: () -> Unit,
@@ -1098,8 +1193,10 @@ class MangaDetailActivity : FragmentActivity() {
                 b.btnLibrary.setOnClickListener { onToggleLibrary() }
                 b.btnCategories.setOnClickListener { onShowCategories() }
                 b.btnRead.setOnClickListener { onReadPrimary() }
+                b.headline.mangaAuthor.setOnClickListener { onOpenAuthor(state.author) }
                 b.btnSearchOther.setOnClickListener { onSearchOther() }
                 b.btnChangeCover.setOnClickListener { onChangeCover() }
+                b.btnBatch.setOnClickListener { onBatch() }
                 b.btnEnding.setOnClickListener { onSeeEnding() }
                 b.description.setOnClickListener {
                     descriptionExpanded = !descriptionExpanded
@@ -1129,8 +1226,17 @@ class MangaDetailActivity : FragmentActivity() {
                 b.headline.mangaTitle.text = s.title
                 b.headline.mangaAuthor.text = s.author
                 b.headline.mangaAuthor.visibility = if (s.author.isBlank()) View.GONE else View.VISIBLE
-                b.headline.mangaMeta.text = s.meta
-                b.headline.mangaMeta.visibility = if (s.meta.isBlank()) View.GONE else View.VISIBLE
+                // Without the server there is no page to open.
+                val opens = !s.offlineVisible && s.author.isNotBlank()
+                b.headline.mangaAuthor.apply {
+                    paintFlags = if (opens) paintFlags or Paint.UNDERLINE_TEXT_FLAG else paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
+                    isClickable = opens
+                    isFocusable = opens
+                    contentDescription = ctx.getString(R.string.author_open, s.author).takeIf { opens }
+                }
+                val facts = listOfNotNull(s.meta.ifBlank { null }, s.batchFact.takeIf { s.inLibrary }).joinToString(" · ")
+                b.headline.mangaMeta.text = facts
+                b.headline.mangaMeta.visibility = if (facts.isBlank()) View.GONE else View.VISIBLE
                 b.description.text = s.description
                 b.description.visibility = if (s.description.isBlank()) View.GONE else View.VISIBLE
 
@@ -1146,6 +1252,8 @@ class MangaDetailActivity : FragmentActivity() {
 
                 b.btnChangeCover.visibility = if (s.inLibrary && !s.offlineVisible) View.VISIBLE else View.GONE
                 b.btnEnding.visibility = if (s.showEnding) View.VISIBLE else View.GONE
+                b.btnBatch.visibility =
+                    if (s.inLibrary && s.canBatch && !s.offlineVisible) View.VISIBLE else View.GONE
 
                 b.btnRead.isEnabled = s.readButtonEnabled
                 if (s.readButtonText.isNotEmpty()) b.btnRead.text = s.readButtonText

@@ -101,6 +101,14 @@
     <string name="month_day_and_mangas">%1$s, y %2$d de otros %3$d mangas</string>
 
     <string name="new_chapters_title">Capítulos nuevos</string>
+    <string name="new_chapters_ready">%1$d capítulos listos para leer</string>
+    <string name="manga_batch">Juntar capítulos</string>
+    <string name="manga_batch_info">No saldrá en «Nuevo» ni te avisará hasta que se junten los que elijas.</string>
+    <string name="manga_batch_off">No juntar</string>
+    <string name="manga_batch_widens">El servidor pasará a buscar capítulos también en las series con alguno sin leer.</string>
+    <string name="manga_batch_gathering">Juntando: %1$d de %2$d</string>
+    <string name="manga_batch_every">De %1$d en %2$d</string>
+    <string name="manga_batch_failed">No se pudo guardar: %1$s</string>
     <plurals name="new_chapters_count">
         <item quantity="one">%1$d capítulo nuevo</item>
         <item quantity="other">%1$d capítulos nuevos</item>
@@ -400,4 +408,18 @@
     <string name="ending_see_page">Ver la página final</string>
     <string name="reader_finished">Has terminado %1$s.</string>
     <string name="reader_see_ending">Ver el final</string>
+    <string name="author_open">Ver todo lo de %1$s</string>
+    <string name="author_in_library">En tu biblioteca</string>
+    <string name="author_more">Por descubrir</string>
+    <plurals name="author_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <string name="author_count">%1$s, %2$d en tu biblioteca</string>
+    <string name="author_since">En activo desde %1$d</string>
+    <string name="author_read">Leído</string>
+    <string name="author_not_started">Sin empezar</string>
+    <string name="author_unknown">AniList no tiene fichado a este autor.</string>
+    <string name="author_no_works">AniList no tiene obras suyas que enseñar.</string>
+    <string name="author_search">Buscar «%1$s» en las fuentes</string>
 </resources>

@@ -16,6 +16,8 @@ import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.covers.cover
 import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.db.LocalMangaSummary
+import com.lukwn.lectormanga.data.library.batchSize
+import com.lukwn.lectormanga.data.library.isGathering
 import com.lukwn.lectormanga.data.network.Category
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.data.storage.CoverStore
@@ -52,6 +54,8 @@ class LibraryFragment : Fragment() {
     private var offlineFallbackActive by kept(::model, LibraryModel::offlineFallback)
     /** Changes of own covers already on screen. */
     private var seenCovers = 0
+    /** Changes of «Juntar capítulos» already on screen. */
+    private var seenBatches = 0
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentLibraryBinding.inflate(inflater, container, false)
@@ -112,11 +116,13 @@ class LibraryFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        if (_binding != null && (allMangas.isEmpty() || seenCovers != container.ownCovers.changes.value)) loadLibrary()
+        val changed = seenCovers != container.ownCovers.changes.value || seenBatches != container.batches.changes.value
+        if (_binding != null && (allMangas.isEmpty() || changed)) loadLibrary()
     }
 
     private fun loadLibrary() {
         seenCovers = container.ownCovers.changes.value
+        seenBatches = container.batches.changes.value
         viewLifecycleOwner.lifecycleScope.launch {
             localSummaries = container.db.localLibraryDao().getDownloadedSummaries()
             localCountsByMangaId = localSummaries.associate { it.id to it.chapterCount }
@@ -227,13 +233,19 @@ class LibraryFragment : Fragment() {
         adapter.submitList(
             list.map { m ->
                 val localCount = localCountsByMangaId[m.id] ?: 0
+                val batch = if (isGathering(m)) batchSize(m.meta) else 0
                 UiMangaCard(
                     key = m.id.toString(),
                     title = m.title,
                     // Until the saved file is the cover in use, the server's.
                     coverFilePath = localCoversByMangaId[m.id]?.takeIf { CoverStore.isCurrent(it, ownCoverId(m.meta)) },
                     coverUrl = container.suwayomiApi.resolveUrl(m.cover),
-                    unreadBadge = if (m.unreadCount > 0) m.unreadCount.toString() else null,
+                    unreadBadge = when {
+                        batch > 0 -> "${m.unreadCount}/$batch"
+                        m.unreadCount > 0 -> m.unreadCount.toString()
+                        else -> null
+                    },
+                    unreadDescription = if (batch > 0) "${m.unreadCount} de $batch capítulos juntados" else null,
                     secondaryBadge = if (localCount > 0) "$localCount CBZ" else null,
                 )
             },

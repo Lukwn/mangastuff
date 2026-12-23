@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:defaultFocusHighlightEnabled="false"
+    android:focusableInTouchMode="true">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/gutter_list"
+        android:paddingBottom="28dp" />
+
+    <!-- Over the illustration, until that scrolls out. -->
+    <LinearLayout
+        android:id="@+id/top_bar"
+        style="@style/TopBar"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp">
+
+        <ImageButton
+            android:id="@+id/btn_back"
+            style="@style/IconButton.Ink"
+            android:contentDescription="@string/action_back"
+            android:src="@drawable/ic_back" />
+
+        <TextView
+            android:id="@+id/toolbar_title"
+            style="@style/Title.Bar"
+            android:layout_marginStart="4dp"
+            android:visibility="invisible" />
+    </LinearLayout>
+</FrameLayout>

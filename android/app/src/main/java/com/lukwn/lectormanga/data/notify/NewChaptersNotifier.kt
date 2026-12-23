@@ -49,8 +49,11 @@ class NewChaptersNotifier(
     }
 
     private fun build(news: MangaNews, cover: Bitmap?): Notification {
-        val names = news.chapterNames
-        val text = if (names.size == 1) {
+        // A batch says how many there are to read, not which ones have just come out.
+        val names = if (news.gathered > 0) emptyList() else news.chapterNames
+        val text = if (news.gathered > 0) {
+            context.getString(R.string.new_chapters_ready, news.gathered)
+        } else if (names.size == 1) {
             names.first()
         } else {
             context.resources.getQuantityString(R.plurals.new_chapters_count, names.size, names.size)

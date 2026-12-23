@@ -54,6 +54,7 @@ class FakeSuwayomi {
     var enqueueFails = false
 
     val mangas = LinkedHashMap<Int, String>()
+    val unreadCounts = HashMap<Int, Int>()
     /** Names of the categories by id, and the category of each manga that has one. */
     val categories = LinkedHashMap<Int, String>()
     val mangaCategories = java.util.concurrent.ConcurrentHashMap<Int, Int>()
@@ -70,6 +71,18 @@ class FakeSuwayomi {
     /** Chapter id of the first unread one and of the last one finished, by manga. */
     val firstUnread = java.util.concurrent.ConcurrentHashMap<Int, Int>()
     val latestRead = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+    /** Chapter id of the last one opened, by manga. */
+    val lastRead = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    /** What the account excludes from looking for new chapters. */
+    @Volatile
+    var excludeUnreadChapters = false
+
+    @Volatile
+    var excludeNotStarted = false
+
+    @Volatile
+    var failUserSettings = false
 
     /** Own covers uploaded to the service, by id. */
     val covers = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
@@ -334,6 +347,15 @@ class FakeSuwayomi {
                 globalMetas.remove(vars.getValue("key").jsonPrimitive.content)
                 buildJsonObject { put("deleteGlobalMeta", JsonNull) }
             }
+            "UserUpdateSettings" -> buildJsonObject { put("userSettings", userSettingsJson()) }
+            "SetUserUpdateSettings" -> {
+                if (failUserSettings) return errorResponse("Settings are locked")
+                excludeUnreadChapters = false
+                excludeNotStarted = false
+                buildJsonObject {
+                    put("setUserSettings", buildJsonObject { put("userSettings", userSettingsJson()) })
+                }
+            }
             "SetMangaMetas" -> {
                 if (failMetas) return errorResponse("Cannot save")
                 for (item in vars.getValue("items").jsonArray.map { it.jsonObject }) {
@@ -445,6 +467,11 @@ class FakeSuwayomi {
         )
     }
 
+    private fun userSettingsJson() = buildJsonObject {
+        put("excludeUnreadChapters", excludeUnreadChapters)
+        put("excludeNotStarted", excludeNotStarted)
+    }
+
     private fun nodes(field: String, items: List<JsonElement>) = buildJsonObject {
         put(field, buildJsonObject { put("nodes", JsonArray(items)) })
     }
@@ -457,8 +484,28 @@ class FakeSuwayomi {
         }
         statuses[id]?.let { put("status", it) }
         authors[id]?.let { put("author", it) }
-        firstUnread[id]?.let { put("firstUnreadChapter", buildJsonObject { put("id", it) }) }
-        latestRead[id]?.let { put("latestReadChapter", buildJsonObject { put("id", it) }) }
+        firstUnread[id]?.let { chapter ->
+            put(
+                "firstUnreadChapter",
+                buildJsonObject {
+                    put("id", chapter)
+                    put("fetchedAt", (chapters[chapter]?.fetchedAtSeconds ?: 0L).toString())
+                },
+            )
+        }
+        lastRead[id]?.let { chapter ->
+            put(
+                "lastReadChapter",
+                buildJsonObject {
+                    put("id", chapter)
+                    put("lastReadAt", (chapters[chapter]?.lastReadAtSeconds ?: 0L).toString())
+                },
+            )
+        }
+        latestRead[id]?.let { chapter ->
+            put("latestReadChapter", buildJsonObject { put("id", chapter); chapters[chapter]?.number?.let { put("chapterNumber", it) } })
+        }
+        unreadCounts[id]?.let { put("unreadCount", it) }
         thumbnails[id]?.let { put("thumbnailUrl", it) }
         // Fresh: the page does not need to ask the source for anything.
         put("initialized", true)

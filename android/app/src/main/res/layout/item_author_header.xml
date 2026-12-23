@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As wide as the screen, inside the margins of the grid. The headline is the manga page's one:
+     here the line of the author is the name in its own script. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="-12dp"
+    android:layout_marginEnd="-12dp"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/headline"
+        layout="@layout/part_manga_headline" />
+
+    <com.lukwn.lectormanga.ui.widget.FlowGroup
+        android:id="@+id/creators"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:paddingHorizontal="@dimen/gutter_chips"
+        android:visibility="gone" />
+</LinearLayout>

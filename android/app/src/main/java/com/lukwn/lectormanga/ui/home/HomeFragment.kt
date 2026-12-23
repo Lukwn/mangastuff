@@ -28,6 +28,7 @@ import com.lukwn.lectormanga.data.discover.DiscoverGenres
 import com.lukwn.lectormanga.data.discover.LibraryIndex
 import com.lukwn.lectormanga.data.discover.RecommendationRepository
 import com.lukwn.lectormanga.data.discover.Recommender
+import com.lukwn.lectormanga.data.library.isGathering
 import com.lukwn.lectormanga.data.network.DiscoverHomeData
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaCard
@@ -83,6 +84,8 @@ class HomeFragment : Fragment() {
 
     /** Changes of own covers already on screen. */
     private var seenCovers = 0
+    /** Changes of «Juntar capítulos» already on screen. */
+    private var seenBatches = 0
 
     /** What is on screen from AniList, to open it. */
     private val shownMedia = HashMap<String, DiscoverMedia>()
@@ -142,6 +145,9 @@ class HomeFragment : Fragment() {
                 launch {
                     container.ownCovers.changes.collect { if (it != seenCovers && !offline) loadLibrary() }
                 }
+                launch {
+                    container.batches.changes.collect { if (it != seenBatches && !offline) loadLibrary() }
+                }
             }
         }
 
@@ -168,6 +174,7 @@ class HomeFragment : Fragment() {
 
     private fun loadLibrary() {
         seenCovers = container.ownCovers.changes.value
+        seenBatches = container.batches.changes.value
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { container.suwayomiApi.libraryMangas() }
                 .onSuccess { mangas ->
@@ -290,7 +297,7 @@ class HomeFragment : Fragment() {
                 loadDiscover()
             }
             // Only the search results have it.
-            is HomeRow.Action.OpenSource -> Unit
+            is HomeRow.Action.OpenSource, is HomeRow.Action.Search -> Unit
         }
     }
 
@@ -328,7 +335,10 @@ class HomeFragment : Fragment() {
 
     private fun started() = library.filter { it.lastReadAt() > 0L }
 
-    private fun halfRead() = started().filter { it.unreadCount > 0 }.sortedByDescending { it.lastReadAt() }.take(17)
+    private fun halfRead() = started()
+        .filter { it.unreadCount > 0 && !isGathering(it) }
+        .sortedByDescending { it.lastReadAt() }
+        .take(17)
 
     private fun hero(): HomeRow.Hero? {
         val manga = halfRead().firstOrNull() ?: return null

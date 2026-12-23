@@ -1,7 +1,9 @@
 package com.lukwn.lectormanga
 
+import com.lukwn.lectormanga.data.library.BATCH_META
 import com.lukwn.lectormanga.data.network.ChapterRef
 import com.lukwn.lectormanga.data.network.MangaCard
+import com.lukwn.lectormanga.data.network.MetaEntry
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.home.HomeNews
 import java.time.LocalDateTime
@@ -64,6 +66,19 @@ class HomeNewsTest {
             "2 mangas con capítulo esta semana. 2 te ponen al día.",
             summaryOf(manga(1, 0, unread = 1), manga(2, 1, unread = 1)),
         )
+    }
+
+    @Test
+    fun theGatheringOnesAreLeftOutAndTheGatheredSaySo() {
+        fun batched(id: Int, unread: Int) = manga(id, 0, unread = unread).copy(
+            meta = listOf(MetaEntry(BATCH_META, "5")),
+            firstUnreadChapter = ChapterRef(id = id, fetchedAt = "200"),
+        )
+        val news = HomeNews.of(listOf(batched(1, 1), batched(2, 6), manga(3, 1)), now)!!
+        assertEquals(listOf(2, 3), news.items.map { it.manga.id })
+        assertEquals("6 capítulos listos", news.items[0].whenText)
+        assertEquals("ayer", news.items[1].whenText)
+        assertEquals("2 mangas con capítulo esta semana.", news.summary)
     }
 
     @Test

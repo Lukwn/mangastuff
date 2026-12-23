@@ -25,6 +25,8 @@ data class UiMangaCard(
     val unreadBadge: String? = null,
     val secondaryBadge: String? = null,
     val subtitle: String? = null,
+    /** What [unreadBadge] means, when it is not just the chapters left. */
+    val unreadDescription: String? = null,
 )
 
 fun DiscoverMedia.toUiCard(subtitle: String? = null) = UiMangaCard(
@@ -78,7 +80,8 @@ class MangaCardAdapter(
             binding.cover.note = item.secondaryBadge
             // The labels are painted, so they have to be said some other way.
             binding.cover.contentDescription =
-                listOfNotNull(item.unreadBadge?.let { "$it sin leer" }, item.secondaryBadge).joinToString().ifEmpty { null }
+                listOfNotNull(item.unreadDescription ?: item.unreadBadge?.let { "$it sin leer" }, item.secondaryBadge)
+                    .joinToString().ifEmpty { null }
             binding.cover.loadCover(item.coverFilePath, item.coverUrl)
         }
     }

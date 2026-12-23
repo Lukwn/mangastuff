@@ -55,7 +55,17 @@ data class ChapterRef(
     val lastReadAt: String? = null,
     val uploadDate: String? = null,
     val chapterNumber: Double = -1.0,
+    val fetchedAt: String? = null, // seconds
 )
+
+/** Which series the server skips when looking for new chapters; per account. */
+@Serializable
+data class UpdateExclusions(
+    val excludeUnreadChapters: Boolean? = null,
+    val excludeNotStarted: Boolean? = null,
+) {
+    val any: Boolean get() = excludeUnreadChapters == true || excludeNotStarted == true
+}
 
 @Serializable
 data class CategoryNodes(
@@ -71,6 +81,7 @@ data class MangaCard(
     val unreadCount: Int = 0,
     val downloadCount: Int = 0,
     val sourceId: String = "",
+    val status: String? = null,
     val genre: List<String> = emptyList(),
     val inLibraryAt: String? = null,
     val meta: List<MetaEntry> = emptyList(),
@@ -176,6 +187,11 @@ data class ChapterManga(
     val thumbnailUrl: String? = null,
     val inLibraryAt: String? = null, // seconds
     val meta: List<MetaEntry> = emptyList(),
+    // Only the query of new chapters asks for these.
+    val status: String? = null,
+    val unreadCount: Int = 0,
+    val firstUnreadChapter: ChapterRef? = null,
+    val lastReadChapter: ChapterRef? = null,
 )
 
 @Serializable

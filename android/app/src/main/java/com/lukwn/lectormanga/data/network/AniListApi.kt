@@ -7,6 +7,7 @@ import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.nullable
@@ -35,6 +36,58 @@ class AniListApi(
     private class CachedHome(val data: DiscoverHomeData, val savedAt: Long)
 
     private val homeCache = ConcurrentHashMap<String, CachedHome>()
+
+    private class Kept(val data: Any, val savedAt: Long)
+
+    private val authorCache = ConcurrentHashMap<String, Kept>()
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T : Any> kept(key: String, ask: suspend () -> T): T {
+        authorCache[key]?.takeIf { System.currentTimeMillis() - it.savedAt < HOME_CACHE_MS }?.let { return it.data as T }
+        return ask().also { authorCache[key] = Kept(it, System.currentTimeMillis()) }
+    }
+
+    /** Who made a manga, the most relevant first. */
+    suspend fun fetchMangaStaff(mediaId: Int): List<StaffEdge> = kept("manga:$mediaId") {
+        withContext(Dispatchers.IO) {
+            @Serializable
+            data class Edges(val edges: List<StaffEdge> = emptyList())
+            @Serializable
+            data class MediaWrap(val staff: Edges? = null)
+            @Serializable
+            data class Data(val media: MediaWrap? = null)
+
+            val variables = buildJsonObject { put("id", mediaId) }
+            execute(MANGA_STAFF_QUERY, variables, Data.serializer()).media?.staff?.edges.orEmpty()
+        }
+    }
+
+    /** Someone and their manga, the most popular first; [MAX_STAFF_PAGES] pages at most. */
+    suspend fun fetchStaff(staffId: Int): StaffPage = kept("staff:$staffId") {
+        withContext(Dispatchers.IO) {
+            @Serializable
+            data class PageInfo(val hasNextPage: Boolean = false)
+            @Serializable
+            data class Works(val pageInfo: PageInfo = PageInfo(), val edges: List<StaffWorkEdge> = emptyList())
+            @Serializable
+            data class Data(@SerialName("Staff") val staff: JsonObject)
+
+            val works = ArrayList<StaffWorkEdge>()
+            var page = 1
+            var staff: Staff
+            do {
+                val variables = buildJsonObject {
+                    put("id", staffId)
+                    put("page", page)
+                }
+                val raw = execute(STAFF_QUERY, variables, Data.serializer()).staff
+                staff = json.decodeFromJsonElement(Staff.serializer(), raw)
+                val media = raw["staffMedia"]?.let { json.decodeFromJsonElement(Works.serializer(), it) } ?: Works()
+                works += media.edges
+            } while (media.pageInfo.hasNextPage && ++page <= MAX_STAFF_PAGES)
+            StaffPage(staff, works)
+        }
+    }
 
     /**
      * Kept in memory for a while: it is asked for every time the home tab opens, it hardly
@@ -255,6 +308,8 @@ class AniListApi(
         /** A tag must describe the manga, not just appear in it (AniList ranks them 0–100). */
         private const val MIN_TAG_RANK = 60
 
+        private const val MAX_STAFF_PAGES = 4
+
         private const val HOME_CACHE_MS = 60 * 60_000L
 
         private const val ENDPOINT = "https://graphql.anilist.co"
@@ -275,6 +330,28 @@ class AniListApi(
             startDate { year month }
             siteUrl
             description(asHtml: false)
+        """
+
+        private const val MANGA_STAFF_QUERY = """
+            query MangaStaff(${'$'}id: Int!) {
+                media: Media(id: ${'$'}id, type: MANGA) {
+                    staff(sort: [RELEVANCE], perPage: 12) { edges { role node { id name { full native } } } }
+                }
+            }
+        """
+
+        private const val STAFF_QUERY = """
+            query AuthorWorks(${'$'}id: Int!, ${'$'}page: Int!) {
+                Staff(id: ${'$'}id) {
+                    id
+                    name { full native }
+                    yearsActive
+                    staffMedia(type: MANGA, sort: [POPULARITY_DESC], page: ${'$'}page, perPage: 25) {
+                        pageInfo { hasNextPage }
+                        edges { staffRole node { $MEDIA_FIELDS isAdult } }
+                    }
+                }
+            }
         """
 
         private const val DISCOVER_HOME_QUERY = """

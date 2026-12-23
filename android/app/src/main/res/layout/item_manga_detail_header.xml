@@ -79,6 +79,12 @@
             style="@style/Button.Text"
             android:text="@string/cover_change"
             android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btn_batch"
+            style="@style/Button.Text"
+            android:text="@string/manga_batch"
+            android:visibility="gone" />
     </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
     <TextView

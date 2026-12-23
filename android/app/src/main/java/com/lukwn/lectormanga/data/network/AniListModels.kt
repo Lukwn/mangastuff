@@ -71,3 +71,26 @@ data class DiscoverPageResult(
     val items: List<DiscoverMedia>,
     val hasNextPage: Boolean,
 )
+
+@Serializable
+data class StaffName(val full: String? = null, val native: String? = null)
+
+@Serializable
+data class StaffRef(val id: Int, val name: StaffName = StaffName())
+
+/** Someone who worked on a manga, and as what. */
+@Serializable
+data class StaffEdge(val role: String? = null, val node: StaffRef)
+
+@Serializable
+data class Staff(
+    val id: Int,
+    val name: StaffName = StaffName(),
+    val yearsActive: List<Int>? = null,
+)
+
+/** A manga someone worked on. */
+@Serializable
+data class StaffWorkEdge(val staffRole: String? = null, val node: DiscoverMedia)
+
+data class StaffPage(val staff: Staff, val works: List<StaffWorkEdge>)

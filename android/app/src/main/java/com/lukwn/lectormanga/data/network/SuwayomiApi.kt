@@ -174,10 +174,10 @@ class SuwayomiApi(
                     mangas(condition: { inLibrary: true }, order: [{ by: TITLE, byType: ASC }]) {
                         nodes {
                             id title thumbnailUrl inLibrary unreadCount downloadCount sourceId
-                            genre inLibraryAt
+                            status genre inLibraryAt
                             meta { key value }
                             categories { nodes { id } }
-                            firstUnreadChapter { id name lastPageRead chapterNumber }
+                            firstUnreadChapter { id name lastPageRead chapterNumber fetchedAt }
                             latestReadChapter { id name lastReadAt lastPageRead chapterNumber }
                             lastReadChapter { id lastReadAt }
                             latestUploadedChapter { id uploadDate chapterNumber }
@@ -657,7 +657,14 @@ class SuwayomiApi(
                         order: [{ by: FETCHED_AT, byType: DESC }]
                         first: ${'$'}first
                     ) {
-                        nodes { id name fetchedAt manga { id title thumbnailUrl inLibraryAt meta { key value } } }
+                        nodes {
+                            id name fetchedAt
+                            manga {
+                                id title thumbnailUrl inLibraryAt meta { key value } status unreadCount
+                                firstUnreadChapter { id fetchedAt }
+                                lastReadChapter { id lastReadAt }
+                            }
+                        }
                     }
                 }
             """.trimIndent(),
@@ -738,6 +745,33 @@ class SuwayomiApi(
         )
     }
 
+    suspend fun updateExclusions(): UpdateExclusions {
+        @Serializable
+        data class Resp(val userSettings: UpdateExclusions)
+        return client.execute(
+            query = "query UserUpdateSettings { userSettings { excludeUnreadChapters excludeNotStarted } }",
+            deserializer = Resp.serializer(),
+        ).userSettings
+    }
+
+    /** Makes the server look for chapters also in series with something unread or not started. */
+    suspend fun searchEverySeries() {
+        @Serializable
+        data class Payload(val userSettings: UpdateExclusions)
+        @Serializable
+        data class Resp(val setUserSettings: Payload)
+        client.execute(
+            query = """
+                mutation SetUserUpdateSettings {
+                    setUserSettings(input: { userSettings: { excludeUnreadChapters: false, excludeNotStarted: false } }) {
+                        userSettings { excludeUnreadChapters excludeNotStarted }
+                    }
+                }
+            """.trimIndent(),
+            deserializer = Resp.serializer(),
+        )
+    }
+
     /** One metadata entry per manga id. */
     suspend fun setMangaMetas(metas: Map<Int, MetaEntry>) {
         @Serializable
@@ -797,8 +831,8 @@ class SuwayomiApi(
             meta { key value }
             source { id displayName }
             categories { nodes { id name } }
-            firstUnreadChapter { id name lastPageRead chapterNumber }
-            lastReadChapter { id name lastPageRead }
+            firstUnreadChapter { id name lastPageRead chapterNumber fetchedAt }
+            lastReadChapter { id name lastPageRead lastReadAt }
         """
 
         private const val SERVER_QUEUE_FIELDS = """queue { state progress chapter { id mangaId } }"""
