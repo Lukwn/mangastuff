@@ -1,6 +1,8 @@
 import type { BookmarksQuery } from '../../graphql/generated/graphql';
 import { chapterNumber, chapterTitle } from '../manga/chapter-label';
 
+// Android has the same in `Bookmarks.kt`: change both.
+
 export type Bookmark = BookmarksQuery['chapters']['nodes'][number];
 
 export interface BookmarkGroup {

@@ -596,6 +596,27 @@ class SuwayomiApi(
         ).chapters.nodes
     }
 
+    /** Every bookmarked chapter. */
+    suspend fun bookmarks(): List<BookmarkedChapter> {
+        @Serializable
+        data class Nodes(val nodes: List<BookmarkedChapter> = emptyList())
+        @Serializable
+        data class Resp(val chapters: Nodes)
+        return client.execute(
+            query = """
+                query Bookmarks {
+                    chapters(condition: { isBookmarked: true }) {
+                        nodes {
+                            id name chapterNumber isRead lastPageRead pageCount lastReadAt isBookmarked
+                            manga { id title thumbnailUrl }
+                        }
+                    }
+                }
+            """.trimIndent(),
+            deserializer = Resp.serializer(),
+        ).chapters.nodes
+    }
+
     /** What was read from [fromSeconds] (included) to [toSeconds], first first. */
     suspend fun readingsBetween(fromSeconds: Long, toSeconds: Long): List<ChapterWithManga> {
         @Serializable

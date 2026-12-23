@@ -10,6 +10,8 @@ export interface Size {
   height: number;
 }
 
+// Android has the same in `ClipArea.kt`: change both.
+
 /** Which edges of an area a handle moves. */
 export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 

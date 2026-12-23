@@ -237,3 +237,16 @@ data class FilterChange(
     val sortAscending: Boolean? = null,
     val groupChange: FilterChange? = null,
 )
+
+@Serializable
+data class BookmarkedChapter(
+    val id: Int,
+    val name: String = "",
+    val chapterNumber: Double = -1.0, // Float in the schema
+    val isRead: Boolean = false,
+    val lastPageRead: Int = 0,
+    val pageCount: Int = -1, // -1 until its pages have been asked for
+    val lastReadAt: String = "0", // seconds
+    val isBookmarked: Boolean = true,
+    val manga: ChapterManga,
+)

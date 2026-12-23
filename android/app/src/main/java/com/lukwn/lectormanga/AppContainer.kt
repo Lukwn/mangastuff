@@ -1,6 +1,8 @@
 package com.lukwn.lectormanga
 
 import android.content.Context
+import com.lukwn.lectormanga.data.clips.ClipRepository
+import com.lukwn.lectormanga.data.clips.ClipsApi
 import com.lukwn.lectormanga.data.db.AppDatabase
 import com.lukwn.lectormanga.data.discover.RecommendationRepository
 import com.lukwn.lectormanga.data.download.DownloadNetwork
@@ -37,6 +39,7 @@ class AppContainer(context: Context) {
     /** Work that must outlive the screen that started it (saving progress, scanning files). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val progress = ProgressRepository(db, suwayomiApi, appScope, downloadManager::scheduleProgressSync)
+    val clips = ClipRepository(context.filesDir, ClipsApi(prefs, httpClient), prefs, appScope, downloadManager::scheduleClipSync)
     val readingDownloads = ReadingDownloads(prefs, suwayomiApi, db, safStorage, downloadManager, appScope)
     val covers = CoverStore(context, httpClient.authClient, suwayomiApi::resolveUrl)
     val libraryImporter = LocalLibraryImporter(db, safStorage, suwayomiApi, progress, covers, prefs, appScope)
@@ -54,6 +57,7 @@ class AppContainer(context: Context) {
         val previous = prefs.username ?: return
         if (previous.equals(newUsername, ignoreCase = true)) return
         progress.forgetAccount()
+        clips.forgetAccount()
         prefs.newChaptersSince = 0L
         newChaptersNotifier.dismissAll()
         recommendations.clear()

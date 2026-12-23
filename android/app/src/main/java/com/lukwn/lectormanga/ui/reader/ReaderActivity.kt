@@ -52,6 +52,8 @@ class ReaderActivity : FragmentActivity() {
     private var mangaId: Int = 0
     private var mangaTitle: String = ""
     private var chapterId: Int = 0
+    /** Set while the chapter was opened to look at this page, which is not reading it. */
+    private var visitPage: Int? = null
     private var chapters: List<ChapterNavEntry> = emptyList() // oldest -> newest
     /** Null when the list could only come from the downloads. */
     private var serverChapters: List<Chapter>? = null
@@ -77,6 +79,7 @@ class ReaderActivity : FragmentActivity() {
         mangaId = intent.getIntExtra(EXTRA_MANGA_ID, 0)
         mangaTitle = intent.getStringExtra(EXTRA_MANGA_TITLE).orEmpty()
         chapterId = intent.getIntExtra(EXTRA_CHAPTER_ID, 0)
+        visitPage = if (intent.hasExtra(EXTRA_PAGE)) intent.getIntExtra(EXTRA_PAGE, 0) else null
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val corner = binding.hudCorner.paddingTop
@@ -172,6 +175,7 @@ class ReaderActivity : FragmentActivity() {
         cascadeView = null
         pagedView = null
         totalPages = 0
+        if (targetChapterId != chapterId) visitPage = null
         chapterId = targetChapterId
         nextChapterPrefetched = false
         binding.loadingOverlay.visibility = View.VISIBLE
@@ -234,13 +238,21 @@ class ReaderActivity : FragmentActivity() {
                 activeSource = source
                 opened = null
                 totalPages = source.pageCount
+                val visit = visitPage?.coerceIn(0, totalPages - 1)
                 currentPage = when {
+                    visit != null -> visit
                     startAtEnd -> (totalPages - 1).coerceAtLeast(0)
                     !state.isRead -> state.page.coerceIn(0, totalPages - 1)
                     else -> 0
                 }
-                progress.begin(targetChapterId, currentPage, state.isRead)
-                serverChapters?.let { container.readingDownloads.onChapterOpened(mangaId, targetChapterId, it) }
+                if (visit != null) {
+                    val limit = ChapterProgressTracker.visitLimit(state.page, state.isRead, visit)
+                    progress.begin(targetChapterId, state.page, state.isRead, untouchedUpTo = limit)
+                } else {
+                    progress.begin(targetChapterId, currentPage, state.isRead)
+                    // Only looking at a page does not queue any download.
+                    serverChapters?.let { container.readingDownloads.onChapterOpened(mangaId, targetChapterId, it) }
+                }
 
                 val origin = getString(if (source.isLocal) R.string.local_badge else R.string.online_badge)
                 binding.hudChapterName.text = listOfNotNull(navEntry?.name, origin).joinToString(" · ")
@@ -557,12 +569,21 @@ class ReaderActivity : FragmentActivity() {
         private const val EXTRA_MANGA_ID = "manga_id"
         private const val EXTRA_MANGA_TITLE = "manga_title"
         private const val EXTRA_CHAPTER_ID = "chapter_id"
+        private const val EXTRA_PAGE = "page"
 
-        fun createIntent(context: Context, mangaId: Int, mangaTitle: String, chapterId: Int): Intent =
+        /** With a [page] (0-based), the chapter is opened there as a visit that keeps the progress. */
+        fun createIntent(
+            context: Context,
+            mangaId: Int,
+            mangaTitle: String,
+            chapterId: Int,
+            page: Int? = null,
+        ): Intent =
             Intent(context, ReaderActivity::class.java).apply {
                 putExtra(EXTRA_MANGA_ID, mangaId)
                 putExtra(EXTRA_MANGA_TITLE, mangaTitle)
                 putExtra(EXTRA_CHAPTER_ID, chapterId)
+                page?.let { putExtra(EXTRA_PAGE, it) }
             }
     }
 }

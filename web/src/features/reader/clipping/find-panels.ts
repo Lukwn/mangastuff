@@ -18,6 +18,7 @@ interface Box {
  * Panels of a page: the gutters are the background joined to the margins, and what it surrounds
  * are panels. `fine` is the same picture, larger, to look for lines too thin for `flood`.
  * Tuned over real pages: flood at up to 480 px wide, fine at up to 800.
+ * Android has the same in `FindPanels.kt`: change both.
  */
 export function findPanels(flood: Pixels, fine: Pixels = flood): Area[] {
   const { data, width: w, height: h } = flood;

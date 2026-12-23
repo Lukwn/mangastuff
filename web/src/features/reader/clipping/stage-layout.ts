@@ -1,6 +1,8 @@
 import type { Area } from '../../clips/clips-api';
 import { type Size, WHOLE_PAGE } from './clip-area';
 
+// Android has the same in `StageLayout.kt`: change both.
+
 /** A rectangle on screen, in CSS pixels. */
 export interface Rect {
   left: number;

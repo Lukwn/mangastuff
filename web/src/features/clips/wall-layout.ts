@@ -14,6 +14,7 @@ const RHYTHM = [1.3, 0.85, 1.1, 0.75, 1];
 /**
  * Justified rows: every clipping keeps its own proportions (`ratio` = width / height) and each
  * row fills the width. The last row is not stretched.
+ * Android has the same in `WallLayout.kt`: change both.
  */
 export function layoutWall<T extends { ratio: number }>(
   items: readonly T[],

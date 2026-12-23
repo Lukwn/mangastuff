@@ -50,6 +50,44 @@ class ChapterProgressTrackerTest {
         assertFalse(tracker.onPage(19, pageCount = 20))
     }
 
+    /** A visit opens a page to look at it: the cases of `visiting` in `use-reader-progress.test.tsx`. */
+    private fun visit(lastPageRead: Int, isRead: Boolean, page: Int) = tracker.begin(
+        chapterId = 1,
+        page = lastPageRead,
+        isRead = isRead,
+        untouchedUpTo = ChapterProgressTracker.visitLimit(lastPageRead, isRead, page),
+    )
+
+    @Test
+    fun visitingWhatHadBeenReadChangesNothing() {
+        visit(lastPageRead = 8, isRead = false, page = 2)
+        for (page in listOf(2, 3, 8)) assertFalse(tracker.onPage(page, pageCount = 20))
+        assertNull(tracker.takeUnsaved())
+    }
+
+    @Test
+    fun aChapterMarkedAsReadByHandIsUntouchedUntilTheVisitMovesOn() {
+        visit(lastPageRead = 0, isRead = true, page = 4)
+        tracker.onPage(4, pageCount = 20)
+        tracker.onPage(5, pageCount = 20) // the other half of the spread
+        assertNull(tracker.takeUnsaved())
+        tracker.onPage(6, pageCount = 20)
+        assertEquals(ChapterProgressTracker.Snapshot(1, 6, true), tracker.takeUnsaved())
+    }
+
+    @Test
+    fun aVisitThatReadsBeyondSavesAgainButNotOnTheWayBack() {
+        visit(lastPageRead = 8, isRead = false, page = 2)
+        tracker.onPage(10, pageCount = 20)
+        assertEquals(ChapterProgressTracker.Snapshot(1, 10, false), tracker.takeUnsaved())
+        tracker.onPage(4, pageCount = 20)
+        assertNull(tracker.takeUnsaved())
+        // The next chapter is not a visit.
+        tracker.begin(chapterId = 2, page = 0, isRead = false)
+        tracker.onPage(1, pageCount = 20)
+        assertEquals(ChapterProgressTracker.Snapshot(2, 1, false), tracker.takeUnsaved())
+    }
+
     /** Regression: leaving while the next chapter loaded marked it as read without opening it. */
     @Test
     fun nothingIsSavedWhileAnotherChapterLoads() {

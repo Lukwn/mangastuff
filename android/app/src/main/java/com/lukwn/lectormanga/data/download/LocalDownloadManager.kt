@@ -124,6 +124,13 @@ class LocalDownloadManager(
         workManager.enqueueUniqueWork(ProgressSyncWorker.WORK_NAME, ExistingWorkPolicy.REPLACE, req)
     }
 
+    fun scheduleClipSync() {
+        val req = OneTimeWorkRequestBuilder<ClipSyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        workManager.enqueueUniqueWork(ClipSyncWorker.WORK_NAME, ExistingWorkPolicy.REPLACE, req)
+    }
+
     /** Continues a queue left behind by a previous session. */
     suspend fun resumeQueue() {
         if (db.downloadDao().getActiveChapterIds().isNotEmpty()) startWorker()

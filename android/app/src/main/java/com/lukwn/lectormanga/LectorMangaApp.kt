@@ -23,6 +23,7 @@ class LectorMangaApp : Application(), ImageLoaderFactory {
         container.appScope.launch {
             container.downloadManager.resumeQueue()
             container.progress.resumeSync()
+            container.clips.resume()
         }
     }
 

@@ -22,6 +22,7 @@ interface ReaderProgressOptions {
  * Syncs `lastPageRead` (0-based) to Suwayomi: debounced while reading, flushed on
  * exit / tab hide (keepalive), and `isRead: true` as soon as the last page is reached.
  * While visiting, only pages beyond what had already been read count.
+ * Android has the same rule in `ChapterProgressTracker.kt`: change both.
  */
 export function useReaderProgress({
   mangaId,

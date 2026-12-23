@@ -19,6 +19,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 
 /** In-memory Suwayomi with just the GraphQL operations the tests need. */
@@ -87,6 +88,18 @@ class FakeSuwayomi {
     @Volatile
     var down = false
 
+    class FakeClip(val id: String, val fields: JsonObject, val image: String, @Volatile var deleted: Boolean = false)
+
+    /** The clippings service, which lives on the same server. */
+    val clips = java.util.concurrent.ConcurrentHashMap<String, FakeClip>()
+    val clipRequests = CopyOnWriteArrayList<String>()
+
+    /** An upload is saved, but its answer never arrives. */
+    enum class ClipFailure { SAVE_THEN_500, SAVE_THEN_DISCONNECT }
+
+    @Volatile
+    var clipFailure: ClipFailure? = null
+
     private val server = MockWebServer()
     val url: String get() = server.url("/").toString().trimEnd('/')
 
@@ -106,6 +119,7 @@ class FakeSuwayomi {
             onPageRequest(path.split('/')[2].toInt())
             return MockResponse().setBody(Buffer().write(ByteArray(64) { 7 }))
         }
+        if (path.startsWith("/api/clips")) return respondClips(request, path.removePrefix("/api/clips"))
         if (path != "/api/graphql") return MockResponse().setResponseCode(404)
 
         val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
@@ -260,6 +274,48 @@ class FakeSuwayomi {
         }
         return MockResponse().setBody(buildJsonObject { put("data", data) }.toString())
     }
+
+    /** A title of «rejected» is refused for good. */
+    private fun respondClips(request: RecordedRequest, path: String): MockResponse {
+        clipRequests += "${request.method} $path"
+        if (path == "") {
+            if (request.method == "GET") {
+                val alive = clips.values.filter { !it.deleted }.map(::clipJson)
+                return MockResponse().setBody(buildJsonObject { put("clips", JsonArray(alive)) }.toString())
+            }
+            val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+            if (body.getValue("mangaTitle").jsonPrimitive.content == "rejected") return MockResponse().setResponseCode(400)
+            val id = body.getValue("id").jsonPrimitive.content
+            val existing = clips[id]
+            val clip = existing ?: FakeClip(
+                id,
+                JsonObject(body - "id" - "image"),
+                body.getValue("image").jsonPrimitive.content,
+            ).also { clips[id] = it }
+            return when (clipFailure) {
+                ClipFailure.SAVE_THEN_500 -> MockResponse().setResponseCode(500)
+                ClipFailure.SAVE_THEN_DISCONNECT -> MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                null -> MockResponse().setResponseCode(if (existing == null) 201 else 200)
+                    .setBody(clipJson(clip).toString())
+            }
+        }
+        val clip = clips[path.split('/')[1]] ?: return MockResponse().setResponseCode(404)
+        return if (path.endsWith("/restore")) {
+            clip.deleted = false
+            MockResponse().setBody(clipJson(clip).toString())
+        } else {
+            clip.deleted = true
+            MockResponse().setResponseCode(204)
+        }
+    }
+
+    private fun clipJson(clip: FakeClip) = JsonObject(
+        clip.fields + mapOf(
+            "id" to JsonPrimitive(clip.id),
+            "createdAt" to JsonPrimitive(1_700_000_000_000),
+            "imageUrl" to JsonPrimitive("/api/clips/${clip.id}/image"),
+        ),
+    )
 
     private fun ids(vars: JsonObject) = vars.getValue("ids").jsonArray.map { it.jsonPrimitive.int }
 
