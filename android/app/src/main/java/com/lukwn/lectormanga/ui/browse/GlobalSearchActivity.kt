@@ -8,6 +8,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.lukwn.lectormanga.LectorMangaApp
@@ -19,6 +21,7 @@ import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.kept
 import com.lukwn.lectormanga.ui.common.onSearch
 import com.lukwn.lectormanga.ui.home.HomeAdapter
 import com.lukwn.lectormanga.ui.home.HomeRow
@@ -42,9 +45,10 @@ class GlobalSearchActivity : FragmentActivity() {
     private var matches: Map<String, MangaMatch> = emptyMap()
     /** Sources that have not answered yet. */
     private var pending = 0
-    private var lastQuery = ""
+    private val model by lazy { ViewModelProvider(this)[GlobalSearchModel::class.java] }
+    private var lastQuery by kept(::model, GlobalSearchModel::lastQuery)
     private var searchJob: Job? = null
-    private var onlyPinned = false
+    private var onlyPinned by kept(::model, GlobalSearchModel::onlyPinned)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,7 +83,8 @@ class GlobalSearchActivity : FragmentActivity() {
             }
         }
 
-        onlyPinned = container.prefs.pinnedSourceIds.isNotEmpty()
+        val retained = lastQuery.isNotEmpty()
+        if (!retained) onlyPinned = container.prefs.pinnedSourceIds.isNotEmpty()
         binding.scopeChips.check(if (onlyPinned) R.id.chip_pinned else R.id.chip_all)
         binding.scopeChips.onChecked = { id ->
             onlyPinned = id == R.id.chip_pinned
@@ -88,7 +93,27 @@ class GlobalSearchActivity : FragmentActivity() {
 
         binding.searchInput.onSearch { if (it.isNotEmpty()) runSearch(it) }
 
-        if (initialQuery.isNotBlank()) runSearch(initialQuery) else binding.searchInput.requestFocus()
+        when {
+            retained -> showRetained()
+            initialQuery.isNotBlank() -> runSearch(initialQuery)
+            else -> binding.searchInput.requestFocus()
+        }
+    }
+
+    /** After a rotation: what had answered at once, so the list finds its place, and ask only the rest. */
+    private fun showRetained() {
+        // The sources were not even known yet.
+        if (model.targets.isEmpty()) return runSearch(lastQuery)
+        showAdapter()
+        showLanguageChip(model.languages)
+        searchJob = lifecycleScope.launch { ask(lastQuery) }
+    }
+
+    private fun showAdapter() {
+        adapter = newAdapter()
+        binding.recycler.adapter = adapter
+        matches = emptyMap()
+        pending = 0
     }
 
     private fun searchAgain() {
@@ -127,11 +152,12 @@ class GlobalSearchActivity : FragmentActivity() {
     private fun runSearch(query: String) {
         searchJob?.cancel()
         lastQuery = query
+        model.targets = emptyList()
+        model.languages = emptyList()
+        model.found.clear()
+        model.waited = false
         // A new list, so the shelves do not come back scrolled as in the previous search.
-        adapter = newAdapter()
-        binding.recycler.adapter = adapter
-        matches = emptyMap()
-        pending = 0
+        showAdapter()
         searchJob = lifecycleScope.launch {
             binding.statusText.text = "Buscando fuentes…"
 
@@ -143,6 +169,7 @@ class GlobalSearchActivity : FragmentActivity() {
                 allSources.filter { it.id in pinned }
             } else {
                 val sites = onePerSite(allSources.filter { langs.isEmpty() || it.lang in langs }, wantedLanguages())
+                model.languages = sites.languages
                 showLanguageChip(sites.languages)
                 sites.sources
             }
@@ -152,37 +179,50 @@ class GlobalSearchActivity : FragmentActivity() {
                 return@launch
             }
 
-            val sem = Semaphore(4)
-            // By source id, once it has answered; empty if it failed.
-            val found = HashMap<String, List<MangaCard>>()
-            var total = 0
-            var waited = false
-            binding.statusText.text = "Buscando en ${targets.size} fuentes…"
-            render(query, targets, found, waited)
-
-            coroutineScope {
-                val grace = launch {
-                    delay(GRACE_MS)
-                    waited = true
-                    render(query, targets, found, waited)
-                }
-                targets.map { src ->
-                    launch {
-                        sem.withPermit {
-                            val res = orNull { container.suwayomiApi.fetchSourceManga(src.id, "SEARCH", 1, query) }
-                            val mangas = res?.mangas.orEmpty()
-                            found[src.id] = sortByRelevance(mangas, query)
-                            total += mangas.size
-                            binding.statusText.text = "Buscando… (${found.size}/${targets.size}) · $total resultados"
-                            render(query, targets, found, waited)
-                        }
-                    }
-                }.joinAll()
-                grace.cancel()
-            }
-
-            binding.statusText.text = "Listo · $total resultados en ${targets.size} fuentes"
+            model.targets = targets
+            ask(query)
         }
+    }
+
+    /** Asks the targets that have not answered yet. */
+    private suspend fun ask(query: String) {
+        val targets = model.targets
+        val found = model.found
+        fun total() = found.values.sumOf { it.size }
+        fun done() {
+            binding.statusText.text = "Listo · ${total()} resultados en ${targets.size} fuentes"
+        }
+        val missing = targets.filter { it.id !in found }
+        binding.statusText.text = if (found.isEmpty()) {
+            "Buscando en ${targets.size} fuentes…"
+        } else {
+            "Buscando… (${found.size}/${targets.size}) · ${total()} resultados"
+        }
+        if (missing.isEmpty()) done()
+        render(query, targets, found, model.waited)
+        if (missing.isEmpty()) return
+
+        val sem = Semaphore(4)
+        coroutineScope {
+            val grace = launch {
+                if (model.waited) return@launch
+                delay(GRACE_MS)
+                model.waited = true
+                render(query, targets, found, model.waited)
+            }
+            missing.map { src ->
+                launch {
+                    sem.withPermit {
+                        val res = orNull { container.suwayomiApi.fetchSourceManga(src.id, "SEARCH", 1, query) }
+                        found[src.id] = sortByRelevance(res?.mangas.orEmpty(), query)
+                        binding.statusText.text = "Buscando… (${found.size}/${targets.size}) · ${total()} resultados"
+                        render(query, targets, found, model.waited)
+                    }
+                }
+            }.joinAll()
+            grace.cancel()
+        }
+        done()
     }
 
     /** Null on failure; a cancelled search stops here instead of going on. */
@@ -240,7 +280,8 @@ class GlobalSearchActivity : FragmentActivity() {
             }
         }
 
-        val atTop = !binding.recycler.canScrollVertically(-1)
+        // Before the first layout the place is still to be restored.
+        val atTop = binding.recycler.isLaidOut && !binding.recycler.canScrollVertically(-1)
         adapter.submitList(rows) {
             // The list keeps in place what was on screen, so what arrives above would not be seen.
             if (atTop) (binding.recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
@@ -301,4 +342,15 @@ class GlobalSearchActivity : FragmentActivity() {
                 putStringArrayListExtra(EXTRA_ALT_TITLES, ArrayList(altTitles))
             }
     }
+}
+
+/** The search on screen and what has answered it, kept across a rotation. */
+internal class GlobalSearchModel : ViewModel() {
+    var lastQuery = ""
+    var onlyPinned = false
+    var targets: List<SourceItem> = emptyList()
+    var languages: List<String> = emptyList()
+    /** By source id, once it has answered; empty if it failed. */
+    val found = HashMap<String, List<MangaCard>>()
+    var waited = false
 }

@@ -11,6 +11,8 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.lukwn.lectormanga.LectorMangaApp
@@ -23,6 +25,7 @@ import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.kept
 import com.lukwn.lectormanga.ui.common.onSearch
 import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.common.setUpCoverGrid
@@ -37,14 +40,15 @@ class SourceCatalogActivity : FragmentActivity() {
     private val container get() = (application as LectorMangaApp).container
 
     private lateinit var sourceId: String
-    private var mode: String = "POPULAR"
-    private var query: String = ""
-    private var page: Int = 1
-    private var hasNextPage: Boolean = false
+    private val model by lazy { ViewModelProvider(this)[SourceCatalogModel::class.java] }
+    private var mode by kept(::model, SourceCatalogModel::mode)
+    private var query by kept(::model, SourceCatalogModel::query)
+    private var page by kept(::model, SourceCatalogModel::page)
+    private var hasNextPage by kept(::model, SourceCatalogModel::hasNextPage)
     private var loading: Job? = null
-    private val items = ArrayList<MangaCard>()
-    private val seenIds = HashSet<Int>()
-    private var activeFilters: List<FilterChange> = emptyList()
+    private val items get() = model.items
+    private val seenIds get() = model.seenIds
+    private var activeFilters by kept(::model, SourceCatalogModel::filters)
     private lateinit var adapter: MangaCardAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,7 +101,16 @@ class SourceCatalogActivity : FragmentActivity() {
         binding.searchInput.onSearch { submitSearch() }
 
         val initialQuery = intent.getStringExtra(EXTRA_QUERY).orEmpty()
-        if (initialQuery.isNotBlank()) {
+        if (model.started) {
+            // Turned: what was found at once, so the list finds its place. The source is only asked
+            // again if nothing had come, and for what was being looked at.
+            if (items.isEmpty()) {
+                loadPage(1, append = false)
+            } else {
+                showMode()
+                showItems()
+            }
+        } else if (initialQuery.isNotBlank()) {
             binding.searchInput.setText(initialQuery)
             submitSearch()
         } else {
@@ -106,6 +119,7 @@ class SourceCatalogActivity : FragmentActivity() {
     }
 
     private fun loadPage(targetPage: Int, append: Boolean) {
+        model.started = true
         if (append) {
             if (loading?.isActive == true) return
         } else {
@@ -132,16 +146,7 @@ class SourceCatalogActivity : FragmentActivity() {
                 res.mangas.forEach { m ->
                     if (seenIds.add(m.id)) items.add(m)
                 }
-                adapter.submitList(
-                    items.map {
-                        UiMangaCard(
-                            key = it.id.toString(),
-                            title = it.title,
-                            coverUrl = container.suwayomiApi.resolveUrl(it.thumbnailUrl),
-                            secondaryBadge = if (it.inLibrary) "En bibl." else null,
-                        )
-                    },
-                )
+                showItems()
                 if (items.isEmpty()) {
                     binding.emptyText.visibility = View.VISIBLE
                     binding.emptyText.text = "Sin resultados"
@@ -157,6 +162,19 @@ class SourceCatalogActivity : FragmentActivity() {
             }
             binding.progress.visibility = View.GONE
         }
+    }
+
+    private fun showItems() {
+        adapter.submitList(
+            items.map {
+                UiMangaCard(
+                    key = it.id.toString(),
+                    title = it.title,
+                    coverUrl = container.suwayomiApi.resolveUrl(it.thumbnailUrl),
+                    secondaryBadge = if (it.inLibrary) "En bibl." else null,
+                )
+            },
+        )
     }
 
     /** Search results are neither of the two catalogues. */
@@ -304,4 +322,16 @@ class SourceCatalogActivity : FragmentActivity() {
                 putExtra(EXTRA_QUERY, query)
             }
     }
+}
+
+/** What the source has answered and what it was asked, kept across a rotation. */
+internal class SourceCatalogModel : ViewModel() {
+    var started = false
+    var mode = "POPULAR"
+    var query = ""
+    var page = 1
+    var hasNextPage = false
+    val items = ArrayList<MangaCard>()
+    val seenIds = HashSet<Int>()
+    var filters: List<FilterChange> = emptyList()
 }

@@ -6,6 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -19,6 +21,7 @@ import com.lukwn.lectormanga.databinding.ActivityHistoryBinding
 import com.lukwn.lectormanga.databinding.ItemHistoryMonthBinding
 import com.lukwn.lectormanga.databinding.ItemHistoryRowBinding
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.kept
 import com.lukwn.lectormanga.ui.common.loadCover
 import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
@@ -39,14 +42,15 @@ class HistoryActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityHistoryBinding
     private val container get() = (application as LectorMangaApp).container
-    private val chapters = ArrayList<ChapterWithManga>()
-    private var hasMore = true
+    private val model by lazy { ViewModelProvider(this)[HistoryModel::class.java] }
+    private val chapters get() = model.chapters
+    private var hasMore by kept(::model, HistoryModel::hasMore)
     private var loading: Job? = null
     private lateinit var adapter: HistoryAdapter
     private lateinit var monthHeader: ItemHistoryMonthBinding
     /** The month the user has gone to; null until then. */
-    private var chosenMonth: YearMonth? = null
-    private var shownMonth: YearMonth? = null
+    private var chosenMonth by kept(::model, HistoryModel::chosenMonth)
+    private var shownMonth by kept(::model, HistoryModel::shownMonth)
     private var loadingMonth: Job? = null
     private var selectedManga: ChapterManga? = null
 
@@ -73,8 +77,23 @@ class HistoryActivity : FragmentActivity() {
                 if (dy > 0 && layout.findLastVisibleItemPosition() >= rows.itemCount - 8) load(reset = false)
             }
         })
-        load(reset = true)
-        loadMonth()
+        showRetained()
+    }
+
+    /** After a rotation: what was there at once, so the list finds its place, keeping the pages loaded. */
+    private fun showRetained() {
+        if (chapters.isNotEmpty()) adapter.submit(HistoryRows.build(chapters, ZoneId.systemDefault()))
+        val month = shownMonth
+        val page = model.monthPage
+        if (month != null && page != null) showMonth(month, page, LocalDate.now())
+        // Stale: the screen was left and, turned meanwhile, is created again instead of restarted.
+        if (chapters.isEmpty() || model.stale) load(reset = true)
+        if (page == null || model.stale || (chosenMonth != null && chosenMonth != month)) loadMonth()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) model.stale = true
     }
 
     override fun onRestart() {
@@ -145,7 +164,9 @@ class HistoryActivity : FragmentActivity() {
                         return@launch
                     }
                 }
-                showMonth(month, readingMonth(readings, month, today, zone), today)
+                val page = readingMonth(readings, month, today, zone)
+                model.monthPage = page
+                showMonth(month, page, today)
             } catch (e: java.util.concurrent.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -156,7 +177,8 @@ class HistoryActivity : FragmentActivity() {
     }
 
     private fun showMonth(month: YearMonth, page: ReadingMonth, today: LocalDate) {
-        val atTop = !binding.rvHistory.canScrollVertically(-1)
+        // Before the first layout the place is still to be restored.
+        val atTop = binding.rvHistory.isLaidOut && !binding.rvHistory.canScrollVertically(-1)
         shownMonth = month
         val header = monthHeader
         val name = MONTH_NAME.format(month).replaceFirstChar { it.titlecase(SPANISH) }
@@ -192,10 +214,15 @@ class HistoryActivity : FragmentActivity() {
         loading = lifecycleScope.launch {
             if (chapters.isEmpty()) showStatus(getString(R.string.history_loading))
             val offset = if (reset) 0 else chapters.size
+            // Starting over asks for as much as there was, so the place is not lost.
+            val size = if (reset) chapters.size.coerceIn(PAGE_SIZE, MAX_RELOAD) else PAGE_SIZE
             try {
-                val page = container.suwayomiApi.history(offset, PAGE_SIZE)
-                if (reset) chapters.clear()
-                hasMore = page.size == PAGE_SIZE
+                val page = container.suwayomiApi.history(offset, size)
+                if (reset) {
+                    chapters.clear()
+                    model.stale = false
+                }
+                hasMore = page.size == size
                 // Reading elsewhere shifts the pages: the same chapter can come twice.
                 val known = chapters.mapTo(HashSet()) { it.id }
                 chapters += page.filter { it.id !in known }
@@ -282,8 +309,19 @@ class HistoryActivity : FragmentActivity() {
 
     private companion object {
         const val PAGE_SIZE = 60
+        const val MAX_RELOAD = 300
         val SPANISH = Locale("es", "ES")
         val MONTH_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM", SPANISH)
         val DAY_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d", SPANISH)
     }
+}
+
+/** The pages of history and the month on screen, kept across a rotation. */
+internal class HistoryModel : ViewModel() {
+    val chapters = ArrayList<ChapterWithManga>()
+    var hasMore = true
+    var chosenMonth: YearMonth? = null
+    var shownMonth: YearMonth? = null
+    var monthPage: ReadingMonth? = null
+    var stale = false
 }

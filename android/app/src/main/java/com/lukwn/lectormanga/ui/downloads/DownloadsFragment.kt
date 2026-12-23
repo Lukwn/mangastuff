@@ -100,6 +100,9 @@ class DownloadsFragment : Fragment() {
                     .show()
             },
         )
+        // After a rotation the place in the list comes back only once its rows have.
+        queueAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT
+        localAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT
         (view as RecyclerView).apply {
             itemAnimator = null
             adapter = ConcatAdapter(ViewAdapter(binding.root), queueAdapter, ViewAdapter(localTitle.root), localAdapter)
@@ -113,7 +116,9 @@ class DownloadsFragment : Fragment() {
                         container.db.downloadDao().observeAll(),
                         container.downloadNetwork.metered,
                     ) { tasks, metered -> tasks to (wifiOnly && metered) }.collect { (tasks, noWifi) ->
-                        queueAdapter.submitList(tasks.map { QueueRow(it, noWifi && it.isActive()) })
+                        queueAdapter.submitList(tasks.map { QueueRow(it, noWifi && it.isActive()) }) {
+                            queueAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.ALLOW
+                        }
                         val empty = tasks.isEmpty()
                         binding.queueEmptyText.visibility = if (empty) View.VISIBLE else View.GONE
                         binding.btnClearQueue.visibility = if (empty) View.GONE else View.VISIBLE
@@ -125,7 +130,9 @@ class DownloadsFragment : Fragment() {
                 }
                 launch {
                     container.db.localLibraryDao().observeDownloadedSummaries().collect { list ->
-                        localAdapter.submitList(list)
+                        localAdapter.submitList(list) {
+                            localAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.ALLOW
+                        }
                         localTitle.localEmptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
                     }
                 }

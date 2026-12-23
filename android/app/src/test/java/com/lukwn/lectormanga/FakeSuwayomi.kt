@@ -54,6 +54,9 @@ class FakeSuwayomi {
     var enqueueFails = false
 
     val mangas = LinkedHashMap<Int, String>()
+    /** Names of the categories by id, and the category of each manga that has one. */
+    val categories = LinkedHashMap<Int, String>()
+    val mangaCategories = java.util.concurrent.ConcurrentHashMap<Int, Int>()
     val chapters = LinkedHashMap<Int, FakeChapter>()
     val inLibraryAt = LinkedHashMap<Int, Long>()
     val globalMetas = LinkedHashMap<String, String>()
@@ -211,7 +214,10 @@ class FakeSuwayomi {
                 nodes("chapters", chapters.values.filter { it.mangaId == mangaId }.map(::chapterJson))
             }
             "Manga" -> buildJsonObject { put("manga", mangaJson(vars.getValue("id").jsonPrimitive.int)) }
-            "Categories" -> nodes("categories", emptyList())
+            "Categories" -> nodes(
+                "categories",
+                categories.map { (id, name) -> buildJsonObject { put("id", id); put("name", name) } },
+            )
             "LibraryMangas" -> nodes("mangas", mangas.keys.map(::mangaJson))
             "DownloadStatus" -> buildJsonObject { put("downloadStatus", downloadStatusJson()) }
             "EnqueueChapterDownloads" -> {
@@ -442,6 +448,9 @@ class FakeSuwayomi {
     private fun mangaJson(id: Int) = buildJsonObject {
         put("id", id)
         put("title", mangas.getValue(id))
+        mangaCategories[id]?.let {
+            put("categories", buildJsonObject { put("nodes", buildJsonArray { add(buildJsonObject { put("id", it) }) }) })
+        }
         statuses[id]?.let { put("status", it) }
         authors[id]?.let { put("author", it) }
         firstUnread[id]?.let { put("firstUnreadChapter", buildJsonObject { put("id", it) }) }

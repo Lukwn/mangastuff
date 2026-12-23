@@ -13,6 +13,8 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
@@ -38,6 +40,7 @@ import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.coverColumns
+import com.lukwn.lectormanga.ui.common.kept
 import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.history.HistoryActivity
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
@@ -55,25 +58,27 @@ class HomeFragment : Fragment() {
     private val container get() = (requireActivity().application as LectorMangaApp).container
     private lateinit var adapter: HomeAdapter
 
+    private val model by lazy { ViewModelProvider(this)[HomeModel::class.java] }
+
     private var selectedOrigin: String = "ALL"
-    private var selectedStatus: String = "ALL"
-    private var selectedGenres: Set<String> = emptySet()
-    private var selectedTags: Set<String> = emptySet()
+    private var selectedStatus by kept(::model, HomeModel::status)
+    private var selectedGenres by kept(::model, HomeModel::genres)
+    private var selectedTags by kept(::model, HomeModel::tags)
 
     /** The catalogue: a whole shelf, or what the filters find. */
-    private var browseSort: String? = null
-    private var browsePage: Int = 1
-    private var browseHasNext: Boolean = false
-    private val browseItems = LinkedHashMap<Int, DiscoverMedia>()
+    private var browseSort by kept(::model, HomeModel::browseSort)
+    private var browsePage by kept(::model, HomeModel::browsePage)
+    private var browseHasNext by kept(::model, HomeModel::browseHasNext)
+    private val browseItems get() = model.browseItems
 
-    private var offline = false
-    private var downloaded: List<LocalMangaSummary> = emptyList()
-    private var library: List<MangaCard> = emptyList()
-    private var discover: DiscoverHomeData? = null
+    private var offline by kept(::model, HomeModel::offline)
+    private var downloaded by kept(::model, HomeModel::downloaded)
+    private var library by kept(::model, HomeModel::library)
+    private var discover by kept(::model, HomeModel::discover)
     private var discoverLoading = false
-    private var discoverError: String? = null
+    private var discoverError by kept(::model, HomeModel::discoverError)
     private var discoverJob: Job? = null
-    private var personal: RecommendationRepository.Personal? = null
+    private var personal by kept(::model, HomeModel::personal)
     private var personalJob: Job? = null
 
     /** Changes of own covers already on screen. */
@@ -83,9 +88,7 @@ class HomeFragment : Fragment() {
     private val shownMedia = HashMap<String, DiscoverMedia>()
 
     /** Fallback of «Para ti» for a library with too little to go on. */
-    private var genreShelf: GenreShelf? = null
-
-    private class GenreShelf(val origin: String, val genres: List<String>, val items: List<DiscoverMedia>)
+    private var genreShelf by kept(::model, HomeModel::genreShelf)
 
     private val leaveBrowse = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closeBrowse()
@@ -142,7 +145,18 @@ class HomeFragment : Fragment() {
             }
         }
 
-        loadAll()
+        if (discover == null && browseItems.isEmpty() && library.isEmpty()) loadAll() else showRetained()
+    }
+
+    /** After a rotation: the same rows at once, so the list finds its place, and no request repeated. */
+    private fun showRetained() {
+        // Asked for but not answered before the rotation.
+        if (genreShelf?.items?.isEmpty() == true) genreShelf = null
+        offline = offline || container.prefs.offlineMode
+        leaveBrowse.isEnabled = isBrowsing()
+        render()
+        if (!container.prefs.offlineMode) loadLibrary()
+        if (if (isBrowsing()) browseItems.isEmpty() else discover == null) loadDiscover()
     }
 
     private fun loadAll(fresh: Boolean = false) {
@@ -184,14 +198,14 @@ class HomeFragment : Fragment() {
 
     private fun loadGenreShelf(origin: String, genres: List<String>) {
         // Set before asking, so that rendering again does not repeat the request.
-        genreShelf = GenreShelf(origin, genres, emptyList())
+        genreShelf = HomeModel.GenreShelf(origin, genres, emptyList())
         viewLifecycleOwner.lifecycleScope.launch {
             val items = runCatching {
                 container.aniListApi.fetchDiscoverBrowse(1, origin, genres, emptyList(), "ALL", "SCORE").items
             }.getOrNull().orEmpty()
             ensureActive()
             if (origin != selectedOrigin) return@launch
-            genreShelf = GenreShelf(origin, genres, items)
+            genreShelf = HomeModel.GenreShelf(origin, genres, items)
             render()
         }
     }
@@ -284,7 +298,8 @@ class HomeFragment : Fragment() {
     private fun render() {
         if (_binding == null) return
         shownMedia.clear()
-        val atTop = !binding.recycler.canScrollVertically(-1)
+        // Before the first layout the place is still to be restored.
+        val atTop = binding.recycler.isLaidOut && !binding.recycler.canScrollVertically(-1)
         adapter.submitList(
             buildList {
                 // The illustration has its own button to search.
@@ -557,4 +572,24 @@ class HomeFragment : Fragment() {
         /** With fewer, «Para ti» falls back to the genres of the library. */
         const val MIN_FOR_YOU = 4
     }
+}
+
+/** What Home has shown, so a rotation neither asks for it again nor loses the place. */
+internal class HomeModel : ViewModel() {
+    class GenreShelf(val origin: String, val genres: List<String>, val items: List<DiscoverMedia>)
+
+    var status = "ALL"
+    var genres: Set<String> = emptySet()
+    var tags: Set<String> = emptySet()
+    var browseSort: String? = null
+    var browsePage = 1
+    var browseHasNext = false
+    val browseItems = LinkedHashMap<Int, DiscoverMedia>()
+    var offline = false
+    var downloaded: List<LocalMangaSummary> = emptyList()
+    var library: List<MangaCard> = emptyList()
+    var discover: DiscoverHomeData? = null
+    var discoverError: String? = null
+    var personal: RecommendationRepository.Personal? = null
+    var genreShelf: GenreShelf? = null
 }

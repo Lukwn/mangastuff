@@ -18,6 +18,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
@@ -98,6 +99,8 @@ class ClipsActivity : FragmentActivity() {
             onOpenChapter = { startActivity(ReaderActivity.createIntent(this, it.manga.id, it.manga.title, it.id)) },
             onToggle = ::toggle,
         )
+        // After a rotation the place in the list comes back only once the whole list has.
+        adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT
         binding.list.adapter = ConcatAdapter(ViewAdapter(header.root), adapter)
         // Rows are replaced as they are: fading them would only flash the images.
         binding.list.itemAnimator = null
@@ -281,7 +284,12 @@ class ClipsActivity : FragmentActivity() {
         showTab(header.tabClips, R.string.clips_title, alive.size.takeIf { clipsLoaded || clips.isNotEmpty() }, !showBookmarks)
         showTab(header.tabBookmarks, R.string.bookmarks_title, bookmarks?.count { it.isBookmarked }, showBookmarks)
         showChips(mangas, alive.size, active)
-        adapter.submitList(if (showBookmarks) bookmarkRows() else clipRows(shown))
+        // The wall needs the width of the list, and either tab its answer.
+        val complete = binding.list.width > 0 &&
+            if (showBookmarks) bookmarks != null || bookmarksError != null else clipsLoaded || clips.isNotEmpty()
+        adapter.submitList(if (showBookmarks) bookmarkRows() else clipRows(shown)) {
+            if (complete) adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.ALLOW
+        }
         showViewer(shown)
     }
 

@@ -6,6 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -19,6 +21,7 @@ import com.lukwn.lectormanga.databinding.ItemBrowseHeaderBinding
 import com.lukwn.lectormanga.databinding.ItemSourceRowBinding
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
+import com.lukwn.lectormanga.ui.common.kept
 import com.lukwn.lectormanga.ui.common.obi
 import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.widget.ViewAdapter
@@ -32,8 +35,9 @@ class BrowseFragment : Fragment() {
     private val header get() = _header!!
     private val container get() = (requireActivity().application as LectorMangaApp).container
 
-    private var allSources: List<SourceItem> = emptyList()
-    private var query: String = ""
+    private val model by lazy { ViewModelProvider(this)[BrowseModel::class.java] }
+    private var allSources by kept(::model, BrowseModel::sources)
+    private var query by kept(::model, BrowseModel::query)
     private lateinit var adapter: SourcesAdapter
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -61,6 +65,8 @@ class BrowseFragment : Fragment() {
         binding.recycler.itemAnimator = null
         binding.recycler.adapter = ConcatAdapter(ViewAdapter(header.root), adapter)
 
+        // The header is not on screen when view state is restored.
+        header.searchSources.setText(query)
         header.searchSources.doAfterTextChanged {
             query = it?.toString().orEmpty()
             applyFilters()
@@ -71,6 +77,8 @@ class BrowseFragment : Fragment() {
         header.btnLangFilter.setOnClickListener { showLangDialog() }
         binding.swipeRefresh.setOnRefreshListener { loadSources() }
 
+        // After a rotation: the same rows at once, so the list finds its place.
+        if (allSources.isNotEmpty()) applyFilters()
         loadSources()
     }
 
@@ -171,4 +179,10 @@ class BrowseFragment : Fragment() {
 
         class VH(val binding: ItemSourceRowBinding) : RecyclerView.ViewHolder(binding.root)
     }
+}
+
+/** The sources and what was typed to find one, kept across a rotation. */
+internal class BrowseModel : ViewModel() {
+    var sources: List<SourceItem> = emptyList()
+    var query = ""
 }

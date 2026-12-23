@@ -7,12 +7,15 @@ import android.view.ViewGroup
 import android.widget.RadioButton
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.covers.cover
 import com.lukwn.lectormanga.data.covers.ownCoverId
+import com.lukwn.lectormanga.data.db.LocalMangaSummary
 import com.lukwn.lectormanga.data.network.Category
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.data.storage.CoverStore
@@ -22,8 +25,10 @@ import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.common.kept
 import com.lukwn.lectormanga.ui.common.setUpCoverGrid
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -36,13 +41,15 @@ class LibraryFragment : Fragment() {
     private val container get() = (requireActivity().application as LectorMangaApp).container
 
     private lateinit var adapter: MangaCardAdapter
-    private var allMangas: List<MangaCard> = emptyList()
-    private var localCountsByMangaId: Map<Int, Int> = emptyMap()
-    private var localCoversByMangaId: Map<Int, String> = emptyMap()
-    private var categories: List<Category> = emptyList()
-    private var selectedCategoryId: Int? = null
-    private var searchQuery: String = ""
-    private var offlineFallbackActive: Boolean = false
+    private val model by lazy { ViewModelProvider(this)[LibraryModel::class.java] }
+    private var allMangas by kept(::model, LibraryModel::mangas)
+    private var localSummaries by kept(::model, LibraryModel::localSummaries)
+    private var localCountsByMangaId by kept(::model, LibraryModel::localCounts)
+    private var localCoversByMangaId by kept(::model, LibraryModel::localCovers)
+    private var categories by kept(::model, LibraryModel::categories)
+    private var selectedCategoryId by kept(::model, LibraryModel::selectedCategoryId)
+    private var searchQuery by kept(::model, LibraryModel::searchQuery)
+    private var offlineFallbackActive by kept(::model, LibraryModel::offlineFallback)
     /** Changes of own covers already on screen. */
     private var seenCovers = 0
 
@@ -72,6 +79,8 @@ class LibraryFragment : Fragment() {
             container.prefs.libraryDownloadedOnly = checked
             applyFilters()
         }
+        // The header is not on screen when view state is restored.
+        header.searchInput.setText(searchQuery)
         header.searchInput.doAfterTextChanged { text ->
             searchQuery = text?.toString().orEmpty()
             applyFilters()
@@ -91,6 +100,13 @@ class LibraryFragment : Fragment() {
             applyFilters()
         }
 
+        // After a rotation: the same rows at once, so the list finds its place.
+        if (offlineFallbackActive) {
+            showOfflineFallback()
+        } else if (allMangas.isNotEmpty()) {
+            buildCategoryTabs()
+            applyFilters()
+        }
         loadLibrary()
     }
 
@@ -102,12 +118,12 @@ class LibraryFragment : Fragment() {
     private fun loadLibrary() {
         seenCovers = container.ownCovers.changes.value
         viewLifecycleOwner.lifecycleScope.launch {
-            val localSummaries = container.db.localLibraryDao().getDownloadedSummaries()
+            localSummaries = container.db.localLibraryDao().getDownloadedSummaries()
             localCountsByMangaId = localSummaries.associate { it.id to it.chapterCount }
             localCoversByMangaId = localSummaries.mapNotNull { s -> s.coverLocalPath?.let { s.id to it } }.toMap()
 
             if (container.prefs.offlineMode) {
-                showOfflineFallback(localSummaries)
+                showOfflineFallback()
                 binding.swipeRefresh.isRefreshing = false
                 return@launch
             }
@@ -127,16 +143,19 @@ class LibraryFragment : Fragment() {
                 applyFilters()
                 val covers = container.covers
                 container.appScope.launch { covers.sync(mangas) }
+            } catch (e: CancellationException) {
+                // Turned while loading: that is not being offline.
+                throw e
             } catch (_: Throwable) {
                 if (_binding == null) return@launch
-                showOfflineFallback(localSummaries)
+                showOfflineFallback()
             } finally {
                 if (_binding != null) binding.swipeRefresh.isRefreshing = false
             }
         }
     }
 
-    private fun showOfflineFallback(localSummaries: List<com.lukwn.lectormanga.data.db.LocalMangaSummary>) {
+    private fun showOfflineFallback() {
         offlineFallbackActive = true
         header.categoryScroll.visibility = View.GONE
         val q = FormatUtils.normalizeForSearch(searchQuery)
@@ -266,4 +285,16 @@ class LibraryFragment : Fragment() {
         _binding = null
         _header = null
     }
+}
+
+/** What the library has shown and how it was filtered, kept across a rotation. */
+internal class LibraryModel : ViewModel() {
+    var mangas: List<MangaCard> = emptyList()
+    var localSummaries: List<LocalMangaSummary> = emptyList()
+    var localCounts: Map<Int, Int> = emptyMap()
+    var localCovers: Map<Int, String> = emptyMap()
+    var categories: List<Category> = emptyList()
+    var selectedCategoryId: Int? = null
+    var searchQuery = ""
+    var offlineFallback = false
 }
