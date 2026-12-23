@@ -4,6 +4,7 @@ import { ErrorText, Spinner } from '../../components/feedback';
 import { InkTitle } from '../../components/ink-title';
 import { TEXT_LINK, buttonClass } from '../../components/styles';
 import type { MangaDetailFragment, MangaStatus } from '../../graphql/generated/graphql';
+import { ownCover } from '../../lib/own-cover';
 import { useSharpestCover } from '../../lib/sharpest-cover';
 import { COVER_TRANSITION } from '../../lib/view-transition';
 import { useMangaArt } from '../home/manga-art';
@@ -31,11 +32,15 @@ interface MangaHeaderProps {
   progress: string | null;
   refreshing: boolean;
   onRefresh: () => void;
+  /** The series is over and read: it has a closing page. */
+  finished: boolean;
 }
 
-export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh }: MangaHeaderProps) {
+export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh, finished }: MangaHeaderProps) {
   const art = useMangaArt(manga);
-  const cover = useSharpestCover(manga.id, manga.thumbnailUrl, art?.coverImage.extraLarge);
+  const cover = useSharpestCover(manga, art?.coverImage.extraLarge);
+  // Whoever chose a cover wants to see it: no banner over it.
+  const banner = ownCover(manga.meta) ? null : art?.bannerImage;
   const openTome = useOpenTome(manga);
   const [bannerLoaded, setBannerLoaded] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -79,9 +84,9 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
             />
           )}
         </div>
-        {art?.bannerImage && (
+        {banner && (
           <img
-            src={art.bannerImage}
+            src={banner}
             alt=""
             onLoad={() => setBannerLoaded(true)}
             className={`absolute inset-0 h-full w-full object-cover object-[50%_25%] transition-opacity duration-500 ${bannerLoaded ? '' : 'opacity-0'}`}
@@ -130,11 +135,25 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
                         </button>
                       </li>
                     )}
+                    {manga.inLibrary && (
+                      <li>
+                        <Link to={`/manga/${manga.id}/portada`} className={MENU_ITEM}>
+                          Cambiar la portada
+                        </Link>
+                      </li>
+                    )}
                     <li>
                       <button type="button" onClick={run(() => setTrackingOpen(true))} className={MENU_ITEM}>
                         Seguimiento
                       </button>
                     </li>
+                    {finished && (
+                      <li>
+                        <Link to={`/manga/${manga.id}/fin`} className={MENU_ITEM}>
+                          Ver la página final
+                        </Link>
+                      </li>
+                    )}
                     <li>
                       <button type="button" disabled={refreshing} onClick={run(onRefresh)} className={MENU_ITEM}>
                         Buscar capítulos nuevos

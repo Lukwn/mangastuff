@@ -27,6 +27,8 @@ export const queryKeys = {
   /** Under `readingHistory`, so that saving progress refreshes it too. */
   readingMonth: (month: string) => ['readingHistory', 'month', month] as const,
   clips: ['clips'] as const,
+  /** Covers of the volumes of a manga, found by its AniList id and titles. */
+  volumes: (anilistId: number, titles: readonly string[]) => ['volumes', anilistId, ...titles] as const,
   /** All bookmarked chapters, whatever their manga. */
   bookmarks: ['bookmarks'] as const,
   trackers: ['trackers'] as const,

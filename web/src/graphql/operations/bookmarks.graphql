@@ -15,6 +15,10 @@ query Bookmarks {
         id
         title
         thumbnailUrl
+        meta {
+          key
+          value
+        }
       }
     }
   }

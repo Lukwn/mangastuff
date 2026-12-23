@@ -1,6 +1,7 @@
 import { type MouseEvent, useCallback } from 'react';
 import { create } from 'zustand';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
+import { coverOf } from '../../lib/own-cover';
 import { useReaderSettings } from './reader-settings';
 import { isVertical } from './tome-utils';
 
@@ -21,9 +22,15 @@ export const useOpening = create<{ opening: Opening | null }>()(() => ({ opening
  * Click handler for the links that go from a manga to where it was left: instead of jumping,
  * its cover opens like that of a printed volume. Webtoons were never one, so they do not.
  */
-export function useOpenTome(manga: { id: number; thumbnailUrl?: string | null; genre: readonly string[] }) {
+export function useOpenTome(manga: {
+  id: number;
+  thumbnailUrl?: string | null;
+  meta: readonly { key: string; value: string }[];
+  genre: readonly string[];
+}) {
   const enabled = useReaderSettings((state) => state.tomeOpening);
-  const { id, thumbnailUrl, genre } = manga;
+  const { id, genre } = manga;
+  const thumbnail = coverOf(manga);
   return useCallback(
     (
       event: MouseEvent<HTMLElement>,
@@ -31,11 +38,11 @@ export function useOpenTome(manga: { id: number; thumbnailUrl?: string | null; g
     ) => {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      if (!enabled || !thumbnailUrl || isVertical(genre)) return;
+      if (!enabled || !thumbnail || isVertical(genre)) return;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       event.preventDefault();
       const art = document.querySelector<HTMLElement>('[data-tome]');
-      const cover = art?.querySelector('img')?.currentSrc || thumbnailUrl;
+      const cover = art?.querySelector('img')?.currentSrc || thumbnail;
       useOpening.setState({
         opening: {
           mangaId: id,
@@ -46,6 +53,6 @@ export function useOpenTome(manga: { id: number; thumbnailUrl?: string | null; g
         },
       });
     },
-    [enabled, id, thumbnailUrl, genre],
+    [enabled, id, thumbnail, genre],
   );
 }

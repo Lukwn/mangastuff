@@ -10,6 +10,7 @@ import {
   findAdjacentChapters,
   mangaChaptersQueryOptions,
 } from './reader-queries';
+import { mangaQueryOptions } from '../manga/manga-queries';
 import { isStartAtEndState, pageFromState } from './reader-location';
 import { ReaderSession } from './reader-session';
 
@@ -24,6 +25,9 @@ export function ReaderPage() {
   const pagesQuery = useQuery({ ...chapterPagesQueryOptions(chapterId), enabled: validIds });
   // Only needed for previous/next navigation: never blocks reading.
   const chaptersQuery = useQuery({ ...mangaChaptersQueryOptions(mangaId), enabled: validIds });
+
+  // For the closing page of a finished series: never blocks reading either.
+  const mangaQuery = useQuery({ ...mangaQueryOptions(mangaId), enabled: validIds });
 
   if (!validIds) {
     return <ReaderStatus mangaId={null}>Ruta de capítulo no válida.</ReaderStatus>;
@@ -67,6 +71,7 @@ export function ReaderPage() {
       key={chapter.id}
       mangaId={mangaId}
       mangaTitle={chapter.manga.title}
+      manga={mangaQuery.data}
       chapter={chapter}
       pages={pagesQuery.data}
       adjacent={adjacent}

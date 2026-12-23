@@ -2,7 +2,7 @@ import type { Area } from '../../clips/clips-api';
 
 const MAX_SIDE = 2400;
 const QUALITY = 0.92;
-/** What the storage service takes. */
+/** What the storage service takes for a clipping. */
 const MAX_BYTES = 4_000_000;
 
 /** The chosen part of a decoded page at full resolution. */
@@ -43,12 +43,15 @@ const toBase64 = (blob: Blob) =>
   });
 
 /** WebP, or JPEG where the browser cannot write it (Safari); smaller until the service takes it. */
-export async function encodeImage(source: HTMLCanvasElement): Promise<{ image: string; width: number; height: number }> {
+export async function encodeImage(
+  source: HTMLCanvasElement,
+  maxBytes = MAX_BYTES,
+): Promise<{ image: string; width: number; height: number }> {
   let canvas = source;
   for (;;) {
     let blob = await toBlob(canvas, 'image/webp');
     if (blob.type !== 'image/webp') blob = await toBlob(canvas, 'image/jpeg');
-    if (blob.size <= MAX_BYTES || Math.max(canvas.width, canvas.height) < 400) {
+    if (blob.size <= maxBytes || Math.max(canvas.width, canvas.height) < 400) {
       return { image: await toBase64(blob), width: canvas.width, height: canvas.height };
     }
     const smaller = document.createElement('canvas');

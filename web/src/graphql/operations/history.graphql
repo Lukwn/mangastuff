@@ -18,6 +18,10 @@ query ReadingHistory($first: Int!, $offset: Int!) {
         id
         title
         thumbnailUrl
+        meta {
+          key
+          value
+        }
       }
     }
     pageInfo {
@@ -39,6 +43,10 @@ query ReadingsBetween($from: LongString!, $to: LongString!) {
         id
         title
         thumbnailUrl
+        meta {
+          key
+          value
+        }
       }
     }
   }

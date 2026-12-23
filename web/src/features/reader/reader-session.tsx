@@ -1,8 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
-import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
-import { ClipNotice, NOTICE_ACTION_CLASS } from '../clips/clip-notice';
+import { NOTICE_ACTION_CLASS, Notice } from '../../components/notice';
+import type { ChapterListItemFragment, MangaDetailFragment } from '../../graphql/generated/graphql';
+import { EndingWarmup } from '../ending/ending-warmup';
+import { isSeriesFinished } from '../ending/series-ending';
 import { CascadeReader } from './cascade/cascade-reader';
 import { ChapterEndPanel } from './chapter-end-panel';
 import type { Point } from './clipping/clip-area';
@@ -15,7 +18,7 @@ import { useLongPress } from './clipping/use-long-press';
 import { toggleFullscreen } from './fullscreen';
 import { PagedReader } from './paged/paged-reader';
 import { ReaderChrome } from './reader-chrome';
-import type { ReaderLocationState } from './reader-location';
+import type { EndingLocationState, ReaderLocationState } from './reader-location';
 import { type AdjacentChapters, chapterPagesQueryOptions } from './reader-queries';
 import {
   READER_BACKGROUND_CLASS,
@@ -42,6 +45,8 @@ const NO_URLS: readonly string[] = [];
 interface ReaderSessionProps {
   mangaId: number;
   mangaTitle: string;
+  /** Undefined while loading: only the end of the series needs it. */
+  manga: MangaDetailFragment | undefined;
   chapter: ChapterListItemFragment;
   pages: readonly string[];
   adjacent: AdjacentChapters;
@@ -56,6 +61,7 @@ interface ReaderSessionProps {
 export function ReaderSession({
   mangaId,
   mangaTitle,
+  manga,
   chapter,
   pages,
   adjacent,
@@ -171,6 +177,25 @@ export function ReaderSession({
     [navigate, mangaId],
   );
 
+  // A visit to look at a page does not finish anything that had not been read.
+  const finished =
+    !adjacent.next &&
+    (!visiting || chapter.isRead) &&
+    manga !== undefined &&
+    isSeriesFinished(manga, chapters, chapter.id);
+  const finishing = useRef(false);
+  const openEnding = async () => {
+    if (finishing.current) return;
+    finishing.current = true;
+    // In cascade the end panel can be tapped before the last page counts as reached.
+    flushSync(() => handlePageChange(pages.length - 1));
+    // Going back from the closing page returns to the last page, not to the start.
+    const back: ReaderLocationState = { startAt: 'end' };
+    await navigate(`/manga/${mangaId}/chapter/${chapter.id}`, { replace: true, state: back });
+    const state: EndingLocationState = { justRead: chapter.id };
+    await navigate(`/manga/${mangaId}/fin`, { state });
+  };
+
   // Cascade reads top to bottom: only paged modes follow the reading direction.
   const rtl = paged && settings.direction === 'rtl';
   const viewRef = useRef<ReaderViewHandle>(null);
@@ -214,6 +239,7 @@ export function ReaderSession({
       chapters={chapters}
       rtl={rtl}
       paged={paged}
+      ending={finished ? { mangaTitle, open: () => void openEnding() } : undefined}
     />
   );
   const floatingPageLabel =
@@ -264,6 +290,7 @@ export function ReaderSession({
           onPastEnd={() => {
             if (adjacent.next) goToChapter(adjacent.next);
           }}
+          onFinish={finished ? () => void openEnding() : undefined}
           onBeforeStart={() => {
             if (adjacent.previous) goToChapter(adjacent.previous, true);
           }}
@@ -297,20 +324,21 @@ export function ReaderSession({
           {floatingPageLabel}
         </span>
       )}
+      {finished && nearEnd && manga && <EndingWarmup manga={manga} />}
       {clipping && <ClipOverlay press={clipping.press} onClose={() => setClipping(null)} onSave={saveClip} />}
       {clips.failed.length > 0 ? (
-        <ClipNotice text="No se pudo guardar el recorte" onClose={clips.dismiss}>
+        <Notice text="No se pudo guardar el recorte" onClose={clips.dismiss}>
           <button type="button" onClick={clips.retry} className={NOTICE_ACTION_CLASS}>
             Reintentar
           </button>
-        </ClipNotice>
+        </Notice>
       ) : (
         clips.saved && (
-          <ClipNotice text="Guardado en Recortes">
+          <Notice text="Guardado en Recortes">
             <Link to="/clips" onClick={clips.dismiss} className={NOTICE_ACTION_CLASS}>
               Ver
             </Link>
-          </ClipNotice>
+          </Notice>
         )
       )}
       {modeToast && (

@@ -47,6 +47,13 @@ export function groupHistory(chapters: readonly HistoryChapter[]): HistoryDay[] 
 const sameYear = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 const otherYear = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 
+const dayMonth = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' });
+
+/** «6 de noviembre», with the year when it is not the current one. */
+export function longDate(date: Date, now: Date): string {
+  return (date.getFullYear() === now.getFullYear() ? dayMonth : otherYear).format(date);
+}
+
 export function dayLabel(day: string, now: Date): string {
   if (day === localDay(now)) return 'Hoy';
   if (day === localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Ayer';

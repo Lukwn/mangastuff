@@ -41,13 +41,15 @@ const ERRORS: Partial<Record<number, string>> = {
   507: 'No caben más recortes: quita alguno antes.',
 };
 
-async function request(path: string, init?: RequestInit): Promise<Response> {
+/** A request to the storage service; `errors` replaces the messages that differ for its route. */
+export async function request(path: string, init?: RequestInit, errors?: Partial<Record<number, string>>): Promise<Response> {
   const response = await authorizedFetch(`${ENDPOINT}${path}`, init);
   if (response.ok) return response;
-  throw new Error(ERRORS[response.status] ?? `Error ${response.status} del servidor.`);
+  const message = errors?.[response.status] ?? ERRORS[response.status];
+  throw new Error(message ?? `Error ${response.status} del servidor.`);
 }
 
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
+export const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 export async function listClips(signal?: AbortSignal): Promise<Clip[]> {
   const body = (await (await request('', { signal })).json()) as { clips: Clip[] };

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { coverOf } from '../../lib/own-cover';
 import { relativeDay } from '../../lib/relative-day';
 import type { LibraryManga } from '../library/library-utils';
 import { chapterNumber } from '../manga/chapter-label';
@@ -12,7 +13,8 @@ export function News({ mangas }: { mangas: readonly LibraryManga[] }) {
   const [pointed, setPointed] = useState<LibraryManga | null>(null);
   if (mangas.length === 0) return null;
 
-  const cover = (pointed ?? mangas[0])?.thumbnailUrl;
+  const featured = mangas.find((manga) => manga.id === pointed?.id) ?? mangas[0];
+  const cover = featured && coverOf(featured);
   const thisWeek = mangas.filter((manga) => now - Number(manga.latestUploadedChapter?.uploadDate) < WEEK_MS).length;
   const upToDate = mangas.filter((manga) => manga.unreadCount === 1).length;
 

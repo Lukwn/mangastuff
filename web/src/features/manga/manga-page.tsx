@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { EmptyState, ErrorBanner, LoadingText } from '../../components/feedback';
 import { buttonClass } from '../../components/styles';
 import { COVER_TRANSITION } from '../../lib/view-transition';
+import { isSeriesFinished } from '../ending/series-ending';
 import { ChapterList } from './chapter-list';
 import { fetchNeed, needsInitialFetch, readTarget, readingProgress } from './chapter-utils';
 import { MangaHeader } from './manga-header';
@@ -78,6 +79,7 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
         progress={chapters.data ? readingProgress(chapters.data) : null}
         refreshing={remote.isPending}
         onRefresh={() => fetchRemote()}
+        finished={chapters.data !== undefined && isSeriesFinished(manga.data, chapters.data)}
       />
 
       {remote.isError && (

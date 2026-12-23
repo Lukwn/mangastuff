@@ -5,6 +5,7 @@ import { EmptyState, ErrorBanner, LoadingText } from '../../components/feedback'
 import { Icon } from '../../components/icon';
 import { MangaCover } from '../../components/manga-cover';
 import { buttonClass, iconButtonClass } from '../../components/styles';
+import { coverOf } from '../../lib/own-cover';
 import { queryKeys } from '../../lib/query-keys';
 import { type Bookmark, bookmarkLabel, bookmarkStatus, groupBookmarks } from './bookmark-utils';
 import { useSetBookmark } from './clips-queries';
@@ -57,7 +58,7 @@ export function Bookmarks({ query }: { query: UseQueryResult<Bookmark[]> }) {
             className="grid grid-cols-[5.75rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:gap-6"
           >
             <Link to={`/manga/${manga.id}`} aria-label={`Ficha de ${manga.title}`} className="group">
-              <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl}>
+              <MangaCover title={manga.title} thumbnailUrl={coverOf(manga)}>
                 <span
                   aria-hidden="true"
                   className="absolute top-0 right-2 z-1 h-7.5 w-3.75 bg-obi [clip-path:polygon(0_0,100%_0,100%_100%,50%_76%,0_100%)]"

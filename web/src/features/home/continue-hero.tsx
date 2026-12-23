@@ -46,7 +46,7 @@ export function ContinueHeroSkeleton() {
 /** Front page: the manga read last, one click away from its next page. */
 export function ContinueHero({ manga }: { manga: LibraryManga }) {
   const art = useMangaArt(manga);
-  const cover = useSharpestCover(manga.id, manga.thumbnailUrl, art?.coverImage.extraLarge);
+  const cover = useSharpestCover(manga, art?.coverImage.extraLarge);
   // Same list the reader and the manga page use: it also gets them ready.
   const chapters = useQuery(mangaChaptersQueryOptions(manga.id));
   const next = chapters.data?.find((chapter) => chapter.id === manga.firstUnreadChapter?.id);

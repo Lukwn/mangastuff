@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/page-header';
 import { buttonClass } from '../../components/styles';
 import { ReadingHistoryDocument } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
+import { coverOf } from '../../lib/own-cover';
 import { queryKeys } from '../../lib/query-keys';
 import { type HistoryEntry, dayLabel, entryLabel, groupHistory } from './history-utils';
 
@@ -82,7 +83,7 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
   return (
     <li className="group flex items-center gap-4 px-2 py-2 transition-colors [contain-intrinsic-size:auto_6rem] [content-visibility:auto] hover:bg-surface">
       <Link to={`/manga/${chapter.manga.id}`} aria-hidden="true" tabIndex={-1} className="w-13 shrink-0">
-        <MangaCover title={chapter.manga.title} thumbnailUrl={chapter.manga.thumbnailUrl} />
+        <MangaCover title={chapter.manga.title} thumbnailUrl={coverOf(chapter.manga)} />
       </Link>
       <div className="min-w-0 flex-1">
         <Link

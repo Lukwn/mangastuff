@@ -10,6 +10,7 @@ import {
   UpdateMangaCategoriesDocument,
 } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
+import { OWN_COVER_META, ownCoverId } from '../../lib/own-cover';
 import { queryKeys } from '../../lib/query-keys';
 import { setInLibraryInCatalogs } from '../browse/browse-queries';
 import { storedAniListId } from '../home/home-utils';
@@ -66,11 +67,13 @@ async function migrate({ from, to, plan, removeOld }: Migration) {
       await execute(BindTrackRecordDocument, { mangaId: to.id, trackRecordId: record.id });
     }
   }
+  const metas: { key: string; value: string }[] = [];
   const aniListId = storedAniListId(from.meta);
-  if (aniListId) {
-    const metas = [{ key: ANILIST_ID_META, value: encodeAniListId(aniListId, 0) }];
-    await execute(SetMangaMetasDocument, { items: [{ mangaIds: [to.id], metas }] });
-  }
+  if (aniListId) metas.push({ key: ANILIST_ID_META, value: encodeAniListId(aniListId, 0) });
+  // Uploaded covers are never deleted: both mangas can point at the same one.
+  const cover = ownCoverId(from.meta);
+  if (cover && !ownCoverId(to.meta)) metas.push({ key: OWN_COVER_META, value: cover });
+  if (metas.length > 0) await execute(SetMangaMetasDocument, { items: [{ mangaIds: [to.id], metas }] });
   useReaderSettings.getState().copyManga(from.id, to.id);
 
   if (removeOld) await execute(SetMangaInLibraryDocument, { id: from.id, inLibrary: false });

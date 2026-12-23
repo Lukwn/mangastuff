@@ -6,6 +6,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { startAppUpdates } from './app/app-update';
 import { router } from './app/router';
 import { AuthGate } from './features/auth/auth-gate';
+import { CoverNotice } from './features/covers/cover-notice';
 import { TomeOpening } from './features/reader/tome-opening';
 import { queryClient } from './lib/query-client';
 // Paints the chosen accent before the first render.
@@ -25,6 +26,7 @@ createRoot(rootElement).render(
       <AuthGate>
         <RouterProvider router={router} />
         <TomeOpening onNavigate={(path) => void router.navigate(path)} />
+        <CoverNotice />
       </AuthGate>
     </QueryClientProvider>
   </StrictMode>,

@@ -49,18 +49,24 @@ function stored(): Map<string, string> {
   return tones;
 }
 
+/** Tone of something already drawn or decoded, taken as a 2:3 cover. Null without a 2D context. */
+export function toneOf(source: CanvasImageSource): string | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = 40;
+  canvas.height = 60;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return pickTone(context.getImageData(0, 0, canvas.width, canvas.height).data);
+}
+
 async function readTone(cover: string): Promise<string | null> {
   try {
     const image = new Image();
     image.src = cover;
     await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = 40;
-    canvas.height = 60;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) return null;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const tone = pickTone(context.getImageData(0, 0, canvas.width, canvas.height).data);
+    const tone = toneOf(image);
+    if (!tone) return null;
     const known = stored();
     known.set(cover, tone);
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...known].slice(-MAX_STORED)));
@@ -72,14 +78,17 @@ async function readTone(cover: string): Promise<string | null> {
 
 /** Tone of a cover served by Suwayomi. Null until it is known; worked out once per device. */
 export function useCoverTone(cover: string | null | undefined): string | null {
-  const [tone, setTone] = useState(() => (cover ? (stored().get(cover) ?? null) : null));
+  const [known, setKnown] = useState(() => ({ cover, tone: cover ? (stored().get(cover) ?? null) : null }));
+  // Choosing or undoing an own cover changes it while its spine is on screen.
+  if (known.cover !== cover) setKnown({ cover, tone: cover ? (stored().get(cover) ?? null) : null });
+  const tone = known.cover === cover ? known.tone : null;
   useEffect(() => {
     if (!cover || tone) return;
     let alive = true;
     const reading = pending.get(cover) ?? readTone(cover).finally(() => pending.delete(cover));
     pending.set(cover, reading);
     void reading.then((value) => {
-      if (alive && value) setTone(value);
+      if (alive && value) setKnown({ cover, tone: value });
     });
     return () => {
       alive = false;

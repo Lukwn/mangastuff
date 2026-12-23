@@ -7,7 +7,7 @@ const read = (day: number, mangaId: number, times = 1): Reading[] =>
   Array.from({ length: times }, (_, index) => ({
     id: nextId++,
     lastReadAt: String(new Date(2026, 11, day, 20, index).getTime() / 1000),
-    manga: { id: mangaId, title: `Manga ${mangaId}`, thumbnailUrl: null },
+    manga: { id: mangaId, title: `Manga ${mangaId}`, thumbnailUrl: null, meta: [] },
   }));
 const outline = (month: ReturnType<typeof readingMonth>) =>
   month.cells.map((cell) =>
@@ -48,7 +48,7 @@ describe('readingMonth', () => {
 });
 
 describe('dayText', () => {
-  const other = (title: string, chapters: number) => ({ manga: { id: nextId++, title, thumbnailUrl: null }, chapters });
+  const other = (title: string, chapters: number) => ({ manga: { id: nextId++, title, thumbnailUrl: null, meta: [] }, chapters });
 
   it('counts the chapters of the panel and, apart, the rest', () => {
     expect(dayText({ chapters: 4, others: [] })).toBe('4 capítulos');

@@ -8,7 +8,7 @@ const chapter = (id: number, mangaId: number, date: Date, patch: Partial<History
   lastPageRead: 0,
   pageCount: 20,
   lastReadAt: String(date.getTime() / 1000),
-  manga: { id: mangaId, title: `Manga ${mangaId}`, thumbnailUrl: null },
+  manga: { id: mangaId, title: `Manga ${mangaId}`, thumbnailUrl: null, meta: [] },
   ...patch,
 });
 

@@ -43,6 +43,8 @@ interface PagedReaderProps {
   onToggleChrome: () => void;
   /** Turning forward from the end panel (e.g. open the next chapter). */
   onPastEnd: () => void;
+  /** When set (the series is over), turning past the last spread goes here, not to the end panel. */
+  onFinish?: (() => void) | undefined;
   /** Turning back from the first spread (e.g. open the previous chapter). */
   onBeforeStart: () => void;
   /** Shown as an extra spread after the last one (end-of-chapter panel). */
@@ -67,6 +69,7 @@ export function PagedReader({
   onPageChange,
   onToggleChrome,
   onPastEnd,
+  onFinish,
   onBeforeStart,
   endPanel,
 }: PagedReaderProps) {
@@ -137,10 +140,10 @@ export function PagedReader({
   if (targetReady && keyOf(shown) !== keyOf(targetSpread)) setShown(targetSpread);
 
   const onPageChangeRef = useRef(onPageChange);
-  const navigationRef = useRef({ onPastEnd, onBeforeStart });
+  const navigationRef = useRef({ onPastEnd, onFinish, onBeforeStart });
   useEffect(() => {
     onPageChangeRef.current = onPageChange;
-    navigationRef.current = { onPastEnd, onBeforeStart };
+    navigationRef.current = { onPastEnd, onFinish, onBeforeStart };
   });
   const visibleFirst = shown === null ? null : shown === 'end' ? lastIndex : (shown[0] as number);
   const visibleLast = shown === null ? null : shown === 'end' ? lastIndex : (shown[shown.length - 1] as number);
@@ -164,15 +167,21 @@ export function PagedReader({
   });
 
   const turn = useCallback((delta: StepDelta) => {
-    const { target: current, spreads: currentSpreads, endIndex: end } = latest.current;
+    const { target: current, shownKey: onScreen, spreads: currentSpreads, endIndex: end } = latest.current;
+    const { onPastEnd, onFinish } = navigationRef.current;
     let next: number;
     if (current >= end) {
-      if (delta > 0) return navigationRef.current.onPastEnd();
+      if (delta > 0) return (onFinish ?? onPastEnd)();
       next = currentSpreads[currentSpreads.length - 1]?.[0] ?? 0;
     } else {
       const index = spreadIndexOf(currentSpreads, current);
       if (delta < 0 && index === 0) return navigationRef.current.onBeforeStart();
       next = delta > 0 ? (currentSpreads[index + 1]?.[0] ?? end) : (currentSpreads[index - 1]?.[0] ?? 0);
+      if (next === end && onFinish) {
+        // Not before the last page has been seen: its progress is saved when it shows.
+        if (onScreen === currentSpreads[index]?.join(',')) onFinish();
+        return;
+      }
     }
     latest.current.target = next;
     setTarget(next);

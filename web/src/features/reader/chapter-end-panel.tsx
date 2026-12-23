@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { buttonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
 import { chapterNumber, chapterTitle } from '../manga/chapter-label';
+import type { EndingLocationState } from './reader-location';
 import { finishDate } from './reading-pace';
 
 interface ChapterEndPanelProps {
@@ -14,13 +15,15 @@ interface ChapterEndPanelProps {
   rtl: boolean;
   /** It takes the place of a page: it arrives turning like one. */
   paged: boolean;
+  /** Set when this was the end of the series: the way to its closing page. */
+  ending?: { mangaTitle: string; open: () => void } | undefined;
 }
 
 /**
  * Last spread of a chapter: the one just read and the one that follows. In cascade it is
  * tall on purpose, so that the last page can reach the "current page" line.
  */
-export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged }: ChapterEndPanelProps) {
+export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged, ending }: ChapterEndPanelProps) {
   const [now] = useState(() => new Date());
   // This one may not be saved as read yet.
   const left = chapters.filter((item) => !item.isRead && item.id !== chapter.id).length;
@@ -59,6 +62,25 @@ export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged }
               )}
               <span className={buttonClass('primary', 'lg', 'bg-ground! text-fg! group-hover:bg-fg! group-hover:text-ground!')}>
                 Seguir
+              </span>
+            </span>
+          </Link>
+        ) : ending ? (
+          <Link
+            to={`/manga/${mangaId}/fin`}
+            state={{ justRead: chapter.id } satisfies EndingLocationState}
+            onClick={(event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              ending.open();
+            }}
+            className="group flex flex-col justify-between gap-10 bg-obi p-5 text-ground focus-visible:outline-ground max-sm:min-h-[52dvh] sm:aspect-[2/3] sm:p-[8%]"
+          >
+            <span className="title text-[13rem] leading-[0.78] sm:text-[min(16rem,32dvh)]">Fin</span>
+            <span className="space-y-5">
+              <span className="block max-w-72 font-bold">Has terminado {ending.mangaTitle}.</span>
+              <span className={buttonClass('primary', 'lg', 'bg-ground! text-fg! group-hover:bg-fg! group-hover:text-ground!')}>
+                Ver el final
               </span>
             </span>
           </Link>

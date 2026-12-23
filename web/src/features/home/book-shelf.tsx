@@ -1,9 +1,11 @@
 import { type CSSProperties, type MouseEvent, memo, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { FilterChip } from '../../components/controls';
+import { SpineFace } from '../../components/spine';
 import { TEXT_LINK } from '../../components/styles';
-import { isLight, useCoverTone } from '../../lib/cover-tone';
-import { textWidth } from '../../lib/title-size';
+import { useCoverTone } from '../../lib/cover-tone';
+import { coverOf } from '../../lib/own-cover';
+import { SPINE_ART, spineColours } from '../../lib/spine';
 import { markCover } from '../../lib/view-transition';
 import { type LibraryManga, type LibraryTab, categoryIdsOf, lastReadAt } from '../library/library-utils';
 import { chapterNumber } from '../manga/chapter-label';
@@ -111,7 +113,8 @@ const Book = memo(function Book({
   open: boolean;
   onOpen: (id: number) => void;
 }) {
-  const tone = useCoverTone(manga.thumbnailUrl);
+  const cover = coverOf(manga);
+  const tone = useCoverTone(cover);
   const total = chapterNumber({ chapterNumber: manga.latestUploadedChapter?.chapterNumber ?? -1 });
 
   const onClick = (event: MouseEvent<HTMLElement>) => {
@@ -140,29 +143,17 @@ const Book = memo(function Book({
         onFocus={() => onOpen(manga.id)}
         aria-label={manga.title}
         className="relative block h-full overflow-hidden -outline-offset-4"
-        style={{ backgroundColor: tone ?? '#3a3a3a', color: !tone || !isLight(tone) ? '#fff' : '#0b0b0b' }}
+        style={spineColours(tone)}
       >
-        <span
-          aria-hidden="true"
-          className={`absolute inset-0 flex flex-col items-center shadow-[inset_5px_0_8px_-4px_rgb(255_255_255/0.35),inset_-8px_0_12px_-5px_rgb(0_0_0/0.5)] ${open ? 'invisible' : ''}`}
-        >
-          {manga.thumbnailUrl && (
-            <img src={manga.thumbnailUrl} alt="" className="h-[21%] w-full flex-none object-cover object-[50%_25%]" />
-          )}
-          {/* Long titles are printed smaller, as on a real spine, and only then cut short. */}
-          <span className="@container-size mt-3 flex min-h-0 w-full flex-1 justify-center">
-            <span
-              className="title max-h-full truncate text-[length:clamp(1.125rem,96cqh/var(--length),1.875rem)] leading-none [writing-mode:vertical-rl] sm:text-[length:clamp(1.125rem,96cqh/var(--length),2.125rem)]"
-              style={{ '--length': textWidth(manga.title).toFixed(2) } as CSSProperties}
-            >
-              {manga.title}
-            </span>
-          </span>
-          <span className="title py-3 text-xl sm:text-[1.4375rem]">{total}</span>
-        </span>
-        {open && manga.thumbnailUrl && (
+        <SpineFace
+          title={manga.title}
+          total={total}
+          art={cover && <img src={cover} alt="" className={SPINE_ART} />}
+          className={open ? 'invisible' : ''}
+        />
+        {open && cover && (
           <span data-cover="" className="absolute inset-0 transition-opacity duration-300 starting:opacity-0">
-            <img src={manga.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+            <img src={cover} alt="" className="h-full w-full object-cover" />
           </span>
         )}
       </Link>

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { Icon } from '../../components/icon';
+import { Icon } from './icon';
 
 export const NOTICE_MS = 6000;
 export const NOTICE_ACTION_CLASS =
   'font-semibold underline decoration-obi decoration-2 underline-offset-4 hover:text-obi';
 
 /** A short message under the top edge, with what can be done about it. */
-export function ClipNotice({
+export function Notice({
   text,
   children,
   onClose,

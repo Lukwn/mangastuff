@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../components/icon';
 import { CoverTab, MangaCover } from '../../components/manga-cover';
+import { coverOf } from '../../lib/own-cover';
 import { markCover } from '../../lib/view-transition';
 import type { LibraryManga } from './library-utils';
 
@@ -19,7 +20,7 @@ export const MangaCard = memo(function MangaCard({
   return (
     <article className="group relative" data-testid="manga-card">
       <Link to={`/manga/${manga.id}`} onClick={markCover} viewTransition className="block">
-        <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl}>
+        <MangaCover title={manga.title} thumbnailUrl={coverOf(manga)}>
           {manga.unreadCount > 0 && (
             <CoverTab tone="obi" title={`${manga.unreadCount} capítulos sin leer`}>
               {manga.unreadCount}

@@ -11,7 +11,7 @@ function bookmark(id: number, mangaId: number, patch: Partial<Bookmark> = {}): B
     pageCount: -1,
     lastReadAt: '0',
     isBookmarked: true,
-    manga: { id: mangaId, title: `Manga ${mangaId}`, thumbnailUrl: null },
+    manga: { id: mangaId, title: `Manga ${mangaId}`, thumbnailUrl: null, meta: [] },
     ...patch,
   };
 }

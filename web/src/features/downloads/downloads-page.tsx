@@ -9,6 +9,7 @@ import { NoPermission } from '../../components/no-permission';
 import { PageHeader, SectionTitle } from '../../components/page-header';
 import { COVER_GRID, buttonClass, iconButtonClass } from '../../components/styles';
 import type { DownloadState } from '../../graphql/generated/graphql';
+import { coverOf } from '../../lib/own-cover';
 import { useCan } from '../../lib/permissions';
 import { libraryMangasQueryOptions } from '../library/library-queries';
 import { MangaCard } from '../library/manga-card';
@@ -187,7 +188,7 @@ function QueueRow({
   return (
     <li className="flex items-center gap-4 p-2">
       <Link to={`/manga/${item.manga.id}`} className="w-12 shrink-0">
-        <MangaCover title={item.manga.title} thumbnailUrl={item.manga.thumbnailUrl} />
+        <MangaCover title={item.manga.title} thumbnailUrl={coverOf(item.manga)} />
       </Link>
       <div className="min-w-0 flex-1">
         <Link

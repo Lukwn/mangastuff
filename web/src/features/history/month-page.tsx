@@ -6,6 +6,7 @@ import { TEXT_LINK, iconButtonClass } from '../../components/styles';
 import { ReadingsBetweenDocument } from '../../graphql/generated/graphql';
 import { isLight, useCoverTone } from '../../lib/cover-tone';
 import { execute } from '../../lib/graphql-client';
+import { coverOf } from '../../lib/own-cover';
 import { queryKeys } from '../../lib/query-keys';
 import { TITLE_LINE_HEIGHT, titleSize } from '../../lib/title-size';
 import { useMangaArtState } from '../home/manga-art';
@@ -178,7 +179,7 @@ function MonthPanel({
   // Only for wide panels: AniList allows few requests per minute.
   const { art, settled } = useMangaArtState(wide && manga ? manga : NO_MANGA);
   const banner = art?.bannerImage;
-  const cover = panel.manga.thumbnailUrl;
+  const cover = coverOf(panel.manga);
   const frame = FRAMES[panel.repeat % FRAMES.length];
   const focus = FOCUS[panel.repeat % FOCUS.length];
   const slot = (index: number) => ({ left: `${(index / span) * 100}%`, width: `${100 / span}%` });
@@ -227,7 +228,8 @@ function MonthPanel({
  * Stretched to the whole panel, a cover would be unrecognisable.
  */
 function SpinePanel({ manga, span, focus }: { manga: ReadManga; span: number; focus: string | undefined }) {
-  const tone = useCoverTone(manga.thumbnailUrl);
+  const cover = coverOf(manga);
+  const tone = useCoverTone(cover);
   return (
     <div
       aria-hidden="true"
@@ -235,9 +237,9 @@ function SpinePanel({ manga, span, focus }: { manga: ReadManga; span: number; fo
       style={tone ? { backgroundColor: tone, color: isLight(tone) ? '#0b0b0b' : '#fff' } : undefined}
     >
       <div className="h-full flex-none" style={{ width: `${100 / span}%` }}>
-        {manga.thumbnailUrl && (
+        {cover && (
           <img
-            src={manga.thumbnailUrl}
+            src={cover}
             alt=""
             loading="lazy"
             className="h-full w-full object-cover"

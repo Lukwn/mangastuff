@@ -6,7 +6,7 @@ import { aniListIdQueryOptions } from './recommendation-queries';
 
 const DAY_MS = 24 * 60 * 60_000;
 
-function mediaArtQueryOptions(mediaId: number, enabled: boolean) {
+export function mediaArtQueryOptions(mediaId: number, enabled: boolean) {
   return queryOptions({
     queryKey: queryKeys.mediaArt(mediaId),
     queryFn: ({ signal }) => fetchMediaArt(mediaId, signal),

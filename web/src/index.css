@@ -65,6 +65,26 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-shimmer: shimmer 1.6s linear infinite;
 
+  --animate-reveal: reveal 900ms var(--ease-out) both;
+  --animate-rise: rise 700ms var(--ease-out) both;
+
+  /* Closing page of a series: the art opens from the edge and the words come up. */
+  @keyframes reveal {
+    from {
+      clip-path: inset(0 0 0 100%);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 26px;
+    }
+  }
+
   @keyframes shimmer {
     from {
       background-position: 130% 0;

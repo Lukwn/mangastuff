@@ -431,6 +431,10 @@ query MediaById($ids: [Int]) {
 const MEDIA_ART_QUERY = `
 query MediaArt($id: Int!) {
   media: Media(id: $id, type: MANGA) {
+    title {
+      romaji
+      english
+    }
     bannerImage
     coverImage {
       extraLarge
@@ -440,6 +444,7 @@ query MediaArt($id: Int!) {
 `;
 
 export interface MediaArt {
+  title: { romaji: string | null; english: string | null };
   bannerImage: string | null;
   coverImage: { extraLarge: string | null };
 }
@@ -447,7 +452,7 @@ export interface MediaArt {
 /** Large images of one entry. */
 export async function fetchMediaArt(mediaId: number, signal?: AbortSignal): Promise<MediaArt> {
   const { media } = await anilistRequest<{ media?: MediaArt | null }>(MEDIA_ART_QUERY, { id: mediaId }, signal);
-  return media ?? { bannerImage: null, coverImage: { extraLarge: null } };
+  return media ?? { title: { romaji: null, english: null }, bannerImage: null, coverImage: { extraLarge: null } };
 }
 
 /** Up to 50 entries by id, in no particular order. */
@@ -479,6 +484,7 @@ export async function matchTitles(titles: readonly string[], signal?: AbortSigna
         native
       }
       synonyms
+      popularity
     }
   }`);
   });

@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
+import { NOTICE_MS } from '../../../components/notice';
 import { useAuthStore } from '../../../lib/auth';
 import { queryKeys } from '../../../lib/query-keys';
-import { NOTICE_MS } from '../../clips/clip-notice';
 import { type NewClip, createClip } from '../../clips/clips-api';
 import { cacheClip } from '../../clips/clips-queries';
 import { encodeImage } from './cut-image';

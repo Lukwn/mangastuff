@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { MangaCover } from '../../components/manga-cover';
+import { coverOf } from '../../lib/own-cover';
 import { libraryMangasQueryOptions } from '../library/library-queries';
 import { searchLibrary, splitMatch } from './search-utils';
 
@@ -78,7 +79,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
               return (
                 <li key={manga.id}>
                   <Link to={`/manga/${manga.id}`} onClick={onClose} className="group block">
-                    <MangaCover title={manga.title} thumbnailUrl={manga.thumbnailUrl} eager />
+                    <MangaCover title={manga.title} thumbnailUrl={coverOf(manga)} eager />
                     <p className="mt-3 line-clamp-2 text-sm leading-snug font-bold sm:text-base">
                       {before}
                       {match && <mark className="bg-obi text-ground">{match}</mark>}
