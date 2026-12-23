@@ -11,6 +11,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.db.LocalChapterEntity
 import com.lukwn.lectormanga.data.storage.CbzChapter
@@ -110,7 +111,8 @@ class ChapterDownloadWorker(
         downloadDao.updateProgress(task.chapterId, DownloadTaskEntity.STATUS_DOWNLOADING, 0, pageUrls.size, null)
 
         val existingManga = libraryDao.getManga(task.mangaId)
-        val manga = runCatching { CbzManga.from(api.manga(task.mangaId)) }.getOrNull()
+        val detail = runCatching { api.manga(task.mangaId) }.getOrNull()
+        val manga = detail?.let(CbzManga::from)
             ?: existingManga?.toCbzManga()
             ?: CbzManga(id = task.mangaId, title = task.mangaTitle, thumbnailUrl = task.mangaThumbnailUrl)
         val metadata = CbzMetadata(
@@ -173,12 +175,11 @@ class ChapterDownloadWorker(
             if (downloadDao.getTask(task.chapterId) == null) throw ChapterRemovedException()
 
             // Manga metadata and cover in Room for offline browsing.
-            val cover = container.covers.ensure(
-                task.mangaId,
-                existingManga?.coverLocalPath,
+            container.covers.save(
+                manga.toEntity(null),
                 manga.thumbnailUrl ?: task.mangaThumbnailUrl,
+                detail?.let { ownCoverId(it.meta) },
             )
-            libraryDao.upsertManga(manga.toEntity(cover))
 
             val sizeBytes = created.document.length().coerceAtLeast(0L)
             // Stopped halfway, the file would be deleted after being recorded.

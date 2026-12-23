@@ -15,6 +15,7 @@ import androidx.core.app.TaskStackBuilder
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.covers.cover
 import com.lukwn.lectormanga.ui.RootActivity
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 
@@ -60,7 +61,7 @@ class NewChaptersNotifier(
             context,
             news.manga.id,
             news.manga.title,
-            resolveUrl(news.manga.thumbnailUrl),
+            resolveUrl(news.manga.cover),
         )
         return base()
             .setContentTitle(news.manga.title)
@@ -99,7 +100,7 @@ class NewChaptersNotifier(
 
     private suspend fun loadCover(news: MangaNews): Bitmap? = runCatching {
         val request = ImageRequest.Builder(context)
-            .data(resolveUrl(news.manga.thumbnailUrl) ?: return null)
+            .data(resolveUrl(news.manga.cover) ?: return null)
             .size(COVER_PX)
             .allowHardware(false)
             .build()

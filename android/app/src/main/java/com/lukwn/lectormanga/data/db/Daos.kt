@@ -17,6 +17,12 @@ interface LocalLibraryDao {
     @Query("SELECT * FROM local_mangas WHERE id = :mangaId")
     fun observeManga(mangaId: Int): Flow<LocalMangaEntity?>
 
+    @Query("SELECT * FROM local_mangas")
+    suspend fun getAllMangas(): List<LocalMangaEntity>
+
+    @Query("UPDATE local_mangas SET coverLocalPath = :path WHERE id = :mangaId")
+    suspend fun setCoverPath(mangaId: Int, path: String?)
+
     @Query("DELETE FROM local_mangas WHERE id = :mangaId")
     suspend fun deleteManga(mangaId: Int)
 

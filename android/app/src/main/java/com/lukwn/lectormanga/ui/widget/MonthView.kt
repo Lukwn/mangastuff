@@ -14,10 +14,11 @@ import android.widget.ImageView
 import coil.load
 import coil.size.Scale
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.covers.cover
+import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.ui.common.coverTone
 import com.lukwn.lectormanga.ui.common.isLight
 import com.lukwn.lectormanga.ui.common.obi
-import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.ui.history.DayCount
 import com.lukwn.lectormanga.ui.history.MonthCell
 import com.lukwn.lectormanga.ui.history.ReadingMonth
@@ -78,7 +79,7 @@ class MonthView @JvmOverloads constructor(
                     panel.setOnClickListener { select(panel, panel.tappedIndex()) }
                     panels += panel
                     addView(panel)
-                    coverUrl(cell.manga.thumbnailUrl)?.let { url ->
+                    coverUrl(cell.manga.cover)?.let { url ->
                         panel.load(url) {
                             scale(Scale.FILL)
                             if (cell.days.size > 1) {

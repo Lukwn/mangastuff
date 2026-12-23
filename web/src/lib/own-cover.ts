@@ -1,3 +1,4 @@
+// Android has the same in data/covers/OwnCover.kt: change both together.
 /** Manga meta naming the uploaded cover this account uses instead of the source's ('' = none). */
 export const OWN_COVER_META = 'lector.cover';
 

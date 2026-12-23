@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.clips.Clip
+import com.lukwn.lectormanga.data.covers.cover
 import com.lukwn.lectormanga.data.network.BookmarkedChapter
 import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.databinding.ItemBookmarkChapterBinding
@@ -64,7 +65,7 @@ class ClipsAdapter(
 
     private fun bindManga(b: ItemBookmarkMangaBinding, manga: ChapterManga) {
         b.title.text = manga.title
-        b.cover.loadCover(null, resolveUrl(manga.thumbnailUrl))
+        b.cover.loadCover(null, resolveUrl(manga.cover))
         b.root.setOnClickListener { onOpenManga(manga) }
     }
 

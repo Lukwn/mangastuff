@@ -166,6 +166,7 @@ data class ChapterManga(
     val title: String,
     val thumbnailUrl: String? = null,
     val inLibraryAt: String? = null, // seconds
+    val meta: List<MetaEntry> = emptyList(),
 )
 
 @Serializable

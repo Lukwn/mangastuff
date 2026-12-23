@@ -11,8 +11,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.covers.cover
+import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.network.Category
 import com.lukwn.lectormanga.data.network.MangaCard
+import com.lukwn.lectormanga.data.storage.CoverStore
 import com.lukwn.lectormanga.databinding.FragmentLibraryBinding
 import com.lukwn.lectormanga.databinding.ItemLibraryHeaderBinding
 import com.lukwn.lectormanga.ui.common.Dialogs
@@ -40,6 +43,8 @@ class LibraryFragment : Fragment() {
     private var selectedCategoryId: Int? = null
     private var searchQuery: String = ""
     private var offlineFallbackActive: Boolean = false
+    /** Changes of own covers already on screen. */
+    private var seenCovers = 0
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentLibraryBinding.inflate(inflater, container, false)
@@ -91,10 +96,11 @@ class LibraryFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        if (_binding != null && allMangas.isEmpty()) loadLibrary()
+        if (_binding != null && (allMangas.isEmpty() || seenCovers != container.ownCovers.changes.value)) loadLibrary()
     }
 
     private fun loadLibrary() {
+        seenCovers = container.ownCovers.changes.value
         viewLifecycleOwner.lifecycleScope.launch {
             val localSummaries = container.db.localLibraryDao().getDownloadedSummaries()
             localCountsByMangaId = localSummaries.associate { it.id to it.chapterCount }
@@ -119,6 +125,8 @@ class LibraryFragment : Fragment() {
                 }
                 buildCategoryTabs()
                 applyFilters()
+                val covers = container.covers
+                container.appScope.launch { covers.sync(mangas) }
             } catch (_: Throwable) {
                 if (_binding == null) return@launch
                 showOfflineFallback(localSummaries)
@@ -203,8 +211,9 @@ class LibraryFragment : Fragment() {
                 UiMangaCard(
                     key = m.id.toString(),
                     title = m.title,
-                    coverFilePath = localCoversByMangaId[m.id],
-                    coverUrl = container.suwayomiApi.resolveUrl(m.thumbnailUrl),
+                    // Until the saved file is the cover in use, the server's.
+                    coverFilePath = localCoversByMangaId[m.id]?.takeIf { CoverStore.isCurrent(it, ownCoverId(m.meta)) },
+                    coverUrl = container.suwayomiApi.resolveUrl(m.cover),
                     unreadBadge = if (m.unreadCount > 0) m.unreadCount.toString() else null,
                     secondaryBadge = if (localCount > 0) "$localCount CBZ" else null,
                 )

@@ -1,5 +1,6 @@
 package com.lukwn.lectormanga.data.download
 
+import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.db.AppDatabase
 import com.lukwn.lectormanga.data.db.LocalChapterEntity
 import com.lukwn.lectormanga.data.db.LocalMangaEntity
@@ -171,7 +172,7 @@ class LocalLibraryImporter(
                 DownloadMatcher.matchChapter(file.name, chapters, trustIds)?.let { file to it }
             }
             if (matches.isEmpty()) return
-            saveManga(CbzManga.from(manga))
+            saveManga(CbzManga.from(manga), ownCoverId(manga.meta))
             for ((file, chapter) in matches) {
                 saveChapter(file, chapter)
                 remaining.remove(file)
@@ -196,7 +197,8 @@ class LocalLibraryImporter(
         for (file in remaining.toList()) {
             val metadata = file.metadata ?: continue
             if (metadata.chapter.id in byId) continue
-            saveManga(metadata.manga)
+            // The file does not say which cover the account uses: what is saved stays.
+            saveManga(metadata.manga, ownCoverId = null)
             saveChapter(file, metadata.toChapter())
             remaining.remove(file)
         }
@@ -209,10 +211,8 @@ class LocalLibraryImporter(
         }
     }
 
-    private suspend fun saveManga(manga: CbzManga) {
-        val dao = db.localLibraryDao()
-        val cover = covers.ensure(manga.id, dao.getManga(manga.id)?.coverLocalPath, manga.thumbnailUrl)
-        dao.upsertManga(manga.toEntity(cover))
+    private suspend fun saveManga(manga: CbzManga, ownCoverId: String?) {
+        covers.save(manga.toEntity(null), manga.thumbnailUrl, ownCoverId)
     }
 
     private suspend fun saveChapter(scanned: ScannedFile, chapter: Chapter) {

@@ -19,6 +19,8 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.covers.cover
+import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.db.LocalMangaSummary
 import com.lukwn.lectormanga.data.discover.DiscoverGenres
 import com.lukwn.lectormanga.data.discover.LibraryIndex
@@ -27,15 +29,16 @@ import com.lukwn.lectormanga.data.discover.Recommender
 import com.lukwn.lectormanga.data.network.DiscoverHomeData
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaCard
+import com.lukwn.lectormanga.data.storage.CoverStore
 import com.lukwn.lectormanga.databinding.FragmentHomeBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
+import com.lukwn.lectormanga.ui.clips.ClipsActivity
 import com.lukwn.lectormanga.ui.common.ChapterLabel
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.coverColumns
 import com.lukwn.lectormanga.ui.common.toUiCard
-import com.lukwn.lectormanga.ui.clips.ClipsActivity
 import com.lukwn.lectormanga.ui.history.HistoryActivity
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
@@ -72,6 +75,9 @@ class HomeFragment : Fragment() {
     private var discoverJob: Job? = null
     private var personal: RecommendationRepository.Personal? = null
     private var personalJob: Job? = null
+
+    /** Changes of own covers already on screen. */
+    private var seenCovers = 0
 
     /** What is on screen from AniList, to open it. */
     private val shownMedia = HashMap<String, DiscoverMedia>()
@@ -130,6 +136,9 @@ class HomeFragment : Fragment() {
                     }
                 }
                 launch { container.recommendations.hidden.drop(1).collect { render() } }
+                launch {
+                    container.ownCovers.changes.collect { if (it != seenCovers && !offline) loadLibrary() }
+                }
             }
         }
 
@@ -144,6 +153,7 @@ class HomeFragment : Fragment() {
     }
 
     private fun loadLibrary() {
+        seenCovers = container.ownCovers.changes.value
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { container.suwayomiApi.libraryMangas() }
                 .onSuccess { mangas ->
@@ -513,20 +523,26 @@ class HomeFragment : Fragment() {
     private fun toUiCard(manga: MangaCard) = UiMangaCard(
         key = manga.id.toString(),
         title = manga.title,
-        coverUrl = container.suwayomiApi.resolveUrl(manga.thumbnailUrl),
+        coverUrl = container.suwayomiApi.resolveUrl(manga.cover),
         unreadBadge = manga.unreadCount.takeIf { it > 0 }?.toString(),
         subtitle = manga.latestReadChapter?.chapterNumber?.takeIf { it >= 0 }
             ?.let { getString(R.string.home_reached, FormatUtils.chapterNumber(it)) },
     )
 
-    private fun toUiCard(manga: LocalMangaSummary) = UiMangaCard(
-        key = manga.id.toString(),
-        title = manga.title,
-        coverFilePath = manga.coverLocalPath,
-        coverUrl = container.suwayomiApi.resolveUrl(manga.thumbnailUrl),
-        unreadBadge = manga.unreadCount.takeIf { it > 0 }?.toString(),
-        secondaryBadge = FormatUtils.formatBytes(manga.totalBytes),
-    )
+    private fun toUiCard(manga: LocalMangaSummary): UiMangaCard {
+        // Only the library says which cover is in use; the saved one may not have caught up yet.
+        val inLibrary = library.find { it.id == manga.id }
+        return UiMangaCard(
+            key = manga.id.toString(),
+            title = manga.title,
+            coverFilePath = manga.coverLocalPath?.takeIf {
+                inLibrary == null || CoverStore.isCurrent(it, ownCoverId(inLibrary.meta))
+            },
+            coverUrl = container.suwayomiApi.resolveUrl(inLibrary?.cover ?: manga.thumbnailUrl),
+            unreadBadge = manga.unreadCount.takeIf { it > 0 }?.toString(),
+            secondaryBadge = FormatUtils.formatBytes(manga.totalBytes),
+        )
+    }
 
     override fun onDestroyView() {
         super.onDestroyView()

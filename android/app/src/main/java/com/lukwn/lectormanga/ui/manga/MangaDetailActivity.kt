@@ -24,6 +24,8 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.covers.cover
+import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.db.LocalChapterEntity
 import com.lukwn.lectormanga.data.discover.LibraryIndex
@@ -40,9 +42,12 @@ import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.ending.EndingActivity
+import com.lukwn.lectormanga.ui.ending.isSeriesFinished
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.common.setUpCoverRow
 import com.lukwn.lectormanga.ui.common.toUiCard
+import com.lukwn.lectormanga.ui.covers.CoverChange
 import com.lukwn.lectormanga.ui.home.DiscoverPreviewSheet
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import java.io.File
@@ -65,6 +70,9 @@ class MangaDetailActivity : FragmentActivity() {
     private var mangaId: Int = 0
     private var mangaTitle: String = ""
     private var mangaThumbUrl: String? = null
+    private val coverChange = CoverChange(this) { binding.notice }
+    /** Changes of own covers already on screen. */
+    private var seenCovers = 0
     private var detail: MangaDetail? = null
     private var remoteChapters: List<Chapter> = emptyList()
     private var localChaptersMap: Map<Int, LocalChapterEntity> = emptyMap()
@@ -131,6 +139,7 @@ class MangaDetailActivity : FragmentActivity() {
         mangaId = intent.getIntExtra(EXTRA_MANGA_ID, 0)
         mangaTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         mangaThumbUrl = intent.getStringExtra(EXTRA_THUMB_URL)
+        seenCovers = container.ownCovers.changes.value
 
         container.newChaptersNotifier.dismiss(mangaId)
 
@@ -153,6 +162,8 @@ class MangaDetailActivity : FragmentActivity() {
             onReadPrimary = { openPrimaryChapter() },
             onOpenSimilar = { card -> similar.find { it.id.toString() == card.key }?.let(::openPreview) },
             onSearchOther = { startActivity(GlobalSearchActivity.createIntent(this, mangaTitle)) },
+            onChangeCover = { coverChange.open(mangaId, mangaTitle) },
+            onSeeEnding = { startActivity(EndingActivity.createIntent(this, mangaId, mangaTitle)) },
             onToggleSort = {
                 container.prefs.mangaNewestFirst = !container.prefs.mangaNewestFirst
                 scheduleRenderChapters()
@@ -230,7 +241,27 @@ class MangaDetailActivity : FragmentActivity() {
             }
         }
 
+        lifecycleScope.launch {
+            // On coming back, and also when undoing finishes writing with the page in front.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                container.ownCovers.changes.collect { covers ->
+                    if (!initialLoadComplete || covers == seenCovers || !isOnline()) return@collect
+                    val manga = runCatching { container.suwayomiApi.manga(mangaId) }.getOrNull() ?: return@collect
+                    seenCovers = covers
+                    bindDetail(manga)
+                }
+            }
+        }
+
         loadCacheFirst()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Reused when coming from the closing page of another manga: it has to be opened anew.
+        if (intent.getIntExtra(EXTRA_MANGA_ID, 0) == mangaId) return
+        finish()
+        startActivity(intent.setFlags(0))
     }
 
     override fun onResume() {
@@ -397,7 +428,9 @@ class MangaDetailActivity : FragmentActivity() {
         loadSimilar(m)
         detail = m
         mangaTitle = m.title
-        mangaThumbUrl = container.suwayomiApi.resolveUrl(m.thumbnailUrl)
+        mangaThumbUrl = container.suwayomiApi.resolveUrl(m.cover)
+        val store = container.covers
+        container.appScope.launch { store.sync(m.id, m.thumbnailUrl, ownCoverId(m.meta)) }
         binding.toolbarTitle.text = m.title
         headerAdapter.updateState {
             it.copy(
@@ -409,6 +442,7 @@ class MangaDetailActivity : FragmentActivity() {
                 inLibrary = m.inLibrary,
             )
         }
+        updateEndingLink()
     }
 
     private fun currentChapterListSnapshot(
@@ -437,7 +471,13 @@ class MangaDetailActivity : FragmentActivity() {
         }
     }
 
+    private fun updateEndingLink() {
+        val show = isOnline() && isSeriesFinished(detail?.status, remoteChapters)
+        headerAdapter.updateState { it.copy(showEnding = show) }
+    }
+
     private fun scheduleRenderChapters() {
+        updateEndingLink()
         val remoteSnap = remoteChapters
         val localsSnap = localChaptersMap
         val tasksSnap = taskMap
@@ -758,7 +798,8 @@ class MangaDetailActivity : FragmentActivity() {
             val added = container.downloadManager.enqueueChapters(
                 mangaId = mangaId,
                 mangaTitle = mangaTitle,
-                mangaThumbnailUrl = detail?.thumbnailUrl ?: mangaThumbUrl,
+                // What is kept with the download is the source's cover, never an own one.
+                mangaThumbnailUrl = detail?.thumbnailUrl ?: mangaThumbUrl?.takeUnless { "/api/clips/" in it },
                 chapters = chapters,
             )
             if (added == 0) {
@@ -846,6 +887,7 @@ class MangaDetailActivity : FragmentActivity() {
     )
 
     private data class HeaderUiState(
+        val showEnding: Boolean = false,
         val title: String = "",
         val author: String = "",
         val meta: String = "",
@@ -871,6 +913,8 @@ class MangaDetailActivity : FragmentActivity() {
         private val onReadPrimary: () -> Unit,
         private val onOpenSimilar: (UiMangaCard) -> Unit,
         private val onSearchOther: () -> Unit,
+        private val onChangeCover: () -> Unit,
+        private val onSeeEnding: () -> Unit,
         private val onToggleSort: () -> Unit,
         private val onToggleHideRead: (Boolean) -> Unit,
         private val onToggleOnlyLocal: (Boolean) -> Unit,
@@ -917,6 +961,8 @@ class MangaDetailActivity : FragmentActivity() {
                 b.btnCategories.setOnClickListener { onShowCategories() }
                 b.btnRead.setOnClickListener { onReadPrimary() }
                 b.btnSearchOther.setOnClickListener { onSearchOther() }
+                b.btnChangeCover.setOnClickListener { onChangeCover() }
+                b.btnEnding.setOnClickListener { onSeeEnding() }
                 b.description.setOnClickListener {
                     descriptionExpanded = !descriptionExpanded
                     b.description.maxLines = if (descriptionExpanded) 100 else 4
@@ -957,6 +1003,9 @@ class MangaDetailActivity : FragmentActivity() {
                 b.btnLibrary.visibility = if (s.offlineVisible) View.GONE else View.VISIBLE
                 b.btnLibrary.text = ctx.getString(if (s.inLibrary) R.string.manga_in_library else R.string.manga_add_library)
                 b.btnCategories.visibility = if (s.inLibrary && !s.offlineVisible) View.VISIBLE else View.GONE
+
+                b.btnChangeCover.visibility = if (s.inLibrary && !s.offlineVisible) View.VISIBLE else View.GONE
+                b.btnEnding.visibility = if (s.showEnding) View.VISIBLE else View.GONE
 
                 b.btnRead.isEnabled = s.readButtonEnabled
                 if (s.readButtonText.isNotEmpty()) b.btnRead.text = s.readButtonText

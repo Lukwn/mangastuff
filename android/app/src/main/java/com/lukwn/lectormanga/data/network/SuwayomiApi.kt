@@ -585,7 +585,7 @@ class SuwayomiApi(
                         first: ${'$'}first
                         offset: ${'$'}offset
                     ) {
-                        nodes { id name isRead lastPageRead lastReadAt manga { id title thumbnailUrl } }
+                        nodes { id name isRead lastPageRead lastReadAt manga { id title thumbnailUrl meta { key value } } }
                     }
                 }
             """.trimIndent(),
@@ -609,7 +609,7 @@ class SuwayomiApi(
                     chapters(condition: { isBookmarked: true }) {
                         nodes {
                             id name chapterNumber isRead lastPageRead pageCount lastReadAt isBookmarked
-                            manga { id title thumbnailUrl }
+                            manga { id title thumbnailUrl meta { key value } }
                         }
                     }
                 }
@@ -631,7 +631,7 @@ class SuwayomiApi(
                         filter: { lastReadAt: { greaterThanOrEqualTo: ${'$'}from, lessThan: ${'$'}to } }
                         order: [{ by: LAST_READ_AT, byType: ASC }]
                     ) {
-                        nodes { id lastReadAt manga { id title thumbnailUrl } }
+                        nodes { id lastReadAt manga { id title thumbnailUrl meta { key value } } }
                     }
                 }
             """.trimIndent(),
@@ -657,7 +657,7 @@ class SuwayomiApi(
                         order: [{ by: FETCHED_AT, byType: DESC }]
                         first: ${'$'}first
                     ) {
-                        nodes { id name fetchedAt manga { id title thumbnailUrl inLibraryAt } }
+                        nodes { id name fetchedAt manga { id title thumbnailUrl inLibraryAt meta { key value } } }
                     }
                 }
             """.trimIndent(),

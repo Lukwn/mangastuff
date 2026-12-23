@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.AttributeSet
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import coil.dispose
@@ -32,6 +33,14 @@ class ClipTile(context: Context) : ImageView(context) {
             invalidate()
         }
 
+    /** What else to say on it; that it is pending goes first. */
+    var note: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     init {
         scaleType = ScaleType.CENTER_CROP
         setBackgroundColor(context.getColor(R.color.bg_elevated))
@@ -40,8 +49,8 @@ class ClipTile(context: Context) : ImageView(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (!pending) return
-        val note = context.getString(R.string.clips_pending)
+        if (isSelected) drawChosenMark(canvas, label)
+        val note = (if (pending) context.getString(R.string.clips_pending) else note) ?: return
         val pad = 6f * density
         val top = height - (text.textSize + 10f * density)
         label.color = context.getColor(R.color.bg_app)
@@ -49,6 +58,21 @@ class ClipTile(context: Context) : ImageView(context) {
         text.color = context.getColor(R.color.text_primary)
         canvas.drawText(note, pad, height - 7f * density, text)
     }
+}
+
+/** What is chosen: a white frame with a thin ink one inside. */
+fun View.drawChosenMark(canvas: Canvas, paint: Paint) {
+    val density = resources.displayMetrics.density
+    fun ring(inset: Float, thickness: Float, color: Int) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = thickness
+        paint.color = color
+        val middle = inset + thickness / 2
+        canvas.drawRect(middle, middle, width - middle, height - middle, paint)
+        paint.style = Paint.Style.FILL
+    }
+    ring(0f, 4f * density, context.getColor(R.color.text_primary))
+    ring(4f * density, 2f * density, context.getColor(R.color.bg_app))
 }
 
 /** A row of the wall. Its tiles are reused, and placed to the pixel so that no seams show. */
@@ -63,7 +87,16 @@ class ClipRowView @JvmOverloads constructor(
     private var gap = 0
 
     /** [width] is that of the wall in pixels; the row comes in dp. */
-    fun bind(row: WallRow<Clip>, width: Int, resolveUrl: (String?) -> String?, onOpen: (Clip) -> Unit) {
+    fun bind(
+        row: WallRow<Clip>,
+        width: Int,
+        resolveUrl: (String?) -> String?,
+        onOpen: (Clip) -> Unit,
+        /** Id of the one to mark as chosen. */
+        chosen: String? = null,
+        /** Painted on every tile. */
+        note: String? = null,
+    ) {
         val density = resources.displayMetrics.density
         val widthDp = width / density
         gap = (wallGap(widthDp) * density).roundToInt()
@@ -87,6 +120,8 @@ class ClipRowView @JvmOverloads constructor(
             val tile = getChildAt(index) as ClipTile
             tile.visibility = VISIBLE
             tile.pending = clip.pendingFile != null
+            tile.note = note
+            tile.isSelected = clip.id == chosen
             tile.contentDescription =
                 context.getString(R.string.clips_description, clip.mangaTitle, clip.chapterName, clip.page + 1)
             tile.setOnClickListener { onOpen(clip) }

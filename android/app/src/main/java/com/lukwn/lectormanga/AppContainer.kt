@@ -3,6 +3,9 @@ package com.lukwn.lectormanga
 import android.content.Context
 import com.lukwn.lectormanga.data.clips.ClipRepository
 import com.lukwn.lectormanga.data.clips.ClipsApi
+import com.lukwn.lectormanga.data.clips.ClipsHttp
+import com.lukwn.lectormanga.data.covers.CoverRepository
+import com.lukwn.lectormanga.data.covers.CoversApi
 import com.lukwn.lectormanga.data.db.AppDatabase
 import com.lukwn.lectormanga.data.discover.RecommendationRepository
 import com.lukwn.lectormanga.data.download.DownloadNetwork
@@ -41,10 +44,13 @@ class AppContainer(context: Context) {
     val progress = ProgressRepository(db, suwayomiApi, appScope, downloadManager::scheduleProgressSync)
     val clips = ClipRepository(context.filesDir, ClipsApi(prefs, httpClient), prefs, appScope, downloadManager::scheduleClipSync)
     val readingDownloads = ReadingDownloads(prefs, suwayomiApi, db, safStorage, downloadManager, appScope)
-    val covers = CoverStore(context, httpClient.authClient, suwayomiApi::resolveUrl)
+    val covers = CoverStore(context, httpClient.authClient, suwayomiApi::resolveUrl, db.localLibraryDao())
     val libraryImporter = LocalLibraryImporter(db, safStorage, suwayomiApi, progress, covers, prefs, appScope)
     val recommendations =
         RecommendationRepository(suwayomiApi, aniListApi, File(context.cacheDir, "recommendations.json"), appScope)
+    val ownCovers = CoverRepository(
+        suwayomiApi, CoversApi(ClipsHttp(prefs, httpClient)), recommendations, aniListApi, covers, appScope,
+    )
     val newChaptersChecker = NewChaptersChecker(suwayomiApi, prefs)
     val newChaptersNotifier = NewChaptersNotifier(context, suwayomiApi::resolveUrl) { context.getColor(prefs.accent.colorRes) }
     val appUpdater = AppUpdater(context, httpClient.plainClient)
@@ -58,6 +64,7 @@ class AppContainer(context: Context) {
         if (previous.equals(newUsername, ignoreCase = true)) return
         progress.forgetAccount()
         clips.forgetAccount()
+        covers.forgetAccount()
         prefs.newChaptersSince = 0L
         newChaptersNotifier.dismissAll()
         recommendations.clear()

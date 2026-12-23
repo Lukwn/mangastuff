@@ -12,4 +12,12 @@
     <dimen name="form_width">-1px</dimen>
     <!-- The two headlines of the clippings screen. -->
     <dimen name="clips_tab_size">42sp</dimen>
+    <!-- The narrowest a volume cover gets in the cover picker. -->
+    <dimen name="cover_cell_min">88dp</dimen>
+    <!-- The closing page: the sentence, «Y ahora» and the frieze of volumes. -->
+    <dimen name="ending_sentence_size">44sp</dimen>
+    <dimen name="ending_heading_size">56sp</dimen>
+    <dimen name="ending_next_size">80sp</dimen>
+    <dimen name="ending_pick_size">42sp</dimen>
+    <dimen name="ending_frieze_height">300dp</dimen>
 </resources>

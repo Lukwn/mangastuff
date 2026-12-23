@@ -1,5 +1,6 @@
 // How a picture is framed as a 2:3 cover. Pure, so that the preview and the export agree.
 
+// Android has the same in ui/covers/Framing.kt: change both together.
 export interface Size {
   width: number;
   height: number;

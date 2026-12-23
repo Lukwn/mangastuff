@@ -50,4 +50,10 @@
             android:contentDescription="@string/action_refresh"
             android:src="@drawable/ic_refresh" />
     </LinearLayout>
+
+    <com.lukwn.lectormanga.ui.widget.NoticeBar
+        android:id="@+id/notice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
 </FrameLayout>

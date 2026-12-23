@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cover_sources_part"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="6dp"
+    android:paddingBottom="10dp">
+
+    <com.lukwn.lectormanga.ui.clips.ClipTabs
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/gutter"
+        android:paddingEnd="@dimen/gutter">
+
+        <TextView
+            android:id="@+id/tab_volumes"
+            style="@style/Title"
+            android:layout_width="wrap_content"
+            android:background="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:minHeight="48dp"
+            android:text="@string/cover_tab_volumes"
+            android:textSize="@dimen/clips_tab_size" />
+
+        <TextView
+            android:id="@+id/tab_clippings"
+            style="@style/Title"
+            android:layout_width="wrap_content"
+            android:layout_marginStart="14dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:minHeight="48dp"
+            android:text="@string/cover_tab_clips"
+            android:textSize="@dimen/clips_tab_size" />
+    </com.lukwn.lectormanga.ui.clips.ClipTabs>
+
+    <com.lukwn.lectormanga.ui.widget.FlowGroup
+        android:id="@+id/languages"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:paddingHorizontal="@dimen/gutter_chips"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/status"
+        style="@style/Text"
+        android:paddingHorizontal="@dimen/gutter"
+        android:paddingTop="14dp"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btn_retry"
+        style="@style/Button"
+        android:layout_marginStart="@dimen/gutter"
+        android:layout_marginTop="10dp"
+        android:text="@string/action_retry"
+        android:visibility="gone" />
+</LinearLayout>

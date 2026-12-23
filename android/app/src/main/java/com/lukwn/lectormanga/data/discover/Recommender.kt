@@ -239,13 +239,17 @@ fun MangaCard.toLibraryEntry() = LibraryEntry(
 
 /** Finds library mangas by title and, for the ones already matched, by AniList id. */
 class LibraryIndex(mangas: List<MangaCard>, nowSeconds: Long) {
-    private val titles = mangas.mapTo(HashSet()) { FormatUtils.normalizeForSearch(it.title) }
-    private val mediaIds = mangas.mapNotNullTo(HashSet()) {
-        (Recommender.storedId(it.meta, nowSeconds) as? StoredId.Found)?.mediaId
+    private val titles = mangas.associateBy { FormatUtils.normalizeForSearch(it.title) }
+    private val mediaIds: Map<Int, MangaCard> = buildMap {
+        for (manga in mangas) {
+            (Recommender.storedId(manga.meta, nowSeconds) as? StoredId.Found)?.let { put(it.mediaId, manga) }
+        }
     }
 
     operator fun contains(mediaId: Int): Boolean = mediaId in mediaIds
 
-    operator fun contains(media: DiscoverMedia): Boolean =
-        media.id in mediaIds || media.allTitles().any { FormatUtils.normalizeForSearch(it) in titles }
+    operator fun contains(media: DiscoverMedia): Boolean = matching(media) != null
+
+    fun matching(media: DiscoverMedia): MangaCard? =
+        mediaIds[media.id] ?: media.allTitles().firstNotNullOfOrNull { titles[FormatUtils.normalizeForSearch(it)] }
 }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ending_clips"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="72dp">
+
+    <TextView
+        style="@style/Title"
+        android:paddingHorizontal="@dimen/gutter"
+        android:paddingBottom="24dp"
+        android:text="@string/ending_clips"
+        android:textSize="@dimen/ending_heading_size" />
+
+    <Button
+        android:id="@+id/btn_all_clips"
+        style="@style/Button.Text"
+        android:layout_marginStart="8dp"
+        android:layout_marginBottom="12dp"
+        android:visibility="gone" />
+</LinearLayout>

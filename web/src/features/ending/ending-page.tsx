@@ -196,6 +196,7 @@ function Ending({
   );
 }
 
+// Android has inReadingOrder and evenly in ui/ending/SeriesEnding.kt: change both together.
 /** By chapter and page. */
 function inReadingOrder(clips: readonly Clip[], chapters: readonly ChapterListItemFragment[]): Clip[] {
   const order = new Map(chapters.map((chapter) => [chapter.id, chapter.sourceOrder]));

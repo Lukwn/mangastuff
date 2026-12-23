@@ -5,4 +5,7 @@
     <item name="nav_browse" type="id" />
     <item name="nav_downloads" type="id" />
     <item name="nav_settings" type="id" />
+    <item name="cover_volume_cell" type="id" />
+    <item name="cover_clip_row" type="id" />
+    <item name="ending_clip_row" type="id" />
 </resources>

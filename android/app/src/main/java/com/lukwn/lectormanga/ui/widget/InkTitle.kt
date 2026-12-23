@@ -17,8 +17,20 @@ class InkTitle @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
 
-    private val maxTextSize: Float
-    private val maxHeight: Float
+    var maxTextSize = Float.MAX_VALUE
+        set(value) {
+            if (field == value) return
+            field = value
+            fit = null
+            requestLayout()
+        }
+    var maxHeight = Float.MAX_VALUE
+        set(value) {
+            if (field == value) return
+            field = value
+            fit = null
+            requestLayout()
+        }
     private val block = Paint().apply { color = context.getColor(R.color.bg_app) }
     private val letters = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         color = context.getColor(R.color.text_primary)

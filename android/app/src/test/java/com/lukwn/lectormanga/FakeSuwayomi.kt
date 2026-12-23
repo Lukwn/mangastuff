@@ -34,6 +34,7 @@ class FakeSuwayomi {
         val fetchedAtSeconds: Long = 0L,
         var isBookmarked: Boolean = false,
         @Volatile var isDownloaded: Boolean = false,
+        val number: Double? = null,
     )
 
     class FakeDownload(@Volatile var state: String = "QUEUED", @Volatile var progress: Double = 0.0)
@@ -54,6 +55,30 @@ class FakeSuwayomi {
     val globalMetas = LinkedHashMap<String, String>()
     val mangaMetas = java.util.concurrent.ConcurrentHashMap<Int, Map<String, String>>()
     val operations = CopyOnWriteArrayList<String>()
+    /** Source cover of each manga; its bytes are the path itself. */
+    val thumbnails = java.util.concurrent.ConcurrentHashMap<Int, String>()
+
+    val statuses = java.util.concurrent.ConcurrentHashMap<Int, String>()
+    val authors = java.util.concurrent.ConcurrentHashMap<Int, String>()
+    /** Chapter id of the first unread one and of the last one finished, by manga. */
+    val firstUnread = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+    val latestRead = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    /** Own covers uploaded to the service, by id. */
+    val covers = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    /** What uploading or reading a cover answers with instead. */
+    @Volatile
+    var coverStatus: Int? = null
+    /** The `volumes` array of the service, and what it answers with instead. */
+    @Volatile
+    var volumes = "[]"
+    @Volatile
+    var volumesStatus: Int? = null
+    /** What any volume cover is, and what asking for its original answers with instead. */
+    @Volatile
+    var volumeImage: ByteArray? = null
+    @Volatile
+    var volumeOriginalStatus: Int? = null
 
     /** What signing in hands out, and the password it expects; any one when null. */
     @Volatile
@@ -79,6 +104,9 @@ class FakeSuwayomi {
 
     @Volatile
     var failReadings = false
+
+    @Volatile
+    var failMetas = false
 
     private val resultIds = java.util.concurrent.atomic.AtomicInteger(1000)
 
@@ -123,6 +151,7 @@ class FakeSuwayomi {
             onPageRequest(path.split('/')[2].toInt())
             return MockResponse().setBody(Buffer().write(pageImage ?: ByteArray(64) { 7 }))
         }
+        if (path.startsWith("/thumb/")) return MockResponse().setBody(path)
         if (path.startsWith("/api/clips")) return respondClips(request, path.removePrefix("/api/clips"))
         if (path != "/api/graphql") return MockResponse().setResponseCode(404)
 
@@ -165,6 +194,7 @@ class FakeSuwayomi {
                 nodes("chapters", chapters.values.filter { it.mangaId == mangaId }.map(::chapterJson))
             }
             "Manga" -> buildJsonObject { put("manga", mangaJson(vars.getValue("id").jsonPrimitive.int)) }
+            "Categories" -> nodes("categories", emptyList())
             "LibraryMangas" -> nodes("mangas", mangas.keys.map(::mangaJson))
             "DownloadStatus" -> buildJsonObject { put("downloadStatus", downloadStatusJson()) }
             "EnqueueChapterDownloads" -> {
@@ -277,11 +307,12 @@ class FakeSuwayomi {
                 buildJsonObject { put("deleteGlobalMeta", JsonNull) }
             }
             "SetMangaMetas" -> {
+                if (failMetas) return errorResponse("Cannot save")
                 for (item in vars.getValue("items").jsonArray.map { it.jsonObject }) {
                     val metas = item.getValue("metas").jsonArray.map { it.jsonObject }.associate {
                         it.getValue("key").jsonPrimitive.content to it.getValue("value").jsonPrimitive.content
                     }
-                    item.getValue("mangaIds").jsonArray.forEach { mangaMetas[it.jsonPrimitive.int] = metas }
+                    item.getValue("mangaIds").jsonArray.forEach { mangaMetas.merge(it.jsonPrimitive.int, metas) { old, new -> old + new } }
                 }
                 buildJsonObject { put("setMangaMetas", JsonNull) }
             }
@@ -293,6 +324,16 @@ class FakeSuwayomi {
     /** A title of «rejected» is refused for good. */
     private fun respondClips(request: RecordedRequest, path: String): MockResponse {
         clipRequests += "${request.method} $path"
+        if (path.startsWith("/covers")) return respondCovers(request, path.removePrefix("/covers"))
+        if (path.startsWith("/volumes?")) {
+            return volumesStatus?.let { MockResponse().setResponseCode(it) }
+                ?: MockResponse().setBody("""{"volumes":$volumes}""")
+        }
+        if (path.startsWith("/volumes/")) {
+            if ("size=" !in path) volumeOriginalStatus?.let { return MockResponse().setResponseCode(it) }
+            val image = volumeImage ?: return MockResponse().setResponseCode(404)
+            return MockResponse().setBody(Buffer().write(image))
+        }
         if (path == "") {
             if (request.method == "GET") {
                 val alive = clips.values.filter { !it.deleted }.map(::clipJson)
@@ -323,6 +364,19 @@ class FakeSuwayomi {
             clip.deleted = true
             MockResponse().setResponseCode(204)
         }
+    }
+
+    private fun respondCovers(request: RecordedRequest, path: String): MockResponse {
+        coverStatus?.let { return MockResponse().setResponseCode(it) }
+        if (request.method == "GET") {
+            val image = covers[path.removePrefix("/")] ?: return MockResponse().setResponseCode(404)
+            return MockResponse().setBody(Buffer().write(image))
+        }
+        val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+        val id = body.getValue("id").jsonPrimitive.content
+        val existing = covers.putIfAbsent(id, java.util.Base64.getDecoder().decode(body.getValue("image").jsonPrimitive.content))
+        return MockResponse().setResponseCode(if (existing == null) 201 else 200)
+            .setBody("""{"id":"$id","imageUrl":"/api/clips/covers/$id"}""")
     }
 
     private fun clipJson(clip: FakeClip) = JsonObject(
@@ -369,6 +423,11 @@ class FakeSuwayomi {
     private fun mangaJson(id: Int) = buildJsonObject {
         put("id", id)
         put("title", mangas.getValue(id))
+        statuses[id]?.let { put("status", it) }
+        authors[id]?.let { put("author", it) }
+        firstUnread[id]?.let { put("firstUnreadChapter", buildJsonObject { put("id", it) }) }
+        latestRead[id]?.let { put("latestReadChapter", buildJsonObject { put("id", it) }) }
+        thumbnails[id]?.let { put("thumbnailUrl", it) }
         // Fresh: the page does not need to ask the source for anything.
         put("initialized", true)
         put("chaptersLastFetchedAt", (System.currentTimeMillis() / 1000L).toString())
@@ -417,6 +476,7 @@ class FakeSuwayomi {
         put("mangaId", ch.mangaId)
         put("name", ch.name)
         put("sourceOrder", ch.id)
+        ch.number?.let { put("chapterNumber", it) }
         put("lastPageRead", ch.lastPageRead)
         put("isRead", ch.isRead)
         put("isDownloaded", ch.isDownloaded)

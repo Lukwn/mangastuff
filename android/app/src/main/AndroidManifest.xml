@@ -43,6 +43,14 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.covers.CoverActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.ending.EndingActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.browse.SourceCatalogActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

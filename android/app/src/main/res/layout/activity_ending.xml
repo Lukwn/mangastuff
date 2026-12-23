@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_app">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false" />
+
+    <LinearLayout
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="@dimen/gutter">
+
+        <TextView
+            android:id="@+id/status_text"
+            style="@style/Empty"
+            android:text="@string/ending_loading" />
+
+        <Button
+            android:id="@+id/btn_retry"
+            style="@style/Button.Primary"
+            android:text="@string/action_retry"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btn_status_back"
+            style="@style/Button.Text"
+            android:layout_marginTop="8dp"
+            android:text="@string/action_back"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <com.lukwn.lectormanga.ui.widget.NoticeBar
+        android:id="@+id/notice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
+</FrameLayout>

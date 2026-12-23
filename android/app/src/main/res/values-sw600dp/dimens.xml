@@ -2,4 +2,10 @@
 <resources>
     <dimen name="form_width">480dp</dimen>
     <dimen name="clips_tab_size">64sp</dimen>
+    <dimen name="cover_cell_min">116dp</dimen>
+    <dimen name="ending_sentence_size">76sp</dimen>
+    <dimen name="ending_heading_size">96sp</dimen>
+    <dimen name="ending_next_size">150sp</dimen>
+    <dimen name="ending_pick_size">72sp</dimen>
+    <dimen name="ending_frieze_height">440dp</dimen>
 </resources>

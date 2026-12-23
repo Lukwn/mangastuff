@@ -35,6 +35,8 @@ import com.lukwn.lectormanga.data.progress.ReadState
 import com.lukwn.lectormanga.databinding.ActivityReaderBinding
 import com.lukwn.lectormanga.ui.clips.ClipsActivity
 import com.lukwn.lectormanga.ui.common.Dialogs
+import com.lukwn.lectormanga.ui.ending.EndingActivity
+import com.lukwn.lectormanga.ui.ending.isSeriesFinished
 import com.lukwn.lectormanga.ui.reader.clipping.ClipOverlay
 import com.lukwn.lectormanga.ui.reader.clipping.Cut
 import com.lukwn.lectormanga.ui.reader.clipping.Point
@@ -95,6 +97,10 @@ class ReaderActivity : FragmentActivity() {
     private var clipOverlay: ClipOverlay? = null
     /** Clippings made since the reader was opened. */
     private var clipCount = 0
+    /** Set when the chapter being read is the last one of a series that is over. */
+    private var seriesFinished = false
+    private var finishedJob: Job? = null
+    private var openingEnding = false
 
     private val closeClipOnBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closeClip()
@@ -212,6 +218,8 @@ class ReaderActivity : FragmentActivity() {
         if (targetChapterId != chapterId) visitPage = null
         chapterId = targetChapterId
         nextChapterPrefetched = false
+        finishedJob?.cancel()
+        seriesFinished = false
         binding.loadingOverlay.visibility = View.VISIBLE
         binding.errorOverlay.visibility = View.GONE
         binding.hudMangaTitle.text = mangaTitle
@@ -300,6 +308,7 @@ class ReaderActivity : FragmentActivity() {
 
                 mountReaderView(container.prefs.effectiveReaderSettings(mangaId), currentPage)
                 setCutEnabled(true)
+                checkSeriesFinished(targetChapterId)
             } catch (ce: CancellationException) {
                 opened?.close()
                 throw ce
@@ -322,13 +331,7 @@ class ReaderActivity : FragmentActivity() {
         cascadeView = null
         pagedView = null
 
-        val idx = chapters.indexOfFirst { it.id == chapterId }
-        val end = ChapterEnd(
-            read = chapters.getOrNull(idx),
-            next = if (idx < 0) null else chapters.getOrNull(idx + 1),
-            // This one may not be saved as read yet.
-            left = chapters.count { !it.isRead && it.id != chapterId },
-        )
+        val end = chapterEnd()
 
         updateQuickModeLabel(settings)
 
@@ -340,6 +343,7 @@ class ReaderActivity : FragmentActivity() {
             view.onToggleHud = { setHudVisible(!hudVisible) }
             view.onNextChapter = { navigateAdjacentChapter(1) }
             view.onBackToManga = { finish() }
+            view.onFinish = ::openEnding
             view.onLongPress = ::onPageLongPress
             binding.readerContainer.addView(view)
             view.bind(
@@ -363,6 +367,7 @@ class ReaderActivity : FragmentActivity() {
             view.onNextChapter = { navigateAdjacentChapter(1) }
             view.onPrevChapter = { navigateAdjacentChapter(-1, startAtEnd = true) }
             view.onBackToManga = { finish() }
+            view.onFinish = ::openEnding
             view.onLongPress = ::onPageLongPress
             binding.readerContainer.addView(view)
             view.bind(
@@ -382,6 +387,52 @@ class ReaderActivity : FragmentActivity() {
             pagedView = view
         }
         updateFloatingPill(settings)
+    }
+
+    private fun chapterEnd(): ChapterEnd {
+        val idx = chapters.indexOfFirst { it.id == chapterId }
+        return ChapterEnd(
+            read = chapters.getOrNull(idx),
+            next = if (idx < 0) null else chapters.getOrNull(idx + 1),
+            // This one may not be saved as read yet.
+            left = chapters.count { !it.isRead && it.id != chapterId },
+            finished = seriesFinished,
+            mangaTitle = mangaTitle,
+        )
+    }
+
+    /** Only the last chapter can end a series; asked in the background, and only with a server. */
+    private fun checkSeriesFinished(loaded: Int) {
+        if (container.prefs.offlineMode || chapters.lastOrNull()?.id != loaded) return
+        // Looking at a page is not reading the chapter.
+        val justRead = loaded.takeIf { visitPage == null }
+        finishedJob = lifecycleScope.launch {
+            val finished = try {
+                val manga = container.suwayomiApi.manga(mangaId)
+                isSeriesFinished(manga.status, container.progress.chapters(mangaId), justRead)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (!finished) return@launch
+            seriesFinished = true
+            cascadeView?.setEnd(chapterEnd())
+            pagedView?.setEnd(chapterEnd())
+        }
+    }
+
+    private fun openEnding() {
+        if (openingEnding) return
+        openingEnding = true
+        flushProgressNow()
+        val justRead = chapterId.takeIf { visitPage == null }
+        startActivity(EndingActivity.createIntent(this, mangaId, mangaTitle, justRead))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        openingEnding = false
     }
 
     private fun updateQuickModeLabel(settings: EffectiveReaderSettings) {

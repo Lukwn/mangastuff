@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The art and «Fin» cutting into it; their places are set from the size of the screen. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ending_opening"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <com.lukwn.lectormanga.ui.widget.ArtView
+        android:id="@+id/art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/words"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical">
+
+        <com.lukwn.lectormanga.ui.widget.InkTitle
+            android:id="@+id/fin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/gutter" />
+
+        <LinearLayout
+            android:id="@+id/credit_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/bg_app"
+            android:orientation="vertical"
+            android:paddingTop="18dp"
+            android:paddingBottom="26dp">
+
+            <TextView
+                android:id="@+id/credit"
+                style="@style/Text"
+                android:paddingHorizontal="@dimen/gutter"
+                android:textColor="@color/text_soft"
+                android:textSize="17sp" />
+
+            <Button
+                android:id="@+id/btn_ficha"
+                style="@style/Button.Text"
+                android:layout_marginStart="8dp"
+                android:layout_marginTop="10dp"
+                android:text="@string/ending_back" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

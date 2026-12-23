@@ -55,6 +55,7 @@ class CascadeReaderView @JvmOverloads constructor(
     var onToggleHud: (() -> Unit)? = null
     var onNextChapter: (() -> Unit)? = null
     var onBackToManga: (() -> Unit)? = null
+    var onFinish: (() -> Unit)? = null
 
     /** With the point of the reader that was held; true if it is taken. */
     var onLongPress: ((x: Float, y: Float) -> Boolean)? = null
@@ -169,6 +170,7 @@ class CascadeReaderView @JvmOverloads constructor(
             end = end,
             onNext = { onNextChapter?.invoke() },
             onBack = { onBackToManga?.invoke() },
+            onFinish = { onFinish?.invoke() },
         )
         this.adapter = cascadeAdapter
         recycler.adapter = cascadeAdapter
@@ -180,6 +182,13 @@ class CascadeReaderView @JvmOverloads constructor(
             onPageChanged?.invoke(safePage)
             preloadAround(safePage)
         }
+    }
+
+    /** What the end panel says, which may be known after it is on screen. */
+    fun setEnd(end: ChapterEnd) {
+        val adapter = adapter ?: return
+        adapter.end = end
+        adapter.notifyItemChanged(adapter.itemCount - 1)
     }
 
     fun goToPage(pageIndex: Int) {
@@ -272,9 +281,10 @@ class CascadeReaderView @JvmOverloads constructor(
     private class CascadeAdapter(
         private val source: ReaderPageSource,
         private val scope: CoroutineScope,
-        private val end: ChapterEnd,
+        var end: ChapterEnd,
         private val onNext: () -> Unit,
         private val onBack: () -> Unit,
+        private val onFinish: () -> Unit,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         override fun getItemCount(): Int = source.pageCount + 1
@@ -295,7 +305,7 @@ class CascadeReaderView @JvmOverloads constructor(
             if (holder is PageVH) {
                 holder.bind(position, source, scope)
             } else if (holder is ChapterEndHolder) {
-                holder.bind(end, onNext, onBack)
+                holder.bind(end, onNext, onBack, onFinish)
             }
         }
 

@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.covers.cover
 import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.data.network.ChapterWithManga
 import com.lukwn.lectormanga.databinding.ActivityHistoryBinding
@@ -83,7 +84,7 @@ class HistoryActivity : FragmentActivity() {
     }
 
     private fun openManga(manga: ChapterManga) {
-        val cover = container.suwayomiApi.resolveUrl(manga.thumbnailUrl)
+        val cover = container.suwayomiApi.resolveUrl(manga.cover)
         startActivity(MangaDetailActivity.createIntent(this, manga.id, manga.title, cover))
     }
 
@@ -271,7 +272,7 @@ class HistoryActivity : FragmentActivity() {
                 b.time.text = chapter.lastReadAt?.toLongOrNull()?.let {
                     timeFormat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()))
                 }
-                b.cover.loadCover(null, resolveUrl(chapter.manga.thumbnailUrl))
+                b.cover.loadCover(null, resolveUrl(chapter.manga.cover))
                 b.root.setOnClickListener { onOpenChapter(chapter) }
                 b.cover.setOnClickListener { onOpenManga(chapter.manga) }
             }

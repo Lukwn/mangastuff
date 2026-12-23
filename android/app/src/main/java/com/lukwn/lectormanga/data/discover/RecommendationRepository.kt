@@ -51,13 +51,19 @@ class RecommendationRepository(
     /** Another account is signing in: none of this is about its library. */
     fun clear() {
         _hidden.value = emptyMap()
+        hiddenLoaded = false
         cacheFile.delete()
     }
+
+    /** Whether [hidden] is what the server has, and not only what was changed here. */
+    var hiddenLoaded = false
+        private set
 
     suspend fun refreshHidden() {
         _hidden.value = api.globalMetas(Recommender.HIDDEN_MEDIA_PREFIX).mapNotNull { meta ->
             meta.key.removePrefix(Recommender.HIDDEN_MEDIA_PREFIX).toIntOrNull()?.let { it to hiddenTitle(meta.value) }
         }.toMap()
+        hiddenLoaded = true
     }
 
     /** Applied at once, undone if the server cannot save it. */
@@ -132,15 +138,20 @@ class RecommendationRepository(
         }
     }
 
-    /** What AniList readers recommend after a manga; empty if it is not on AniList. */
-    suspend fun similarTo(mangaId: Int, title: String, meta: List<MetaEntry>): List<DiscoverMedia> {
+    /** The AniList entry of a manga, matching its title the first time; null if it is not there. */
+    suspend fun aniListId(mangaId: Int, title: String, meta: List<MetaEntry>): Int? {
         val now = nowMs() / 1000L
-        val mediaId = when (val stored = Recommender.storedId(meta, now)) {
+        return when (val stored = Recommender.storedId(meta, now)) {
             is StoredId.Found -> stored.mediaId
             StoredId.NotOnAniList -> null
             StoredId.Unknown ->
                 aniList.matchTitles(listOf(title)).first().also { saveAniListIds(mapOf(mangaId to it), now) }
-        } ?: return emptyList()
+        }
+    }
+
+    /** What AniList readers recommend after a manga; empty if it is not on AniList. */
+    suspend fun similarTo(mangaId: Int, title: String, meta: List<MetaEntry>): List<DiscoverMedia> {
+        val mediaId = aniListId(mangaId, title, meta) ?: return emptyList()
         return aniList.fetchRecommendations(mediaId)
     }
 

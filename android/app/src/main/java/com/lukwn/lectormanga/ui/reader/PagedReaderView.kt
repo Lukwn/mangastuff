@@ -62,6 +62,8 @@ class PagedReaderView @JvmOverloads constructor(
     var onNextChapter: (() -> Unit)? = null
     var onPrevChapter: (() -> Unit)? = null
     var onBackToManga: (() -> Unit)? = null
+    /** Passing the last page of a finished series. */
+    var onFinish: (() -> Unit)? = null
 
     /** With the point of the reader that was held; true if it is taken. */
     var onLongPress: ((x: Float, y: Float) -> Boolean)? = null
@@ -141,6 +143,13 @@ class PagedReaderView @JvmOverloads constructor(
                 notifyCurrentSpread()
                 preloadAroundSpread(position)
             }
+
+            override fun onPageScrollStateChanged(state: Int) {
+                if (state != ViewPager2.SCROLL_STATE_IDLE || !end.finished) return
+                if (spreads.getOrNull(pager.currentItem)?.isEndPanel != true) return
+                // Not from inside the callback of the scroll.
+                pager.post { finishSeries() }
+            }
         })
     }
 
@@ -187,9 +196,28 @@ class PagedReaderView @JvmOverloads constructor(
         preloadAroundSpread(target)
     }
 
+    /** What the end panel says, which may be known after it is on screen. */
+    fun setEnd(end: ChapterEnd) {
+        this.end = end
+        val adapter = adapter ?: return
+        adapter.end = end
+        val panel = spreads.indexOfFirst { it.isEndPanel }
+        if (panel >= 0) adapter.notifyItemChanged(panel)
+    }
+
+    /** Coming back shows the last page, not the panel that would leave again. */
+    private fun finishSeries() {
+        val last = spreads.indexOfLast { !it.isEndPanel }
+        if (last >= 0 && spreads.getOrNull(pager.currentItem)?.isEndPanel == true) {
+            pager.setCurrentItem(last, false)
+        }
+        onFinish?.invoke()
+    }
+
     fun step(readingDelta: Int) {
         val next = currentSpreadIndex + readingDelta
         when {
+            readingDelta > 0 && end.finished && spreads.getOrNull(next)?.isEndPanel != false -> finishSeries()
             next in spreads.indices -> pager.setCurrentItem(next, pageTransitions)
             next >= spreads.size && end.next != null -> onNextChapter?.invoke()
             next < 0 -> onPrevChapter?.invoke()
@@ -243,6 +271,7 @@ class PagedReaderView @JvmOverloads constructor(
             onTap = { x -> handleTap(x) },
             onNext = { onNextChapter?.invoke() },
             onBack = { onBackToManga?.invoke() },
+            onFinish = { onFinish?.invoke() },
             onSizeMeasured = { /* Keep stable unless user switches spread */ },
         )
         this.adapter = pagedAdapter
@@ -303,10 +332,11 @@ class PagedReaderView @JvmOverloads constructor(
         private val scope: CoroutineScope,
         private val direction: ReadingDirection,
         private val fit: PageFit,
-        private val end: ChapterEnd,
+        var end: ChapterEnd,
         private val onTap: (Float) -> Unit,
         private val onNext: () -> Unit,
         private val onBack: () -> Unit,
+        private val onFinish: () -> Unit,
         private val onSizeMeasured: () -> Unit,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
@@ -335,7 +365,7 @@ class PagedReaderView @JvmOverloads constructor(
             when (holder) {
                 is SingleVH -> holder.bind(spread.pageIndices.first(), source, scope, fit, onTap, onSizeMeasured)
                 is DoubleVH -> holder.bind(spread.pageIndices, source, scope, direction, fit, onTap)
-                is ChapterEndHolder -> holder.bind(end, onNext, onBack)
+                is ChapterEndHolder -> holder.bind(end, onNext, onBack, onFinish)
             }
         }
 

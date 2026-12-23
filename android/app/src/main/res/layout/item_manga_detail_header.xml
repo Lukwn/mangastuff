@@ -57,12 +57,29 @@
         android:textColor="@color/text_soft"
         android:textSize="15sp" />
 
-    <Button
-        android:id="@+id/btn_search_other"
-        style="@style/Button.Text"
-        android:layout_marginStart="8dp"
+    <com.lukwn.lectormanga.ui.widget.FlowGroup
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="@string/manga_search_other_sources" />
+        android:paddingHorizontal="8dp">
+
+        <Button
+            android:id="@+id/btn_ending"
+            style="@style/Button.Text"
+            android:text="@string/ending_see_page"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btn_search_other"
+            style="@style/Button.Text"
+            android:text="@string/manga_search_other_sources" />
+
+        <Button
+            android:id="@+id/btn_change_cover"
+            style="@style/Button.Text"
+            android:text="@string/cover_change"
+            android:visibility="gone" />
+    </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
     <TextView
         android:id="@+id/similar_title"

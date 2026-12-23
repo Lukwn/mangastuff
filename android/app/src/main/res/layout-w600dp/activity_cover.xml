@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal">
+
+    <!-- Scrolls by itself: a phone on its side is short. -->
+    <ScrollView
+        android:layout_width="290dp"
+        android:layout_height="match_parent">
+
+        <include layout="@layout/part_cover_frame" />
+    </ScrollView>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/list"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingTop="52dp"
+        android:paddingBottom="28dp" />
+</LinearLayout>

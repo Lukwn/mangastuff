@@ -16,19 +16,25 @@ class ArtView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : ImageView(context, attrs) {
 
+    /** How much of the height of the screen it may take. */
+    var maxScreenShare = MAX_SCREEN_SHARE
+
     init {
         scaleType = ScaleType.MATRIX
         setBackgroundColor(context.getColor(R.color.bg_elevated))
     }
 
-    fun show(image: Any?) {
+    fun show(image: Any?, onError: (() -> Unit)? = null) {
         // Coil cannot tell from the scale type that the box is filled.
-        load(image) { scale(Scale.FILL) }
+        load(image) {
+            scale(Scale.FILL)
+            if (onError != null) listener(onError = { _, _ -> onError() })
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // On a phone on its side there has to be room for what goes below.
-        val limit = (resources.displayMetrics.heightPixels * MAX_SCREEN_SHARE).toInt()
+        val limit = (resources.displayMetrics.heightPixels * maxScreenShare).toInt()
         val height = minOf(MeasureSpec.getSize(heightMeasureSpec), limit)
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height)
     }

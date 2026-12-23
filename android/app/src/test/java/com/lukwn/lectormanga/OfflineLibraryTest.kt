@@ -106,6 +106,16 @@ class OfflineLibraryTest {
         TestListenableWorkerBuilder<ChapterDownloadWorker>(app).build().doWork()
     }
 
+    @Test
+    fun aDownloadKeepsTheOwnCoverOffline() = runBlocking {
+        val own = "11111111-1111-4111-8111-111111111111"
+        suwayomi.mangaMetas[1] = mapOf("lector.cover" to own)
+        suwayomi.covers[own] = "own".toByteArray()
+        enqueue(10)
+        runDownloads()
+        assertEquals("1-$own.jpg", File(library.getManga(1)!!.coverLocalPath!!).name)
+    }
+
     private suspend fun forgetEverything() {
         for (chapter in library.getAllChapters()) library.deleteChapter(chapter.id)
         library.deleteManga(1)

@@ -51,6 +51,7 @@ const rank = (locale: string) => {
   return at === -1 ? PREFERRED.length : at;
 };
 
+// Android has localesOf and localeLabel in ui/covers/VolumeLocales.kt: change both together.
 /** Locales with some cover, the one with most volumes first. */
 export function localesOf(volumes: readonly Volume[]): string[] {
   const counts = new Map<string, number>();

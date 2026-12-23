@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ending_volumes"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        style="@style/Title"
+        android:paddingHorizontal="@dimen/gutter"
+        android:paddingBottom="24dp"
+        android:text="@string/ending_volumes"
+        android:textSize="@dimen/ending_heading_size" />
+
+    <HorizontalScrollView
+        android:id="@+id/scroller"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/ending_frieze_height"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <com.lukwn.lectormanga.ui.ending.FriezeView
+            android:id="@+id/frieze"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent" />
+    </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/volume_number"
+        style="@style/Title"
+        android:paddingHorizontal="@dimen/gutter"
+        android:paddingTop="16dp"
+        android:textSize="44sp" />
+
+    <TextView
+        android:id="@+id/volume_caption"
+        style="@style/Text"
+        android:minHeight="28dp"
+        android:paddingHorizontal="@dimen/gutter"
+        android:paddingTop="4dp"
+        android:textColor="@color/text_soft"
+        android:textSize="15sp" />
+</LinearLayout>

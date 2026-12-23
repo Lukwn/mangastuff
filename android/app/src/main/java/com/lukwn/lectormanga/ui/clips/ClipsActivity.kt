@@ -22,6 +22,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.clips.Clip
+import com.lukwn.lectormanga.data.covers.cover
 import com.lukwn.lectormanga.data.network.BookmarkedChapter
 import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.databinding.ActivityClipsBinding
@@ -266,7 +267,7 @@ class ClipsActivity : FragmentActivity() {
     }
 
     private fun openManga(manga: ChapterManga) {
-        val cover = container.suwayomiApi.resolveUrl(manga.thumbnailUrl)
+        val cover = container.suwayomiApi.resolveUrl(manga.cover)
         startActivity(MangaDetailActivity.createIntent(this, manga.id, manga.title, cover))
     }
 

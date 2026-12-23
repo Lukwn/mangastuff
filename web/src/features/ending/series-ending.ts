@@ -3,6 +3,7 @@ import { localDay, longDate } from '../history/history-utils';
 
 type Chapter = Pick<ChapterListItemFragment, 'id' | 'chapterNumber' | 'sourceOrder' | 'isRead' | 'lastReadAt'>;
 
+// Android has the same in ui/ending/SeriesEnding.kt: change both together.
 /** Read share of the chapters from which having read the last one counts as having finished. */
 const MIN_READ_SHARE = 0.9;
 /** With fewer dates than this share, the dates say nothing of the whole. */

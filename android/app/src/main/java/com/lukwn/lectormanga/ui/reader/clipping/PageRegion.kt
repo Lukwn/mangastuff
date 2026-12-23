@@ -136,8 +136,12 @@ private const val MAX_BYTES = 4_000_000
 class CutImage(val bytes: ByteArray, val width: Int, val height: Int)
 
 /** The chosen part of a page at its full resolution, as WebP. The web: `cut-image.ts`. */
-fun cutImage(page: PageRegion, area: Area): CutImage {
-    var bitmap = page.decode(area, MAX_SIDE, MAX_SIDE)
+fun cutImage(page: PageRegion, area: Area): CutImage =
+    encodeWebp(page.decode(area, MAX_SIDE, MAX_SIDE), MAX_BYTES)
+
+/** As WebP of at most [maxBytes], made smaller until it fits. Recycles [source]. */
+fun encodeWebp(source: Bitmap, maxBytes: Int): CutImage {
+    var bitmap = source
     val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Bitmap.CompressFormat.WEBP_LOSSY
     } else {
@@ -147,7 +151,7 @@ fun cutImage(page: PageRegion, area: Area): CutImage {
     while (true) {
         val output = ByteArrayOutputStream()
         if (!bitmap.compress(format, QUALITY, output)) throw IOException("Could not encode the image")
-        if (output.size() <= MAX_BYTES || maxOf(bitmap.width, bitmap.height) < 400) {
+        if (output.size() <= maxBytes || maxOf(bitmap.width, bitmap.height) < 400) {
             return CutImage(output.toByteArray(), bitmap.width, bitmap.height).also { bitmap.recycle() }
         }
         val smaller = Bitmap.createScaledBitmap(
