@@ -117,7 +117,7 @@ function LoginScreen() {
   };
 
   return (
-    <AuthScreen title="Lector" titleClass="text-[9rem]" intro="Inicia sesión para acceder a tu biblioteca.">
+    <AuthScreen title="Mangastuff" titleClass="text-[min(5.75rem,calc((100vw-3rem)/4.2))]" intro="Inicia sesión para acceder a tu biblioteca.">
       <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
         <AuthField
           label="Usuario"

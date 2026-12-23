@@ -51,7 +51,7 @@ class SuwayomiApi(
         }
         if (name?.contains("suwayomi", ignoreCase = true) != true) {
             val host = baseUrl.toHttpUrlOrNull()?.host ?: baseUrl
-            throw GraphQlException("«$host» no es un servidor de Lector Manga. Revisa la URL: no se ha enviado tu contraseña.")
+            throw GraphQlException("«$host» no es un servidor de Mangastuff. Revisa la URL: no se ha enviado tu contraseña.")
         }
     }
 

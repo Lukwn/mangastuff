@@ -9,8 +9,8 @@ const suwayomiUrl = process.env.SUWAYOMI_URL ?? 'http://localhost:4567';
 
 // Shared with the per-accent manifests.
 const manifest: Partial<ManifestOptions> = {
-  name: 'Lector de manga',
-  short_name: 'Lector',
+  name: 'Mangastuff',
+  short_name: 'Mangastuff',
   description: 'Lector de manga privado sobre Suwayomi',
   lang: 'es',
   display: 'standalone',

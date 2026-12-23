@@ -95,7 +95,7 @@ class AppUpdater(
         val req = Request.Builder()
             .url(LATEST_RELEASE_API_URL)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "LectorManga-Android/${BuildConfig.VERSION_NAME}")
+            .header("User-Agent", "Mangastuff-Android/${BuildConfig.VERSION_NAME}")
             .build()
 
         plainClient.newCall(req).execute().use { resp ->
@@ -144,12 +144,12 @@ class AppUpdater(
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
 
-        val partFile = File(dir, "lector-manga-update.apk.part")
-        val targetFile = File(dir, "lector-manga-update.apk")
+        val partFile = File(dir, "mangastuff-update.apk.part")
+        val targetFile = File(dir, "mangastuff-update.apk")
 
         val req = Request.Builder()
             .url(release.apkUrl)
-            .header("User-Agent", "LectorManga-Android/${BuildConfig.VERSION_NAME}")
+            .header("User-Agent", "Mangastuff-Android/${BuildConfig.VERSION_NAME}")
             .build()
 
         plainClient.newCall(req).execute().use { resp ->

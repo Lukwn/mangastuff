@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="web/public/icon.svg" width="112" height="112" alt="Lector Manga logo" />
+  <img src="web/public/icon.svg" width="112" height="112" alt="Mangastuff logo" />
 </p>
 
-<h1 align="center">Lector Manga</h1>
+<h1 align="center">Mangastuff</h1>
 
 <p align="center">
   Lector de manga privado y autohospedado sobre <strong>Suwayomi-Server</strong>, con cliente <strong>Web/PWA</strong> y app <strong>Android nativa ultraligera</strong> pensada para tablets con pocos recursos.
@@ -105,7 +105,7 @@ flowchart LR
 ## App Android
 
 ### Instalación rápida
-1. Descarga `lector-manga-release.apk` desde la última versión en [**GitHub Releases**](https://github.com/Lukwn/mangastuff/releases/latest) e instálalo en tu móvil o tablet.
+1. Descarga `mangastuff-release.apk` desde la última versión en [**GitHub Releases**](https://github.com/Lukwn/mangastuff/releases/latest) e instálalo en tu móvil o tablet.
 2. Inicia sesión con la URL y credenciales de tu servidor (o entra en **Modo sin conexión** si ya tienes `.cbz` locales). La app no trae ninguna URL por defecto y solo acepta `https://`; las compilaciones *debug* también admiten `http://`.
 3. En **Descargas → Seleccionar carpeta**, elige una carpeta en memoria interna o tarjeta microSD para guardar capítulos offline.
 4. Para futuras versiones, usa **Ajustes → Buscar actualización** dentro de la propia app.

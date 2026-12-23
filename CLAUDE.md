@@ -1,6 +1,6 @@
-# CLAUDE.md — lector-manga
+# CLAUDE.md — Mangastuff
 
-Lector web de manga **privado y autohospedado**. Backend: **Suwayomi-Server** (reutiliza las extensiones `.apk` de Mihon). Frontend propio centrado en una experiencia de lectura rápida y limpia. Despliegue final en una VM **ARM64** (Oracle Cloud, 2 OCPU / 12 GB) accesible solo por **Tailscale**.
+**Mangastuff**: lector web de manga **privado y autohospedado**. Backend: **Suwayomi-Server** (reutiliza las extensiones `.apk` de Mihon). Frontend propio centrado en una experiencia de lectura rápida y limpia. Despliegue final en una VM **ARM64** (Oracle Cloud, 2 OCPU / 12 GB) accesible solo por **Tailscale**.
 
 ## Estructura
 
@@ -249,6 +249,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Componentes funcionales; hooks con prefijo `use`. Archivos en `kebab-case`.
 - Tailwind para estilos; nada de CSS-in-JS.
 - Textos de la interfaz en español.
+- El nombre visible es **Mangastuff**. Los identificadores internos con el nombre antiguo (`com.lukwn.lectormanga`, las claves `lector.*` en localStorage y Suwayomi, `lector_manga.db`, `lector_manga_prefs`, `lector-manga.json`, los proyectos de Docker `lector-manga*` y sus volúmenes) no se renombran: se perderían datos o no se podría actualizar la app.
 - Imports relativos (sin alias de rutas).
 - Mensajes de commit estilo Conventional Commits (`feat:`, `fix:`, `chore:`…).
 

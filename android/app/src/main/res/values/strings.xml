@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Lector Manga</string>
+    <string name="app_name">Mangastuff</string>
     <string name="nav_home">Inicio</string>
     <string name="nav_library">Biblioteca</string>
     <string name="nav_browse">Explorar</string>
@@ -255,7 +255,7 @@
     <string name="update_up_to_date">Ya tienes la última versión</string>
     <string name="update_none_published">Aún no hay versiones publicadas en GitHub Releases</string>
     <string name="update_permission_title">Permiso para instalar</string>
-    <string name="update_permission_message">Para actualizar desde la app, activa «Permitir desde esta fuente» para Lector Manga y vuelve a pulsar «Descargar e instalar».</string>
+    <string name="update_permission_message">Para actualizar desde la app, activa «Permitir desde esta fuente» para Mangastuff y vuelve a pulsar «Descargar e instalar».</string>
     <string name="update_open_settings">Abrir ajustes</string>
     <string name="settings_version">Versión de la app</string>
     <string name="settings_server_version">Suwayomi-Server</string>

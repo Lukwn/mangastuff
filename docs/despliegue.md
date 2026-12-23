@@ -1,6 +1,6 @@
 # Despliegue en la VM (Oracle Cloud ARM64 + Tailscale)
 
-Guía para poner el lector en la VM de Oracle (Ampere A1, 2 OCPU / 12 GB, Ubuntu) y usarlo desde la tablet o el móvil por Tailscale, con HTTPS y como PWA instalable.
+Guía para poner Mangastuff en la VM de Oracle (Ampere A1, 2 OCPU / 12 GB, Ubuntu) y usarlo desde la tablet o el móvil por Tailscale, con HTTPS y como PWA instalable.
 
 ```
 tablet / móvil ── tailnet ──► tailscale serve (HTTPS *.ts.net, en la VM)

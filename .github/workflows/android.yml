@@ -74,13 +74,13 @@ jobs:
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lector-manga-release-apk
+          name: mangastuff-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lector-manga-debug-apk
+          name: mangastuff-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
   # A version is published once: bump versionCode and versionName to release a new one.
@@ -117,15 +117,15 @@ jobs:
       - uses: actions/download-artifact@v4
         if: steps.existing.outputs.found != 'true'
         with:
-          name: lector-manga-release-apk
+          name: mangastuff-release-apk
 
       - name: Publish GitHub Release
         if: steps.existing.outputs.found != 'true'
         run: |
-          mv app-release.apk lector-manga-release.apk
-          NOTES=$(printf 'Lector Manga v%s\n\n<!-- versionCode:%s -->' "$VNAME" "$VCODE")
-          gh release create "$TAG" lector-manga-release.apk \
+          mv app-release.apk mangastuff-release.apk
+          NOTES=$(printf 'Mangastuff v%s\n\n<!-- versionCode:%s -->' "$VNAME" "$VCODE")
+          gh release create "$TAG" mangastuff-release.apk \
             --target "$GITHUB_SHA" \
-            --title "Lector Manga $TAG" \
+            --title "Mangastuff $TAG" \
             --notes "$NOTES" \
             --latest

@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LectorManga"
+rootProject.name = "Mangastuff"
 include(":app")

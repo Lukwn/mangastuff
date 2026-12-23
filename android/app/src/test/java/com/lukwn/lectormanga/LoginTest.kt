@@ -56,7 +56,7 @@ class LoginTest {
 
     private fun assertRejectedWithoutPassword(result: Result<*>) {
         val message = result.exceptionOrNull()?.message.orEmpty()
-        assertTrue(message, message.contains("no es un servidor de Lector Manga"))
+        assertTrue(message, message.contains("no es un servidor de Mangastuff"))
         val sent = bodiesSent()
         assertEquals(1, sent.size)
         assertFalse(sent.any { "s3cret-pass" in it || "reader" in it })
