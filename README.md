@@ -39,7 +39,7 @@
 - **Extras de tablet en Android:** navegación con teclas de volumen (con opción de invertir), bloqueo de orientación (*Auto / Vertical / Horizontal*) y `SubsamplingScaleImageView` con *tiling* para evitar límites de textura GPU en tiras largas.
 
 ### App Android nativa (`android/`)
-- **Ultraligera (~1,4 MB release):** Kotlin + Android Views (`ViewBinding`, controles del sistema y unos pocos propios; sin Material, AppCompat, Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
+- **Ultraligera (~1,5 MB release):** Kotlin + Android Views (`ViewBinding`, controles del sistema y unos pocos propios; sin Material, AppCompat, Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.
 - **Lectura 100 % sin conexión en `.cbz`:** descarga capítulos individuales o en lote en formato `.cbz` (`STORED`, sin pérdida de calidad) en cualquier carpeta del almacenamiento interno o **tarjeta microSD** mediante *Storage Access Framework (SAF)*, leyendo páginas por acceso aleatorio (`SeekableZipReader`) sin descomprimir el archivo completo.
 - **Lista de capítulos rápida:** reciclado nativo con `ConcatAdapter` + `ListAdapter` (`DiffUtil` en segundo plano), filtro rápido, filtro *Solo locales* y actualización optimista.
 - **Descargas al leer (opcional):** al abrir un capítulo pone en cola los siguientes sin leer y puede borrar los ya leídos.
@@ -50,6 +50,7 @@
 - **Avisos de capítulos nuevos:** consulta al servidor cada pocas horas y avisa de lo que ha encontrado en tu biblioteca (se puede desactivar en *Ajustes*).
 - **Interfaz adaptativa:** el mismo diseño de revista que la web, con la navegación abajo en móvil y arriba en tablets (`sw600dp`).
 - **Color de acento a elegir:** ocho colores en *Ajustes → Color*; el logo y el icono de la app cambian con él.
+- **Recortes y marcadores:** mantén pulsada una viñeta para guardarla, también sin conexión (se sube después). El mural es el mismo que en la web.
 - **Actualizaciones desde la app:** comprobación y descarga directa desde **GitHub Releases** en *Ajustes → Buscar actualización*.
 
 ### Cliente Web / PWA (`web/`)

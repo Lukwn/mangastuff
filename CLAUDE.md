@@ -22,12 +22,13 @@ android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Materia
     data/discover/ Recommender (misma lógica que la web), RecommendationRepository, DiscoverGenres
     data/notify/   NewChaptersWorker, NewChaptersChecker, NewChaptersNotifier (avisos de capítulos nuevos)
     data/progress/ ProgressRepository, ChapterProgressTracker, ProgressMerge
+    data/clips/    ClipRepository (recortes: primero en el dispositivo, luego en el servidor), ClipsApi
     data/db/       Room (local_mangas, local_chapters, download_tasks, pending_progress)
     data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
                    ReadingDownloads (siguientes capítulos y borrado al leer),
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
-    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader, downloads, history, settings
+    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader (reader/clipping: recortar), clips (mural y marcadores), downloads, history, settings
   licenses/      licencia de la fuente de los titulares (OFL)
   app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
 .github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
@@ -145,6 +146,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 - **Servicio `clips/`:** Suwayomi no puede guardar imágenes, así que los recortes van a un servicio propio. No tiene cuentas: pregunta a Suwayomi de quién es el token (`CurrentUser`, guardado 60 s) y usa una carpeta por usuario en `/data`, con un `.json` y una imagen por recorte. La cookie solo vale para leer (`GET`); para escribir hace falta la cabecera.
 - Borrar solo marca el recorte y se purga a los 7 días: permite «Deshacer» y que la marca llegue a la copia diaria. Límites: imagen de 4 MB y 5000 recortes por cuenta.
+- El cliente puede mandar el `id` (UUID v4): repetirlo devuelve el recorte que ya existe (200 en vez de 201), aunque esté borrado. Así un reintento de Android nunca crea dos.
 - La web lo llama con `authorizedFetch` (`lib/authorized-fetch.ts`), que renueva el token como `execute`. En dev, Vite redirige `/api/clips` a `CLIPS_URL` (por defecto `localhost:4568`).
 - **Recortar** (`features/reader/clipping/`): pulsación larga sobre una viñeta, tecla R o tijeras del lector. `find-panels.ts` busca las viñetas en los píxeles de la página (función pura, sin modelo ni red): acierta en la mayoría, pero junta las que casi se tocan o tienen el corte muy inclinado; por eso los bordes se pueden mover. Pulsar en el hueco elige la más cercana (`panelAt`). En las tiras se analiza solo lo que se ve.
 - El recorte se corta de la imagen original, no de lo que se ve en pantalla, y se sube en segundo plano desde `clip-store.ts`, fuera del lector, para que cambiar de capítulo no lo pierda.
@@ -246,6 +248,11 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **Descargas en el servidor** (`ui/manga/ServerDownloads.kt`): la ficha marca lo que hay en el servidor, y lo pide o cancela desde la pulsación larga y el menú de descargas. La cola se consulta cada 2,5 s solo con la ficha en pantalla y algo pendiente. Suwayomi puede responder con un error de tiempo agotado aunque lo haya puesto en cola: tras pedirlo, se mira la cola antes de dar un error.
 - **Descargas:** un capítulo que falla no detiene la cola. Cada `.cbz` nuevo lleva `lector-manga.json`.
 - **Recuperar descargas** (`LocalLibraryImporter`): el id del capítulo del nombre del archivo se busca en el servidor; si el servidor se ha reinstalado, se busca por título y nombre; sin conexión, se usan los metadatos del propio `.cbz`. Se lanza al elegir carpeta, la primera vez que se abre Descargas con una carpeta sin revisar, y a mano. Nunca borrar registros porque la carpeta no esté accesible (microSD quitada).
+- **Recortes** (`data/clips/`, `ui/reader/clipping/`, `ui/clips/`): el recorte se guarda primero en `filesDir/clips/pending` y lo sube `ClipSyncWorker`, así que se puede recortar sin conexión; el mural marca lo pendiente con «Sin subir». `list.json` es la última lista del servidor.
+  - Misma lógica que la web, cambiar las dos a la vez: `FindPanels.kt` ↔ `find-panels.ts`, `ClipArea.kt` ↔ `clip-area.ts`, `StageLayout.kt` ↔ `stage-layout.ts`, `WallLayout.kt` ↔ `wall-layout.ts`, `ChapterProgressTracker.visitLimit` ↔ `use-reader-progress.ts`.
+  - Se corta del archivo de la página (`PageRegion`, solo la zona pedida), no de la pantalla: la página nunca se decodifica entera, salvo en los formatos que `BitmapRegionDecoder` no lee.
+  - Cada lector descarga sus páginas en una carpeta propia (`ReaderPageSource`): «Leer desde aquí» puede abrir el mismo capítulo dos veces y uno no debe borrar las del otro. Las que queden se limpian al arrancar.
+- **Inicio** cuenta un manga como empezado por `lastReadChapter` (el último abierto), no por `latestReadChapter`, que solo mira los capítulos terminados.
 - **Red:** el token solo se envía al servidor configurado, nunca a otros hosts (portadas de AniList, GitHub). Sin URL por defecto; `http://` solo en *debug*. `login()` comprueba antes con `aboutServer` que la dirección es un Suwayomi (una URL mal escrita puede ser de otra persona) y las peticiones GraphQL no siguen redirecciones (`serverClient` / `authServerClient`).
 - Las queries van como texto en `data/network/`: tras cambiarlas o subir `SUWAYOMI_TAG`, ejecutar `pnpm check:android-graphql`.
 - **Publicar:** subir `versionCode` y `versionName`. Un push a `main` con una versión nueva **publica una Release pública**.
