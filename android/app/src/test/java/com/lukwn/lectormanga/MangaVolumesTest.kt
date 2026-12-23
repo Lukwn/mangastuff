@@ -164,8 +164,7 @@ class MangaVolumesTest {
         first.pause().stop().destroy()
 
         val second = open()
-        waitFor { second.shows(R.id.tab_volumes) }
-        assertEquals(listOf("6", "5", "4", "3", "2", "1"), second.rows())
+        waitFor { second.shows(R.id.tab_volumes) && second.rows() == listOf("6", "5", "4", "3", "2", "1") }
         second.view(R.id.tab_volumes)!!.performClick()
         waitFor { second.rows() == listOf("4", "5", "6") }
         assertTrue(app.container.prefs.mangaByVolume)
