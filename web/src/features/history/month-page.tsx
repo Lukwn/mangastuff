@@ -1,14 +1,24 @@
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
-import { type CSSProperties, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../components/icon';
 import { TEXT_LINK, iconButtonClass } from '../../components/styles';
 import { ReadingsBetweenDocument } from '../../graphql/generated/graphql';
+import { isLight, useCoverTone } from '../../lib/cover-tone';
 import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
-import { useMangaArt } from '../home/manga-art';
+import { TITLE_LINE_HEIGHT, titleSize } from '../../lib/title-size';
+import { useMangaArtState } from '../home/manga-art';
 import type { LibraryManga } from '../library/library-utils';
-import { type MonthCell, type MonthRef, monthRange, readingMonth, shiftMonth } from './reading-month';
+import {
+  type MonthCell,
+  type MonthRef,
+  type ReadManga,
+  dayText,
+  monthRange,
+  readingMonth,
+  shiftMonth,
+} from './reading-month';
 
 const readingsQueryOptions = (ref: MonthRef, enabled = true) =>
   queryOptions({
@@ -25,6 +35,14 @@ const dayName = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeri
 
 /** The part of the cover each new panel of the same manga shows. */
 const FOCUS = ['50% 24%', '50% 62%', '50% 6%', '50% 88%'] as const;
+
+/** How each new wide panel of the same manga frames the banner. */
+const FRAMES = [
+  { scale: 1, origin: '50% 20%' },
+  { scale: 1.35, origin: '5% 50%' },
+  { scale: 1.35, origin: '95% 50%' },
+  { scale: 1.7, origin: '50% 65%' },
+] as const;
 
 type Panel = Extract<MonthCell, { kind: 'panel' }>;
 
@@ -55,7 +73,8 @@ export function MonthPage({ library }: { library: readonly LibraryManga[] }) {
   const name = monthName.format(new Date(ref.year, ref.month, 1));
   const title = `${name.charAt(0).toUpperCase()}${name.slice(1)}${ref.year === thisMonth.year ? '' : ` ${ref.year}`}`;
   const lastPanel = month.cells.findLast((cell): cell is Panel => cell.kind === 'panel');
-  const shown = active ?? (lastPanel ? { panel: lastPanel, index: lastPanel.counts.length - 1 } : null);
+  const shown = active ?? (lastPanel ? { panel: lastPanel, index: lastPanel.days.length - 1 } : null);
+  const shownDay = shown?.panel.days[shown.index];
   const summaryFits = month.rest >= 4;
 
   const summary = month.chapters > 0 && (
@@ -121,14 +140,13 @@ export function MonthPage({ library }: { library: readonly LibraryManga[] }) {
       </div>
 
       <div className="mt-5 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        {shown && (
+        {shown && shownDay && (
           <>
             <Link to={`/manga/${shown.panel.manga.id}`} className="text-lg font-bold hover:text-obi">
               {shown.panel.manga.title}
             </Link>
             <span className="font-medium text-soft">
-              {dayName.format(new Date(ref.year, ref.month, shown.panel.day + shown.index))},{' '}
-              {shown.panel.counts[shown.index]} {shown.panel.counts[shown.index] === 1 ? 'capítulo' : 'capítulos'}
+              {dayName.format(new Date(ref.year, ref.month, shown.panel.day + shown.index))}, {dayText(shownDay)}
             </span>
           </>
         )}
@@ -155,45 +173,87 @@ function MonthPanel({
   onActivate: (index: number) => void;
   labelOf: (day: number) => string;
 }) {
-  const span = panel.counts.length;
+  const span = panel.days.length;
+  const wide = span > 1;
   // Only for wide panels: AniList allows few requests per minute.
-  const banner = useMangaArt(span > 1 && manga ? manga : NO_MANGA)?.bannerImage;
-  // Each panel of the same manga shows something else: the banner, and parts of the cover.
-  const turn = Math.floor(panel.repeat / 2);
-  const wide = Boolean(banner) && panel.repeat % 2 === 0;
-  const image = wide ? banner : panel.manga.thumbnailUrl;
-  const style: CSSProperties = { gridColumn: `span ${span}` };
+  const { art, settled } = useMangaArtState(wide && manga ? manga : NO_MANGA);
+  const banner = art?.bannerImage;
+  const cover = panel.manga.thumbnailUrl;
+  const frame = FRAMES[panel.repeat % FRAMES.length];
+  const focus = FOCUS[panel.repeat % FOCUS.length];
+  const slot = (index: number) => ({ left: `${(index / span) * 100}%`, width: `${100 / span}%` });
   return (
-    <div className="relative overflow-hidden bg-raised" style={style}>
-      {image && (
+    <div className="relative overflow-hidden bg-raised" style={{ gridColumn: `span ${span}` }}>
+      {!wide && cover && (
         <img
-          key={image}
-          src={image}
+          src={cover}
           alt=""
           loading="lazy"
           className="h-full w-full object-cover"
-          style={
-            wide
-              ? { objectPosition: '45% 20%', scale: turn % 2 === 1 ? '1.6' : undefined, transformOrigin: '40% 10%' }
-              : { objectPosition: FOCUS[(banner ? turn : panel.repeat) % FOCUS.length] }
-          }
+          style={{ objectPosition: focus }}
         />
       )}
-      {panel.counts.map((count, index) => (
+      {wide && banner && (
+        <img
+          src={banner}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover"
+          style={{ objectPosition: '45% 20%', scale: frame?.scale, transformOrigin: frame?.origin }}
+        />
+      )}
+      {wide && !banner && settled && <SpinePanel manga={panel.manga} span={span} focus={focus} />}
+      {panel.days.map((day, index) => (
         <button
           key={index}
           type="button"
-          aria-label={`${labelOf(panel.day + index)}: ${panel.manga.title}, ${count} capítulos`}
+          aria-label={`${labelOf(panel.day + index)}: ${panel.manga.title}, ${dayText(day)}`}
           aria-pressed={active === index}
           onPointerEnter={() => onActivate(index)}
           onFocus={() => onActivate(index)}
           onClick={() => onActivate(index)}
           className="absolute inset-y-0 -outline-offset-4"
-          style={{ left: `${(index / span) * 100}%`, width: `${100 / span}%` }}
+          style={slot(index)}
         >
           <DayNumber tone={active === index ? 'active' : 'read'}>{panel.day + index}</DayNumber>
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Several days without a banner: the cover once, and its title on the colour of its spine.
+ * Stretched to the whole panel, a cover would be unrecognisable.
+ */
+function SpinePanel({ manga, span, focus }: { manga: ReadManga; span: number; focus: string | undefined }) {
+  const tone = useCoverTone(manga.thumbnailUrl);
+  return (
+    <div
+      aria-hidden="true"
+      className="flex h-full"
+      style={tone ? { backgroundColor: tone, color: isLight(tone) ? '#0b0b0b' : '#fff' } : undefined}
+    >
+      <div className="h-full flex-none" style={{ width: `${100 / span}%` }}>
+        {manga.thumbnailUrl && (
+          <img
+            src={manga.thumbnailUrl}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover"
+            style={{ objectPosition: focus }}
+          />
+        )}
+      </div>
+      <div className="@container-size min-w-0 flex-1">
+        {/* Above the day numbers. */}
+        <span
+          className="title block px-1.5 pt-1.5 text-balance [--title-h:calc(100cqh-2.75rem)] [--title-max:3.5rem] [--title-w:calc(100cqw-0.75rem)] sm:px-3.5 sm:pt-3.5 sm:[--title-h:calc(100cqh-5.25rem)] sm:[--title-max:7rem] sm:[--title-w:calc(100cqw-1.75rem)]"
+          style={{ fontSize: titleSize(manga.title), lineHeight: TITLE_LINE_HEIGHT }}
+        >
+          {manga.title}
+        </span>
+      </div>
     </div>
   );
 }
