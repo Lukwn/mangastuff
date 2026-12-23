@@ -97,7 +97,7 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
           <LoadingText>{blockingFetch ? 'Obteniendo capítulos de la fuente…' : 'Cargando capítulos…'}</LoadingText>
         </div>
       ) : (
-        <ChapterList mangaId={mangaId} chapters={chapters.data} nextChapterId={target?.chapter.id} />
+        <ChapterList manga={manga.data} chapters={chapters.data} nextChapterId={target?.chapter.id} />
       )}
 
       <SimilarMangas manga={manga.data} />

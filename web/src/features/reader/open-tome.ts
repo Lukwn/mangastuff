@@ -35,14 +35,16 @@ export function useOpenTome(manga: {
     (
       event: MouseEvent<HTMLElement>,
       chapter: Pick<ChapterListItemFragment, 'id' | 'lastPageRead'> & { isRead?: boolean },
+      /** A cover other than the one of the manga, and where it is on the page. */
+      volume?: { cover: string; art: HTMLElement | null },
     ) => {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      if (!enabled || !thumbnail || isVertical(genre)) return;
+      if (!enabled || !(volume?.cover ?? thumbnail) || isVertical(genre)) return;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       event.preventDefault();
-      const art = document.querySelector<HTMLElement>('[data-tome]');
-      const cover = art?.querySelector('img')?.currentSrc || thumbnail;
+      const art = volume ? volume.art : document.querySelector<HTMLElement>('[data-tome]');
+      const cover = volume?.cover ?? (art?.querySelector('img')?.currentSrc || thumbnail!);
       useOpening.setState({
         opening: {
           mangaId: id,
