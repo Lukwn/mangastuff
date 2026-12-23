@@ -1,5 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { PendingProgressChaptersDocument, UpdateChapterProgressDocument } from '../../graphql/generated/graphql';
+import {
+  PendingProgressChaptersDocument,
+  UpdateChapterProgressDocument,
+  UpdateChaptersDocument,
+} from '../../graphql/generated/graphql';
 import { useAuthStore } from '../../lib/auth';
 import { GraphQLRequestError, execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
@@ -12,6 +16,11 @@ import { sendTrackProgress } from '../tracking/tracking-queries';
 const STORAGE_KEY = 'lector.pending-progress';
 const VERSION = 1;
 const MAX_ENTRIES = 200;
+/**
+ * `lastPageRead` of an entry that marks as read and leaves the page alone (with a page, Suwayomi
+ * would put the copy in the history). Same value as on Android.
+ */
+const MARK_READ_PAGE = -2;
 
 export interface PendingProgress {
   mangaId: number;
@@ -94,7 +103,9 @@ const serverTimeMs = (lastReadAt: string) => (Number(lastReadAt) || 0) * 1000;
 export function applyPending<T extends ServerState>(chapter: T, pending: PendingProgress | undefined): T {
   if (!pending) return chapter;
   const isRead = chapter.isRead || pending.isRead;
-  if (serverTimeMs(chapter.lastReadAt) > pending.updatedAt) return { ...chapter, isRead };
+  if (pending.lastPageRead === MARK_READ_PAGE || serverTimeMs(chapter.lastReadAt) > pending.updatedAt) {
+    return { ...chapter, isRead };
+  }
   return { ...chapter, isRead, lastPageRead: pending.lastPageRead };
 }
 
@@ -104,7 +115,9 @@ export function pushFor(
   pending: PendingProgress,
 ): { lastPageRead?: number; isRead?: boolean } | null {
   const finishes = pending.isRead && !server.isRead;
-  if (serverTimeMs(server.lastReadAt) > pending.updatedAt) return finishes ? { isRead: true } : null;
+  if (pending.lastPageRead === MARK_READ_PAGE || serverTimeMs(server.lastReadAt) > pending.updatedAt) {
+    return finishes ? { isRead: true } : null;
+  }
   if (server.lastPageRead === pending.lastPageRead && !finishes) return null;
   // Never un-read a chapter just by scrolling back.
   return { lastPageRead: pending.lastPageRead, ...(pending.isRead ? { isRead: true } : {}) };
@@ -113,6 +126,21 @@ export function pushFor(
 /** Chapters whose save is on its way: the sync leaves them alone. */
 const saving = new Map<number, number>();
 let lastStamp = 0;
+
+const nextStamp = (previous: PendingProgress | undefined) =>
+  (lastStamp = Math.max(Date.now(), lastStamp + 1, (previous?.updatedAt ?? 0) + 1));
+
+/** Holds chapters in `saving` until the returned function is called. */
+function hold(chapterIds: readonly number[]): () => void {
+  for (const id of chapterIds) saving.set(id, (saving.get(id) ?? 0) + 1);
+  return () => {
+    for (const id of chapterIds) {
+      const left = (saving.get(id) ?? 1) - 1;
+      if (left > 0) saving.set(id, left);
+      else saving.delete(id);
+    }
+  };
+}
 
 /**
  * Sends the progress of a chapter, keeping it until confirmed. The request leaves before this
@@ -125,15 +153,9 @@ export function saveProgress(
 ): Promise<void> {
   const entries = readAll();
   const previous = entries.get(chapterId);
-  lastStamp = Math.max(Date.now(), lastStamp + 1, (previous?.updatedAt ?? 0) + 1);
-  const entry = { mangaId, lastPageRead, isRead: isRead || previous?.isRead === true, updatedAt: lastStamp };
+  const entry = { mangaId, lastPageRead, isRead: isRead || previous?.isRead === true, updatedAt: nextStamp(previous) };
   writeAll(entries.set(chapterId, entry));
-  saving.set(chapterId, (saving.get(chapterId) ?? 0) + 1);
-  const settle = () => {
-    const left = (saving.get(chapterId) ?? 1) - 1;
-    if (left > 0) saving.set(chapterId, left);
-    else saving.delete(chapterId);
-  };
+  const settle = hold([chapterId]);
 
   return execute(
     UpdateChapterProgressDocument,
@@ -150,6 +172,36 @@ export function saveProgress(
     (error: unknown) => {
       settle();
       console.warn('Failed to save reading progress', error);
+    },
+  );
+}
+
+/**
+ * Marks the copies of a finished chapter as read, keeping that until confirmed. Never rejects.
+ */
+export function saveCopiesRead(mangaId: number, chapterIds: readonly number[]): Promise<void> {
+  const entries = readAll();
+  const written = chapterIds.map((chapterId) => {
+    const previous = entries.get(chapterId);
+    const lastPageRead = previous?.lastPageRead ?? MARK_READ_PAGE;
+    const entry = { mangaId, lastPageRead, isRead: true, updatedAt: nextStamp(previous) };
+    entries.set(chapterId, entry);
+    return { chapterId, entry };
+  });
+  writeAll(entries);
+  const settle = hold(chapterIds);
+
+  return execute(UpdateChaptersDocument, { ids: [...chapterIds], patch: { isRead: true } }).then(
+    () => {
+      settle();
+      // A page of its own is still unsent: the sync takes care of it.
+      for (const { chapterId, entry } of written) {
+        if (entry.lastPageRead === MARK_READ_PAGE) removeIfSame(chapterId, entry.updatedAt);
+      }
+    },
+    (error: unknown) => {
+      settle();
+      console.warn('Failed to mark the copies as read', error);
     },
   );
 }

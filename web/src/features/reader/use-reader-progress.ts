@@ -1,9 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
-import { UpdateChaptersDocument } from '../../graphql/generated/graphql';
-import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
-import { saveProgress } from './pending-progress';
+import { saveCopiesRead, saveProgress } from './pending-progress';
 
 const SAVE_DEBOUNCE_MS = 1500;
 
@@ -100,10 +98,8 @@ export function useReaderProgress({
     if (!finishedHere.current || copiesKey === undefined || copiesSave.current) return;
     const ids = copiesKey ? copiesKey.split(',').map(Number) : [];
     if (ids.length === 0) return;
-    copiesSave.current = execute(UpdateChaptersDocument, { ids, patch: { isRead: true } }).catch((error: unknown) =>
-      console.warn('Failed to mark the copies as read', error),
-    );
-  }, [copiesKey, currentPage, pageCount]);
+    copiesSave.current = saveCopiesRead(mangaId, ids);
+  }, [copiesKey, currentPage, pageCount, mangaId]);
 
   useEffect(() => {
     const onPageHide = () => flush(true);

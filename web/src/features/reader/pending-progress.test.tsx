@@ -6,10 +6,18 @@ import {
   PendingProgressChaptersDocument,
   TrackProgressDocument,
   UpdateChapterProgressDocument,
+  UpdateChaptersDocument,
 } from '../../graphql/generated/graphql';
 import { useAuthStore } from '../../lib/auth';
 import { execute } from '../../lib/graphql-client';
-import { forgetPending, pendingEntry, saveProgress, syncPendingProgress } from './pending-progress';
+import {
+  applyPending,
+  forgetPending,
+  pendingEntry,
+  saveCopiesRead,
+  saveProgress,
+  syncPendingProgress,
+} from './pending-progress';
 import { ReaderPage } from './reader-page';
 
 vi.mock('../../lib/graphql-client', async (importOriginal) => ({
@@ -57,6 +65,28 @@ const later = () => String(Math.floor(Date.now() / 1000) + 60);
 async function failToSave(chapterId: number, lastPageRead: number, isRead = false) {
   server([], true);
   await saveProgress(client, { chapterId, mangaId: 1, lastPageRead, isRead }, false);
+}
+
+async function failToMarkCopies(...chapterIds: number[]) {
+  server([], true);
+  await saveCopiesRead(1, chapterIds);
+}
+
+/** Opens chapter 10 of manga 1 with the server saying it stopped at page 1. */
+function openReader() {
+  const reading = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  reading.setQueryData(['chapter', 10], { ...chapter(10, { lastPageRead: 1 }), manga: { title: 'M' } });
+  reading.setQueryData(['chapterPages', 10], ['/1']);
+  reading.setQueryData(['mangaChapters', 1], []);
+  reading.setQueryData(['manga', 1], {});
+  const router = createMemoryRouter([{ path: '/manga/:mangaId/chapter/:chapterId', element: <ReaderPage /> }], {
+    initialEntries: ['/manga/1/chapter/10'],
+  });
+  render(
+    <QueryClientProvider client={reading}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 describe('pending progress', () => {
@@ -174,20 +204,79 @@ describe('pending progress', () => {
 
   it('opens the reader at the pending page', async () => {
     await failToSave(10, 7);
-    const reading = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-    reading.setQueryData(['chapter', 10], { ...chapter(10, { lastPageRead: 1 }), manga: { title: 'M' } });
-    reading.setQueryData(['chapterPages', 10], ['/1']);
-    reading.setQueryData(['mangaChapters', 1], []);
-    reading.setQueryData(['manga', 1], {});
-    const router = createMemoryRouter([{ path: '/manga/:mangaId/chapter/:chapterId', element: <ReaderPage /> }], {
-      initialEntries: ['/manga/1/chapter/10'],
-    });
-    render(
-      <QueryClientProvider client={reading}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    );
+    openReader();
     expect(screen.getByText('page 7')).toBeTruthy();
+  });
+
+  it('keeps failed copies and marks them later without a page, telling the trackers once', async () => {
+    await failToMarkCopies(11, 12);
+    expect(pendingEntry(11)).toMatchObject({ mangaId: 1, isRead: true });
+    server([chapter(11, { lastPageRead: 3 }), chapter(12, { lastReadAt: later() })]);
+    await syncPendingProgress(client);
+    expect(sent()).toEqual([
+      { id: 11, isRead: true },
+      { id: 12, isRead: true },
+    ]);
+    expect(sent(TrackProgressDocument)).toEqual([{ mangaId: 1 }]);
+    expect([pendingEntry(11), pendingEntry(12)]).toEqual([undefined, undefined]);
+  });
+
+  it('forgets copies once confirmed', async () => {
+    await saveCopiesRead(1, [11, 12]);
+    expect(sent(UpdateChaptersDocument)).toEqual([{ ids: [11, 12], patch: { isRead: true } }]);
+    expect([pendingEntry(11), pendingEntry(12)]).toEqual([undefined, undefined]);
+  });
+
+  it('sends nothing for a copy the server already has as read', async () => {
+    await failToMarkCopies(11);
+    server([chapter(11, { isRead: true, lastPageRead: 3 })]);
+    await syncPendingProgress(client);
+    expect(sent()).toEqual([]);
+    expect(pendingEntry(11)).toBeUndefined();
+  });
+
+  it('keeps the unsent page of a copy', async () => {
+    await failToSave(11, 7);
+    server();
+    await saveCopiesRead(1, [11]);
+    expect(pendingEntry(11)).toMatchObject({ lastPageRead: 7, isRead: true });
+    server([chapter(11)]);
+    await syncPendingProgress(client);
+    expect(sent()).toEqual([{ id: 11, lastPageRead: 7, isRead: true }]);
+  });
+
+  it('keeps a pending copy read when it is then read', async () => {
+    await failToMarkCopies(11);
+    await failToSave(11, 4);
+    expect(pendingEntry(11)).toMatchObject({ lastPageRead: 4, isRead: true });
+  });
+
+  it('leaves alone copies on their way when another save is confirmed', async () => {
+    let confirm = () => {};
+    executeMock.mockReturnValueOnce(new Promise((resolve) => (confirm = () => resolve({} as never))));
+    const copies = saveCopiesRead(1, [11]);
+    await saveProgress(client, { chapterId: 10, mangaId: 1, lastPageRead: 9, isRead: true }, false);
+    await syncPendingProgress(client);
+    expect(sent(PendingProgressChaptersDocument)).toEqual([]);
+    confirm();
+    await copies;
+    expect(pendingEntry(11)).toBeUndefined();
+  });
+
+  it('shows the server page for a pending copy', async () => {
+    await failToMarkCopies(10);
+    const pending = pendingEntry(10);
+    expect(applyPending(chapter(10, { lastPageRead: 5 }), pending)).toMatchObject({ lastPageRead: 5, isRead: true });
+    openReader();
+    expect(screen.getByText('page 1')).toBeTruthy();
+  });
+
+  it('does not bring back a copy marked as unread by hand', async () => {
+    await failToMarkCopies(11);
+    forgetPending([11]);
+    server([chapter(11)]);
+    await syncPendingProgress(client);
+    expect(executeMock).not.toHaveBeenCalled();
   });
 
   it('tells apart a wrong address instead of rendering forever', () => {
