@@ -144,6 +144,11 @@
     <string name="manga_continue_reading">Seguir por %1$s</string>
     <string name="manga_reread">Releer desde el principio</string>
     <string name="manga_chapters">Capítulos</string>
+    <string name="manga_volumes">Tomos</string>
+    <string name="volume_start">Empezar el tomo</string>
+    <string name="volume_reread">Releer el tomo</string>
+    <string name="volume_reread_loose">Releer</string>
+    <string name="volume_mark_read">Marcar como leído</string>
     <plurals name="manga_chapters_count">
         <item quantity="one">%1$d capítulo, %2$d leídos</item>
         <item quantity="other">%1$d capítulos, %2$d leídos</item>

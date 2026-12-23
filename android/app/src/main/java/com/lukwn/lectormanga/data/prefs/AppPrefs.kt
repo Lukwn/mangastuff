@@ -142,6 +142,13 @@ class AppPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_MANGA_HIDE_READ, value).apply()
         }
 
+    /** Whether a manga with volumes opens by them. */
+    var mangaByVolume: Boolean
+        get() = prefs.getBoolean(KEY_MANGA_BY_VOLUME, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_MANGA_BY_VOLUME, value).apply()
+        }
+
     var notifyNewChapters: Boolean
         get() = prefs.getBoolean(KEY_NOTIFY_NEW_CHAPTERS, true)
         set(value) {
@@ -280,6 +287,7 @@ class AppPrefs(context: Context) {
         private const val KEY_SEARCH_LANG = "search_lang"
         private const val KEY_MANGA_NEWEST_FIRST = "manga_newest_first"
         private const val KEY_MANGA_HIDE_READ = "manga_hide_read"
+        private const val KEY_MANGA_BY_VOLUME = "manga_by_volume"
         private const val KEY_READER_SETTINGS = "reader_settings"
         private const val KEY_NOTIFY_NEW_CHAPTERS = "notify_new_chapters"
         private const val KEY_NEW_CHAPTERS_SINCE = "new_chapters_since"

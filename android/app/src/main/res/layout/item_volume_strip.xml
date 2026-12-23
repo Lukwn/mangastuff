@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="10dp"
+    android:paddingBottom="18dp">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rv_volumes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/gutter" />
+
+    <TextView
+        android:id="@+id/volume_title"
+        style="@style/Title"
+        android:layout_marginTop="18dp"
+        android:paddingHorizontal="@dimen/gutter" />
+
+    <TextView
+        android:id="@+id/volume_caption"
+        style="@style/Text"
+        android:layout_marginTop="6dp"
+        android:paddingHorizontal="@dimen/gutter" />
+
+    <com.lukwn.lectormanga.ui.widget.FlowGroup
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/gutter"
+        android:paddingTop="14dp">
+
+        <Button
+            android:id="@+id/btn_volume_read"
+            style="@style/Button.Primary" />
+
+        <Button
+            android:id="@+id/btn_volume_mark_read"
+            style="@style/Button"
+            android:text="@string/volume_mark_read" />
+
+        <Button
+            android:id="@+id/btn_volume_download"
+            style="@style/Button"
+            android:text="@string/manga_download_menu" />
+    </com.lukwn.lectormanga.ui.widget.FlowGroup>
+</LinearLayout>

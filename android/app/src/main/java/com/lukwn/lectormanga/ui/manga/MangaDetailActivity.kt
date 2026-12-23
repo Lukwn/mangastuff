@@ -94,6 +94,8 @@ class MangaDetailActivity : FragmentActivity() {
     private val serverQueueRequests = MutableStateFlow(0)
 
     private var renderJob: Job? = null
+    private val volumeView = VolumeViewState()
+    private lateinit var volumeAdapter: VolumeStripAdapter
     private lateinit var headerAdapter: MangaHeaderAdapter
     private lateinit var chapterAdapter: ChapterListAdapter
 
@@ -142,6 +144,7 @@ class MangaDetailActivity : FragmentActivity() {
         mangaTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         mangaThumbUrl = intent.getStringExtra(EXTRA_THUMB_URL)
         seenCovers = container.ownCovers.changes.value
+        savedInstanceState?.let(volumeView::restore)
 
         container.newChaptersNotifier.dismiss(mangaId)
 
@@ -166,6 +169,11 @@ class MangaDetailActivity : FragmentActivity() {
             onSearchOther = { startActivity(GlobalSearchActivity.createIntent(this, mangaTitle)) },
             onChangeCover = { coverChange.open(mangaId, mangaTitle) },
             onSeeEnding = { startActivity(EndingActivity.createIntent(this, mangaId, mangaTitle)) },
+            onShowVolumes = { show ->
+                volumeView.choice = show
+                container.prefs.mangaByVolume = show
+                scheduleRenderChapters()
+            },
             onToggleSort = {
                 container.prefs.mangaNewestFirst = !container.prefs.mangaNewestFirst
                 scheduleRenderChapters()
@@ -192,10 +200,24 @@ class MangaDetailActivity : FragmentActivity() {
             onDownloadAction = { ch -> handleChapterDownloadClick(ch) },
         )
 
+        // After a rotation the place in the list comes back only once the whole list has.
+        chapterAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT
+
+        volumeAdapter = VolumeStripAdapter(
+            resolveUrl = container.suwayomiApi::resolveUrl,
+            onPick = { key ->
+                volumeView.openKey = key
+                scheduleRenderChapters()
+            },
+            onRead = { ch -> startActivity(ReaderActivity.createIntent(this, mangaId, mangaTitle, ch.id)) },
+            onMarkRead = ::markRead,
+            onDownload = ::enqueueWithFolderCheck,
+        )
+
         binding.rvChapters.layoutManager = LinearLayoutManager(this)
         binding.rvChapters.setHasFixedSize(true)
         binding.rvChapters.itemAnimator = null
-        binding.rvChapters.adapter = ConcatAdapter(headerAdapter, chapterAdapter)
+        binding.rvChapters.adapter = ConcatAdapter(headerAdapter, volumeAdapter, chapterAdapter)
         // The bar is only its buttons until the headline goes under it.
         binding.rvChapters.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             private val place = Rect()
@@ -258,6 +280,11 @@ class MangaDetailActivity : FragmentActivity() {
         loadCacheFirst()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        volumeView.save(outState)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Reused when coming from the closing page of another manga: it has to be opened anew.
@@ -317,8 +344,8 @@ class MangaDetailActivity : FragmentActivity() {
                 offlineActive = false
                 initialLoadComplete = true
                 headerAdapter.updateState { it.copy(offlineVisible = false) }
-                bindDetail(cached)
                 remoteChapters = cachedChapters
+                bindDetail(cached)
 
                 val stale = (System.currentTimeMillis() / 1000L) - (cached.chaptersLastFetchedAt?.toLongOrNull() ?: 0L) > 86_400L
                 if (!cached.initialized || cachedChapters.isEmpty()) {
@@ -447,6 +474,28 @@ class MangaDetailActivity : FragmentActivity() {
             )
         }
         updateEndingLink()
+        loadVolumes(m)
+    }
+
+    /** An extra: without them the page stays as it is. */
+    private fun loadVolumes(m: MangaDetail) {
+        if (volumeView.requested || !isOnline()) return
+        volumeView.requested = true
+        if (isVertical(m.genre)) {
+            volumeView.settled = true
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                volumeView.volumes = container.ownCovers.volumes(m.id, m.title, m.meta)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // No volumes, then.
+            }
+            volumeView.settled = true
+            scheduleRenderChapters()
+        }
     }
 
     private fun currentChapterListSnapshot(
@@ -492,10 +541,32 @@ class MangaDetailActivity : FragmentActivity() {
         val normalizedQuery = FormatUtils.normalizeForSearch(chapterQuery)
         val currentStatus = statusMessage
 
+        val volumesSnap = volumeView.volumes
+        val vertical = detail?.genre?.let(::isVertical) == true
+        val loaded = initialLoadComplete
+
+        fun isReadHere(ch: Chapter): Boolean = localsSnap[ch.id]?.isRead == true || ch.isRead
+        fun lastPageHere(ch: Chapter): Int = maxOf(ch.lastPageRead, localsSnap[ch.id]?.lastPageRead ?: 0)
+
         renderJob?.cancel()
         renderJob = lifecycleScope.launch {
+            val (base, groups) = withContext(Dispatchers.Default) {
+                val all = currentChapterListSnapshot(remoteSnap, localsSnap)
+                all to if (vertical) null else groupByVolume(volumesSnap, all, ::isReadHere)
+            }
+            // Before the page has loaded there may be only what is on the device: too soon to decide.
+            val byVolume = loaded && base.isNotEmpty() && volumeView.showsVolumes(
+                preferred = container.prefs.mangaByVolume,
+                available = groups != null,
+                scrolled = binding.rvChapters.canScrollVertically(-1),
+            )
+            val open = if (byVolume && groups != null) {
+                val next = base.filterNot(::isReadHere).minByOrNull { it.sourceOrder }
+                volumeView.openGroup(groups, next?.id, final = volumeView.settled || !isOnline())
+            } else {
+                null
+            }
             val computed = withContext(Dispatchers.Default) {
-                val base = currentChapterListSnapshot(remoteSnap, localsSnap)
                 var readCount = 0
                 var firstUnread: Chapter? = null
                 var lowestUnreadOrder = Int.MAX_VALUE
@@ -512,7 +583,8 @@ class MangaDetailActivity : FragmentActivity() {
                 }
 
                 val nextId = firstUnread?.id
-                val filtered = base.filter { ch ->
+                // A volume is shown whole and in reading order: no filter or order applies to it.
+                val filtered = open?.chapters ?: base.filter { ch ->
                     val local = localsSnap[ch.id]
                     val isRead = local?.isRead == true || ch.isRead
                     if (hideRead && isRead) return@filter false
@@ -524,7 +596,9 @@ class MangaDetailActivity : FragmentActivity() {
                     true
                 }
 
-                val sorted = if (newest) {
+                val sorted = if (open != null) {
+                    filtered
+                } else if (newest) {
                     filtered.sortedByDescending { it.sourceOrder }
                 } else {
                     filtered.sortedBy { it.sourceOrder }
@@ -571,7 +645,18 @@ class MangaDetailActivity : FragmentActivity() {
                     )
                 }
 
+                val panel = if (open != null && groups != null) {
+                    volumePanel(groups, open, volumesSnap, ::isReadHere, ::lastPageHere) { ch ->
+                        val status = tasksSnap[ch.id]?.status
+                        localsSnap[ch.id] == null && status != DownloadTaskEntity.STATUS_QUEUED &&
+                            status != DownloadTaskEntity.STATUS_DOWNLOADING
+                    }
+                } else {
+                    null
+                }
+
                 ComputedChapters(
+                    panel = panel,
                     totalCount = base.size,
                     readCount = readCount,
                     firstUnread = firstUnread,
@@ -614,11 +699,16 @@ class MangaDetailActivity : FragmentActivity() {
                     newestFirst = newest,
                     hideRead = hideRead,
                     onlyLocal = onlyLocal,
-                    showFilterInput = computed.totalCount >= 25 || normalizedQuery.isNotEmpty(),
+                    hasVolumes = groups != null,
+                    byVolume = byVolume,
+                    showFilterInput = !byVolume && (computed.totalCount >= 25 || normalizedQuery.isNotEmpty()),
                     statusText = effectiveStatus,
                 )
             }
-            chapterAdapter.submitList(computed.rows)
+            volumeAdapter.submit(computed.panel)
+            chapterAdapter.submitList(computed.rows) {
+                if (loaded) chapterAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.ALLOW
+            }
         }
     }
 
@@ -854,6 +944,15 @@ class MangaDetailActivity : FragmentActivity() {
         }
     }
 
+    private fun markRead(chapters: List<Chapter>) {
+        lifecycleScope.launch {
+            val ids = chapters.map { it.id }.toSet()
+            remoteChapters = remoteChapters.map { if (it.id in ids) it.copy(isRead = true) else it }
+            scheduleRenderChapters()
+            container.progress.setRead(mangaId, chapters, isRead = true)
+        }
+    }
+
     private fun setBookmark(ch: Chapter, bookmarked: Boolean) {
         fun show(value: Boolean) {
             remoteChapters = remoteChapters.map { if (it.id == ch.id) it.copy(isBookmarked = value) else it }
@@ -887,17 +986,11 @@ class MangaDetailActivity : FragmentActivity() {
     }
 
     private fun markPreviousRead(ch: Chapter) {
-        lifecycleScope.launch {
-            // Only the unread ones: the rest have nothing to sync.
-            val previous = currentChapterListSnapshot(remoteChapters, localChaptersMap)
-                .filter { it.sourceOrder <= ch.sourceOrder && !it.isRead }
-            val prevIds = previous.map { it.id }.toSet()
-            remoteChapters = remoteChapters.map {
-                if (it.id in prevIds) it.copy(isRead = true) else it
-            }
-            scheduleRenderChapters()
-            container.progress.setRead(mangaId, previous, isRead = true)
-        }
+        // Only the unread ones: the rest have nothing to sync.
+        markRead(
+            currentChapterListSnapshot(remoteChapters, localChaptersMap)
+                .filter { it.sourceOrder <= ch.sourceOrder && !it.isRead },
+        )
     }
 
     private enum class ChapterDownloadState {
@@ -925,6 +1018,7 @@ class MangaDetailActivity : FragmentActivity() {
         val readCount: Int,
         val firstUnread: Chapter?,
         val rows: List<ChapterRowUi>,
+        val panel: VolumePanel?,
     )
 
     private data class HeaderUiState(
@@ -942,6 +1036,8 @@ class MangaDetailActivity : FragmentActivity() {
         val newestFirst: Boolean = true,
         val hideRead: Boolean = false,
         val onlyLocal: Boolean = false,
+        val hasVolumes: Boolean = false,
+        val byVolume: Boolean = false,
         val showFilterInput: Boolean = false,
         val statusText: String? = null,
         val similar: List<UiMangaCard> = emptyList(),
@@ -956,6 +1052,7 @@ class MangaDetailActivity : FragmentActivity() {
         private val onSearchOther: () -> Unit,
         private val onChangeCover: () -> Unit,
         private val onSeeEnding: () -> Unit,
+        private val onShowVolumes: (Boolean) -> Unit,
         private val onToggleSort: () -> Unit,
         private val onToggleHideRead: (Boolean) -> Unit,
         private val onToggleOnlyLocal: (Boolean) -> Unit,
@@ -1008,6 +1105,8 @@ class MangaDetailActivity : FragmentActivity() {
                     descriptionExpanded = !descriptionExpanded
                     b.description.maxLines = if (descriptionExpanded) 100 else 4
                 }
+                b.tabVolumes.setOnClickListener { onShowVolumes(true) }
+                b.tabChapters.setOnClickListener { onShowVolumes(false) }
                 b.btnSort.setOnClickListener { onToggleSort() }
                 b.chipHideRead.setOnCheckedChangeListener { _, checked ->
                     if (!syncingChips) onToggleHideRead(checked)
@@ -1069,6 +1168,9 @@ class MangaDetailActivity : FragmentActivity() {
                 b.similarTitle.visibility = similarVisibility
                 b.rvSimilar.visibility = similarVisibility
 
+                bindTabs(s)
+                b.btnSort.visibility = if (s.byVolume) View.GONE else View.VISIBLE
+                b.chapterChips.visibility = if (s.byVolume) View.GONE else View.VISIBLE
                 b.chapterFilterInput.visibility = if (s.showFilterInput) View.VISIBLE else View.GONE
 
                 if (!s.statusText.isNullOrBlank()) {
@@ -1076,6 +1178,19 @@ class MangaDetailActivity : FragmentActivity() {
                     b.chaptersStatus.text = s.statusText
                 } else {
                     b.chaptersStatus.visibility = View.GONE
+                }
+            }
+
+            private fun bindTabs(s: HeaderUiState) {
+                val ctx = b.root.context
+                b.tabVolumes.visibility = if (s.hasVolumes) View.VISIBLE else View.GONE
+                b.tabChapters.isClickable = s.hasVolumes
+                b.tabChapters.isFocusable = s.hasVolumes
+                listOf(b.tabVolumes to s.byVolume, b.tabChapters to !s.byVolume).forEach { (tab, selected) ->
+                    tab.isSelected = s.hasVolumes && selected
+                    tab.setTextColor(ctx.getColor(if (selected) R.color.text_primary else R.color.text_muted))
+                    // Smaller as a pair, so that both fit on one line of a phone.
+                    tab.textSize = if (s.hasVolumes) 48f else 64f
                 }
             }
         }

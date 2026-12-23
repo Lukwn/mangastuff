@@ -95,12 +95,30 @@
         android:paddingHorizontal="@dimen/gutter_list"
         android:visibility="gone" />
 
-    <TextView
-        style="@style/Title.Page"
+    <!-- With volumes, the two of them are tabs. -->
+    <com.lukwn.lectormanga.ui.widget.FlowGroup
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
-        android:maxLines="1"
-        android:paddingHorizontal="@dimen/gutter"
-        android:text="@string/manga_chapters" />
+        android:paddingHorizontal="@dimen/gutter">
+
+        <TextView
+            android:id="@+id/tab_volumes"
+            style="@style/Title.Page"
+            android:layout_width="wrap_content"
+            android:focusable="true"
+            android:maxLines="1"
+            android:paddingEnd="12dp"
+            android:text="@string/manga_volumes"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tab_chapters"
+            style="@style/Title.Page"
+            android:layout_width="wrap_content"
+            android:maxLines="1"
+            android:text="@string/manga_chapters" />
+    </com.lukwn.lectormanga.ui.widget.FlowGroup>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -122,6 +140,7 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/chapter_chips"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
