@@ -69,7 +69,35 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      # The log needs a session on GitHub; the annotations of the run do not.
+      - name: Say what failed
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, os, re
+          import xml.etree.ElementTree as ET
+
+          def error(title, text):
+              text = text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print(f"::error title={title}::{text}")
+
+          for path in glob.glob("android/app/build/test-results/*/*.xml"):
+              for case in ET.parse(path).iter("testcase"):
+                  for failure in case.findall("failure") + case.findall("error"):
+                      lines = (failure.text or "").splitlines()
+                      ours = [line.strip() for line in lines if "lectormanga" in line][:6]
+                      name = f"{case.get('classname').split('.')[-1]} {case.get('name')}"
+                      error("Test failed", "\n".join([name, *lines[:3], *ours])[:1500])
+
+          log = os.path.join(os.environ["RUNNER_TEMP"], "gradle.log")
+          if os.path.exists(log):
+              reason = re.search(r"\* What went wrong:\n(.*?)\n\n", open(log, encoding="utf-8", errors="replace").read(), re.S)
+              if reason:
+                  error("Build failed", reason.group(1)[:800])
+          PY
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
