@@ -20,6 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
 
 /** What the manga page shows about the chapters the server downloads. */
 @RunWith(RobolectricTestRunner::class)
@@ -141,6 +142,46 @@ class MangaServerDownloadsTest {
         choose("Cancelar la descarga en el servidor")
         waitFor { "Servidor" !in meta(activity, "Dos") }
         assertTrue(suwayomi.serverQueue.isEmpty())
+    }
+
+    private fun description(activity: MangaDetailActivity, name: String): String = rows(activity)
+        .first { it.findViewById<TextView>(R.id.chapter_name).text.toString() == name }
+        .contentDescription.toString()
+
+    @Test
+    fun aChapterIsBookmarkedFromItsOptions() {
+        val library = app.container.db.localLibraryDao()
+        kotlinx.coroutines.runBlocking {
+            library.upsertChapter(
+                com.lukwn.lectormanga.data.db.LocalChapterEntity(
+                    id = 2, mangaId = 1, name = "Dos", cbzUri = "content://none/2", cbzFileName = "2.cbz",
+                    cbzSizeBytes = 1,
+                ),
+            )
+        }
+        fun downloadMarked() = kotlinx.coroutines.runBlocking { library.getChapter(2)!!.isBookmarked }
+        val activity = open()
+        waitFor { "En el servidor" in meta(activity, "Uno") }
+        fun row() = rows(activity).first { it.findViewById<TextView>(R.id.chapter_name).text.toString() == "Dos" }
+        val height = row().height
+
+        assertTrue("Añadir marcador" in options(activity, "Dos"))
+        choose("Añadir marcador")
+        waitFor { suwayomi.chapters.getValue(2).isBookmarked && "Marcador" in description(activity, "Dos") }
+        assertTrue(downloadMarked())
+        assertTrue(row().findViewById<TextView>(R.id.chapter_name).compoundDrawablesRelative[0] != null)
+        assertEquals(height, row().height)
+
+        assertTrue("Quitar marcador" in options(activity, "Dos"))
+        suwayomi.down = true
+        choose("Quitar marcador")
+        waitFor { ShadowToast.getTextOfLatestToast() != null }
+        assertEquals(
+            "No se pudo cambiar el marcador: El servidor ha fallado. Vuelve a probar en unos minutos.",
+            ShadowToast.getTextOfLatestToast(),
+        )
+        waitFor { "Marcador" in description(activity, "Dos") }
+        assertTrue(downloadMarked())
     }
 
     @Test

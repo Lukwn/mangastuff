@@ -56,6 +56,9 @@ interface LocalLibraryDao {
     @Query("UPDATE local_chapters SET lastPageRead = :lastPageRead, isRead = :isRead, isBookmarked = :isBookmarked WHERE id = :chapterId")
     suspend fun setServerState(chapterId: Int, lastPageRead: Int, isRead: Boolean, isBookmarked: Boolean)
 
+    @Query("UPDATE local_chapters SET isBookmarked = :isBookmarked WHERE id = :chapterId")
+    suspend fun setBookmarked(chapterId: Int, isBookmarked: Boolean)
+
     /** The files stay; what was read in them belongs to the account. */
     @Query("UPDATE local_chapters SET lastPageRead = 0, isRead = 0, isBookmarked = 0")
     suspend fun resetReadingState()

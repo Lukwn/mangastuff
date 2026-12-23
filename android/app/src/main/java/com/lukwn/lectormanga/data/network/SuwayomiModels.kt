@@ -117,22 +117,31 @@ data class MangaDetail(
     val lastReadChapter: ChapterRef? = null,
 )
 
+/** What it takes to tell the copies of a chapter apart (see `ui/common/ChapterCopies.kt`). */
+interface NumberedChapter {
+    val id: Int
+    val chapterNumber: Double
+    val sourceOrder: Int
+    val scanlator: String?
+    val isRead: Boolean
+}
+
 @Serializable
 data class Chapter(
-    val id: Int,
+    override val id: Int,
     val mangaId: Int,
     val name: String,
-    val chapterNumber: Double = -1.0,
-    val sourceOrder: Int = 0,
-    val scanlator: String? = null,
+    override val chapterNumber: Double = -1.0,
+    override val sourceOrder: Int = 0,
+    override val scanlator: String? = null,
     val uploadDate: String? = null, // milliseconds
-    val isRead: Boolean = false,
+    override val isRead: Boolean = false,
     val isBookmarked: Boolean = false,
     val isDownloaded: Boolean = false,
     val lastPageRead: Int = 0,
     val lastReadAt: String? = null, // seconds
     val pageCount: Int = -1,
-)
+) : NumberedChapter
 
 @Serializable
 data class ServerDownloadChapter(

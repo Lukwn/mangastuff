@@ -71,6 +71,18 @@ class SeriesEndingTest {
     }
 
     @Test
+    fun `takes the last chapter as read when a copy of it is`() {
+        val chapters = listOf(
+            chapter(1, at(12, 1), id = 1).copy(scanlator = "A"),
+            chapter(2, null, id = 2).copy(scanlator = "A"),
+            chapter(2, null, id = 3).copy(scanlator = "B"),
+        )
+        assertFalse(isSeriesFinished(done, chapters))
+        assertTrue(isSeriesFinished(done, chapters, 2))
+        assertTrue(isSeriesFinished(done, listOf(chapters[0], chapters[1].copy(isRead = true), chapters[2])))
+    }
+
+    @Test
     fun `counts the scanlations of a chapter once`() {
         val chapters = listOf(
             chapter(1, at(12, 1), id = 1),

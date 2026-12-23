@@ -12,6 +12,7 @@ import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.data.network.MangaDetail
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.covers.localesOf
 import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
@@ -84,7 +85,7 @@ class EndingModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                mutable.update { it.copy(error = e.message.orEmpty()) }
+                mutable.update { it.copy(error = e.readable()) }
             }
         }
     }

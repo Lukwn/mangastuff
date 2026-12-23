@@ -1,5 +1,6 @@
 package com.lukwn.lectormanga.ui.reader
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PointF
 import android.graphics.Rect
@@ -13,8 +14,10 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
+import coil.dispose
 import coil.load
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
@@ -24,9 +27,11 @@ import com.lukwn.lectormanga.data.prefs.ReadingDirection
 import com.lukwn.lectormanga.data.prefs.TapZones
 import com.lukwn.lectormanga.databinding.ItemReaderPagedDoubleBinding
 import com.lukwn.lectormanga.databinding.ItemReaderPagedSingleBinding
+import com.lukwn.lectormanga.databinding.PartPageErrorBinding
 import com.lukwn.lectormanga.ui.reader.clipping.ScreenRect
 import com.lukwn.lectormanga.ui.reader.clipping.Size
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -85,14 +90,17 @@ class PagedReaderView @JvmOverloads constructor(
     /** The pages of the spread in view; none on the end panel. */
     fun pagesOnScreen(): List<ReaderPageOnScreen> {
         val source = pageSource ?: return emptyList()
-        val list = pager.getChildAt(0) as RecyclerView
-        val slots = when (val holder = list.findViewHolderForAdapterPosition(pager.currentItem)) {
+        val slots = when (val holder = list().findViewHolderForAdapterPosition(pager.currentItem)) {
             is SingleVH -> holder.slots
             is DoubleVH -> holder.slots
             else -> emptyList()
         }
         return slots.mapNotNull { onScreen(it, source) }
     }
+
+    private fun list() = pager.getChildAt(0) as RecyclerView
+
+    val isOnFirstSpread: Boolean get() = currentSpreadIndex == 0
 
     private fun onScreen(slot: Slot, source: ReaderPageSource): ReaderPageOnScreen? {
         val file = slot.file?.takeIf { it.exists() } ?: return null
@@ -136,16 +144,22 @@ class PagedReaderView @JvmOverloads constructor(
         setBackgroundColor(0xFF000000.toInt())
         pager.offscreenPageLimit = 1
         addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // Regrouping must not animate.
+        list().itemAnimator = null
 
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
+                if (regrouping) return
                 currentSpreadIndex = position
                 notifyCurrentSpread()
                 preloadAroundSpread(position)
             }
 
             override fun onPageScrollStateChanged(state: Int) {
-                if (state != ViewPager2.SCROLL_STATE_IDLE || !end.finished) return
+                if (state != ViewPager2.SCROLL_STATE_IDLE) return
+                // What was measured during the swipe.
+                scheduleRegroup()
+                if (!end.finished) return
                 if (spreads.getOrNull(pager.currentItem)?.isEndPanel != true) return
                 // Not from inside the callback of the scroll.
                 pager.post { finishSeries() }
@@ -234,7 +248,8 @@ class PagedReaderView @JvmOverloads constructor(
         backgroundColor: Int,
     ) {
         val needsRebuild = this.direction != direction || this.pageFit != fit || this.singleCover != singleCover
-        val currentPage = spreads.getOrNull(currentSpreadIndex)?.pageIndices?.firstOrNull() ?: 0
+        // Null on the end panel.
+        val currentPage = spreads.getOrNull(currentSpreadIndex)?.pageIndices?.firstOrNull()
         this.direction = direction
         this.pageFit = fit
         this.singleCover = singleCover
@@ -252,15 +267,18 @@ class PagedReaderView @JvmOverloads constructor(
         }
     }
 
-    private fun rebuildSpreads(targetPage: Int) {
+    private fun buildSpreads(source: ReaderPageSource) = SpreadCalculator.buildSpreads(
+        pageCount = source.pageCount,
+        doublePage = doublePage,
+        singleCover = singleCover,
+        sizes = source.getAllSizes(),
+    )
+
+    /** Shows [targetPage], or the end panel without one. */
+    private fun rebuildSpreads(targetPage: Int?) {
         val source = pageSource ?: return
         val sc = scope ?: return
-        spreads = SpreadCalculator.buildSpreads(
-            pageCount = source.pageCount,
-            doublePage = doublePage,
-            singleCover = singleCover,
-            sizes = source.getAllSizes(),
-        )
+        spreads = buildSpreads(source)
         val pagedAdapter = PagedAdapter(
             spreads = spreads,
             source = source,
@@ -272,16 +290,51 @@ class PagedReaderView @JvmOverloads constructor(
             onNext = { onNextChapter?.invoke() },
             onBack = { onBackToManga?.invoke() },
             onFinish = { onFinish?.invoke() },
-            onSizeMeasured = { /* Keep stable unless user switches spread */ },
+            onSizeMeasured = ::scheduleRegroup,
         )
         this.adapter = pagedAdapter
         pager.adapter = pagedAdapter
 
-        val idx = SpreadCalculator.spreadIndexForPage(spreads, targetPage)
+        val idx = targetPage?.let { SpreadCalculator.spreadIndexForPage(spreads, it) } ?: spreads.lastIndex
         currentSpreadIndex = idx
         pager.setCurrentItem(idx, false)
         notifyCurrentSpread()
         preloadAroundSpread(idx)
+    }
+
+    private var regrouping = false
+    private val regroup = Runnable { regroupSpreads() }
+
+    /** Several pages measured at once regroup only once. */
+    private fun scheduleRegroup() {
+        if (!doublePage) return
+        removeCallbacks(regroup)
+        post(regroup)
+    }
+
+    /** A page that turns out to be wide goes alone; the reader stays on the page being looked at. */
+    private fun regroupSpreads() {
+        val source = pageSource ?: return
+        val adapter = adapter ?: return
+        if (pager.scrollState != ViewPager2.SCROLL_STATE_IDLE) return
+        val grouped = buildSpreads(source)
+        if (grouped == spreads) return
+        val shown = spreads.getOrNull(currentSpreadIndex)
+        val target = if (shown == null || shown.isEndPanel) {
+            grouped.lastIndex
+        } else {
+            SpreadCalculator.spreadIndexForPage(grouped, shown.pageIndices.first())
+        }
+        spreads = grouped
+        // The positions in between are not pages anyone is looking at.
+        regrouping = true
+        adapter.submit(grouped)
+        currentSpreadIndex = target
+        pager.setCurrentItem(target, false)
+        list().scrollToPosition(target)
+        regrouping = false
+        notifyCurrentSpread()
+        preloadAroundSpread(target)
     }
 
     private fun handleTap(x: Float) {
@@ -316,18 +369,44 @@ class PagedReaderView @JvmOverloads constructor(
         val end = (centerPage + preloadAhead).coerceAtMost(source.pageCount - 1)
         for (i in centerPage..end) {
             if (source.getReadyFile(i) == null) {
-                sc.launch { runCatching { source.loadPage(i) } }
+                sc.launch {
+                    try {
+                        source.loadPage(i)
+                        scheduleRegroup()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Shown, with a way to retry, by the page itself.
+                    }
+                }
             }
         }
     }
 
     /** One page of a spread and the views that draw it. */
-    private class Slot(val index: Int, val ssiv: SubsamplingScaleImageView, val fallback: ImageView) {
+    private class Slot(
+        val index: Int,
+        val ssiv: SubsamplingScaleImageView,
+        val fallback: ImageView,
+        val spinner: ProgressBar,
+        val error: PartPageErrorBinding,
+    ) {
         var file: File? = null
+        var job: Job? = null
+        /** Whatever arrives for an older attempt is ignored. */
+        var attempt = 0
+
+        fun release() {
+            attempt++
+            job?.cancel()
+            fallback.dispose()
+            fallback.setImageDrawable(null)
+            ssiv.recycle()
+        }
     }
 
     private class PagedAdapter(
-        private val spreads: List<Spread>,
+        private var spreads: List<Spread>,
         private val source: ReaderPageSource,
         private val scope: CoroutineScope,
         private val direction: ReadingDirection,
@@ -339,6 +418,19 @@ class PagedReaderView @JvmOverloads constructor(
         private val onFinish: () -> Unit,
         private val onSizeMeasured: () -> Unit,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+        /** Spreads that stay the same are not bound again. */
+        fun submit(grouped: List<Spread>) {
+            val old = spreads
+            val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                override fun getOldListSize() = old.size
+                override fun getNewListSize() = grouped.size
+                override fun areItemsTheSame(oldItem: Int, newItem: Int) = old[oldItem] == grouped[newItem]
+                override fun areContentsTheSame(oldItem: Int, newItem: Int) = true
+            })
+            spreads = grouped
+            diff.dispatchUpdatesTo(this)
+        }
 
         override fun getItemCount(): Int = spreads.size
 
@@ -364,7 +456,7 @@ class PagedReaderView @JvmOverloads constructor(
             val spread = spreads[position]
             when (holder) {
                 is SingleVH -> holder.bind(spread.pageIndices.first(), source, scope, fit, onTap, onSizeMeasured)
-                is DoubleVH -> holder.bind(spread.pageIndices, source, scope, direction, fit, onTap)
+                is DoubleVH -> holder.bind(spread.pageIndices, source, scope, direction, fit, onTap, onSizeMeasured)
                 is ChapterEndHolder -> holder.bind(end, onNext, onBack, onFinish)
             }
         }
@@ -386,10 +478,13 @@ class PagedReaderView @JvmOverloads constructor(
     private class SingleVH(
         private val binding: ItemReaderPagedSingleBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
-        private var loadJob: Job? = null
-        private var boundIndex = -1
         var slots: List<Slot> = emptyList()
             private set
+        private var fit = PageFit.FIT_SCREEN
+
+        init {
+            refitOnResize(binding.ssiv) { fit }
+        }
 
         fun bind(
             index: Int,
@@ -400,39 +495,31 @@ class PagedReaderView @JvmOverloads constructor(
             onSizeMeasured: () -> Unit,
         ) {
             recycle()
-            boundIndex = index
-            attachTapDetector(binding.ssiv, binding.root, onTap)
-            val slot = Slot(index, binding.ssiv, binding.fallbackImage)
+            this.fit = fit
+            attachTapDetector(binding.ssiv, binding.root, onTap, consumes = false)
+            attachTapDetector(binding.root, binding.root, onTap, consumes = true)
+            val slot = Slot(index, binding.ssiv, binding.fallbackImage, binding.spinner, binding.pageError)
             slots = listOf(slot)
-            loadJob = loadIntoSlot(
-                slot = slot,
-                source = source,
-                scope = scope,
-                spinner = binding.spinner,
-                fit = fit,
-                isStillBound = { boundIndex == index },
-                onReady = onSizeMeasured,
-            )
+            loadIntoSlot(slot, source, scope, fit, onSizeMeasured)
         }
 
         fun recycle() {
-            loadJob?.cancel()
-            loadJob = null
-            boundIndex = -1
+            slots.forEach { it.release() }
             slots = emptyList()
-            binding.ssiv.recycle()
-            binding.fallbackImage.setImageDrawable(null)
         }
     }
 
     private class DoubleVH(
         private val binding: ItemReaderPagedDoubleBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
-        private var jobLeft: Job? = null
-        private var jobRight: Job? = null
-        private var key = -1
         var slots: List<Slot> = emptyList()
             private set
+        private var fit = PageFit.FIT_SCREEN
+
+        init {
+            refitOnResize(binding.ssivLeft) { fit }
+            refitOnResize(binding.ssivRight) { fit }
+        }
 
         fun bind(
             indices: List<Int>,
@@ -441,50 +528,46 @@ class PagedReaderView @JvmOverloads constructor(
             direction: ReadingDirection,
             fit: PageFit,
             onTap: (Float) -> Unit,
+            onSizeMeasured: () -> Unit,
         ) {
             recycle()
+            this.fit = fit
             val first = indices[0]
             val second = indices[1]
-            key = first * 10000 + second
-            val myKey = key
 
             // In RTL, the first page in reading order sits on the right side.
             val leftIdx = if (direction == ReadingDirection.RTL) second else first
             val rightIdx = if (direction == ReadingDirection.RTL) first else second
 
-            attachTapDetector(binding.ssivLeft, binding.root, onTap)
-            attachTapDetector(binding.ssivRight, binding.root, onTap)
+            attachTapDetector(binding.ssivLeft, binding.root, onTap, consumes = false)
+            attachTapDetector(binding.ssivRight, binding.root, onTap, consumes = false)
+            attachTapDetector(binding.root, binding.root, onTap, consumes = true)
 
-            val left = Slot(leftIdx, binding.ssivLeft, binding.fallbackLeft)
-            val right = Slot(rightIdx, binding.ssivRight, binding.fallbackRight)
+            val left = Slot(leftIdx, binding.ssivLeft, binding.fallbackLeft, binding.spinnerLeft, binding.pageErrorLeft)
+            val right =
+                Slot(rightIdx, binding.ssivRight, binding.fallbackRight, binding.spinnerRight, binding.pageErrorRight)
             slots = listOf(left, right)
-            jobLeft = loadIntoSlot(left, source, scope, binding.spinnerLeft, fit, { key == myKey }) {}
-            jobRight = loadIntoSlot(right, source, scope, binding.spinnerRight, fit, { key == myKey }) {}
+            slots.forEach { loadIntoSlot(it, source, scope, fit, onSizeMeasured) }
         }
 
         fun recycle() {
-            jobLeft?.cancel()
-            jobRight?.cancel()
-            jobLeft = null
-            jobRight = null
-            key = -1
+            slots.forEach { it.release() }
             slots = emptyList()
-            binding.ssivLeft.recycle()
-            binding.ssivRight.recycle()
-            binding.fallbackLeft.setImageDrawable(null)
-            binding.fallbackRight.setImageDrawable(null)
         }
     }
 
     companion object {
-        private fun attachTapDetector(target: View, root: View, onTap: (Float) -> Unit) {
+        /**
+         * The image view takes its own touches when it is on screen; the page around it (loading,
+         * failed or drawn by the plain image view) [consumes] the rest, so no tap counts twice.
+         */
+        @SuppressLint("ClickableViewAccessibility")
+        private fun attachTapDetector(target: View, root: View, onTap: (Float) -> Unit, consumes: Boolean) {
             val detector = GestureDetector(
                 target.context,
                 object : GestureDetector.SimpleOnGestureListener() {
                     override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                        val loc = IntArray(2)
                         val rootLoc = IntArray(2)
-                        target.getLocationOnScreen(loc)
                         root.getLocationOnScreen(rootLoc)
                         onTap(e.rawX - rootLoc[0])
                         return true
@@ -493,7 +576,16 @@ class PagedReaderView @JvmOverloads constructor(
             )
             target.setOnTouchListener { _, event ->
                 detector.onTouchEvent(event)
-                false
+                consumes
+            }
+        }
+
+        /** The image view keeps its scale when the screen turns. */
+        private fun refitOnResize(ssiv: SubsamplingScaleImageView, fit: () -> PageFit) {
+            ssiv.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                val resized = right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
+                if (!resized || !ssiv.isReady) return@addOnLayoutChangeListener
+                if (fit() == PageFit.FIT_SCREEN) ssiv.resetScaleAndCenter() else applyFitScale(ssiv, fit())
             }
         }
 
@@ -501,17 +593,29 @@ class PagedReaderView @JvmOverloads constructor(
             slot: Slot,
             source: ReaderPageSource,
             scope: CoroutineScope,
-            spinner: ProgressBar,
             fit: PageFit,
-            isStillBound: () -> Boolean,
-            onReady: () -> Unit,
-        ): Job {
+            onSizeMeasured: () -> Unit,
+        ) {
             val index = slot.index
             val ssiv = slot.ssiv
             val fallback = slot.fallback
+            val attempt = ++slot.attempt
+            fun isCurrent() = slot.attempt == attempt
+
+            fun fail() {
+                slot.file = null
+                slot.spinner.visibility = View.GONE
+                ssiv.visibility = View.GONE
+                fallback.visibility = View.GONE
+                slot.error.pageErrorText.text = ssiv.context.getString(R.string.reader_page_error, index + 1)
+                slot.error.btnPageRetry.setOnClickListener { loadIntoSlot(slot, source, scope, fit, onSizeMeasured) }
+                slot.error.root.visibility = View.VISIBLE
+            }
+
             ssiv.visibility = View.GONE
             fallback.visibility = View.GONE
-            spinner.visibility = View.VISIBLE
+            slot.error.root.visibility = View.GONE
+            slot.spinner.visibility = View.VISIBLE
             ssiv.isZoomEnabled = true
             ssiv.isPanEnabled = true
             ssiv.maxScale = 5f
@@ -523,31 +627,40 @@ class PagedReaderView @JvmOverloads constructor(
                 },
             )
 
-            return scope.launch {
-                val res = runCatching { source.loadPage(index) }
-                if (!isStillBound()) return@launch
-                res.onSuccess { file ->
-                    slot.file = file
-                    spinner.visibility = View.GONE
-                    ssiv.visibility = View.VISIBLE
-                    ssiv.setOnImageEventListener(object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
-                        override fun onReady() {
-                            if (!isStillBound()) return
-                            applyFitScale(ssiv, fit)
-                            onReady()
-                        }
-
-                        override fun onImageLoadError(e: Exception?) {
-                            if (!isStillBound()) return
-                            ssiv.visibility = View.GONE
-                            fallback.visibility = View.VISIBLE
-                            fallback.load(file)
-                        }
-                    })
-                    ssiv.setImage(ImageSource.uri(Uri.fromFile(file)))
-                }.onFailure {
-                    spinner.visibility = View.GONE
+            slot.job = scope.launch {
+                val file = try {
+                    source.loadPage(index)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (isCurrent()) fail()
+                    return@launch
                 }
+                if (!isCurrent()) return@launch
+                slot.file = file
+                onSizeMeasured()
+                slot.spinner.visibility = View.GONE
+                ssiv.visibility = View.VISIBLE
+                ssiv.setOnImageEventListener(object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
+                    override fun onReady() {
+                        if (isCurrent()) applyFitScale(ssiv, fit)
+                    }
+
+                    override fun onImageLoadError(e: Exception?) {
+                        if (!isCurrent()) return
+                        ssiv.visibility = View.GONE
+                        fallback.visibility = View.VISIBLE
+                        fallback.load(file) {
+                            listener(onError = { _, _ ->
+                                if (isCurrent()) {
+                                    source.forget(index)
+                                    fail()
+                                }
+                            })
+                        }
+                    }
+                })
+                ssiv.setImage(ImageSource.uri(Uri.fromFile(file)))
             }
         }
 

@@ -20,6 +20,7 @@ import com.lukwn.lectormanga.databinding.ItemHistoryMonthBinding
 import com.lukwn.lectormanga.databinding.ItemHistoryRowBinding
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.common.loadCover
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import com.lukwn.lectormanga.ui.widget.ViewAdapter
@@ -203,7 +204,7 @@ class HistoryActivity : FragmentActivity() {
             } catch (e: java.util.concurrent.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (chapters.isEmpty()) showStatus(getString(R.string.history_failed, e.message))
+                if (chapters.isEmpty()) showStatus(getString(R.string.history_failed, e.readable()))
             }
         }
     }

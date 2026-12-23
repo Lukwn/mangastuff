@@ -10,7 +10,7 @@ object ImportMessages {
     fun show(context: Context, result: Result<ImportResult>, quiet: Boolean = false) {
         val text = result.fold(
             onSuccess = { describe(context, it) ?: if (quiet) return else context.getString(R.string.import_nothing) },
-            onFailure = { context.getString(R.string.import_failed, it.message.orEmpty()) },
+            onFailure = { context.getString(R.string.import_failed, it.readable()) },
         )
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     }

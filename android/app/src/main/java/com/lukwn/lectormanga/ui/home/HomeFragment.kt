@@ -254,7 +254,11 @@ class HomeFragment : Fragment() {
             // Replaced by another request, which is now the one that says how it goes.
             ensureActive()
             discoverLoading = false
-            discoverError = failure?.let { "No se pudo cargar AniList: ${it.message?.trimEnd('.')}. Toca para reintentar." }
+            discoverError = failure?.let {
+                // Not our server: its own errors must not be blamed on it.
+                val limited = it.message?.startsWith("AniList ha limitado") == true
+                (if (limited) "${it.message} " else "AniList no responde. ") + "Toca para reintentar."
+            }
             render()
         }
     }

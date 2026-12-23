@@ -18,6 +18,7 @@ import com.lukwn.lectormanga.data.storage.CbzChapter
 import com.lukwn.lectormanga.data.storage.CbzManga
 import com.lukwn.lectormanga.data.storage.CbzMetadata
 import com.lukwn.lectormanga.data.storage.SanitizeFilename
+import com.lukwn.lectormanga.ui.common.readable
 import java.io.IOException
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
@@ -76,7 +77,7 @@ class ChapterDownloadWorker(
                     DownloadTaskEntity.STATUS_FAILED,
                     task.downloadedPages,
                     task.totalPages,
-                    t.message ?: "Error al descargar",
+                    t.readable(),
                 )
             }
         }

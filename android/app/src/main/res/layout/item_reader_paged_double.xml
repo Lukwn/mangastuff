@@ -5,6 +5,7 @@
     android:layoutDirection="ltr"
     android:orientation="horizontal">
 
+    <!-- The padding on the outer side makes the image view align the page to the spine. -->
     <FrameLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
@@ -13,14 +14,15 @@
         <com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
             android:id="@+id/ssiv_left"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:paddingLeft="1px" />
 
         <ImageView
             android:id="@+id/fallback_left"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:contentDescription="@null"
-            android:scaleType="fitEnd"
+            android:scaleType="fitCenter"
             android:visibility="gone" />
 
         <ProgressBar
@@ -28,6 +30,10 @@
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:layout_gravity="center" />
+
+        <include
+            android:id="@+id/page_error_left"
+            layout="@layout/part_page_error" />
     </FrameLayout>
 
     <FrameLayout
@@ -38,14 +44,15 @@
         <com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
             android:id="@+id/ssiv_right"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:paddingRight="1px" />
 
         <ImageView
             android:id="@+id/fallback_right"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:contentDescription="@null"
-            android:scaleType="fitStart"
+            android:scaleType="fitCenter"
             android:visibility="gone" />
 
         <ProgressBar
@@ -53,5 +60,9 @@
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:layout_gravity="center" />
+
+        <include
+            android:id="@+id/page_error_right"
+            layout="@layout/part_page_error" />
     </FrameLayout>
 </LinearLayout>

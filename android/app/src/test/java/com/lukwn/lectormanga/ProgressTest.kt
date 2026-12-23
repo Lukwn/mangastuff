@@ -150,3 +150,14 @@ class ProgressMergeTest {
         assertEquals(0L, ProgressMerge.serverTimeMs(null))
     }
 }
+
+class CopiesProgressTest {
+    private val entry = PendingProgressEntity(1, 1, ProgressMerge.MARK_READ_PAGE, isRead = true, updatedAt = 10_000)
+
+    /** With a page, Suwayomi would put the copy in the history. */
+    @Test
+    fun markingACopyNeverSendsAPage() {
+        assertEquals(ProgressPush(lastPageRead = null, isRead = true), ProgressMerge.pushFor(entry))
+        assertEquals(ReadState(3, true), ProgressMerge.merge(ReadState(3, false), 0, entry))
+    }
+}

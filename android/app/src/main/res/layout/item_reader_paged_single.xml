@@ -21,4 +21,8 @@
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:layout_gravity="center" />
+
+    <include
+        android:id="@+id/page_error"
+        layout="@layout/part_page_error" />
 </FrameLayout>

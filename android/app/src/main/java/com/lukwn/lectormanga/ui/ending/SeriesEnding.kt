@@ -2,6 +2,7 @@ package com.lukwn.lectormanga.ui.ending
 
 import com.lukwn.lectormanga.data.clips.Clip
 import com.lukwn.lectormanga.data.network.Chapter
+import com.lukwn.lectormanga.ui.common.copiesOf
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -51,7 +52,8 @@ private fun distinctChapters(chapters: List<Chapter>, justRead: Int?, nowMs: Lon
 fun isSeriesFinished(status: String?, chapters: List<Chapter>, justRead: Int? = null): Boolean {
     if (status != "COMPLETED" && status != "PUBLISHING_FINISHED") return false
     val last = chapters.maxByOrNull { it.sourceOrder } ?: return false
-    if (!last.isRead && last.id != justRead) return false
+    // Read by any group counts.
+    if ((copiesOf(chapters, last.id) + last).none { it.isRead || it.id == justRead }) return false
     val distinct = distinctChapters(chapters, justRead, 0L)
     return distinct.count { it.read } >= distinct.size * MIN_READ_SHARE
 }

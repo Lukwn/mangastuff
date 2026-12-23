@@ -2,21 +2,28 @@ package com.lukwn.lectormanga.data.download
 
 import com.lukwn.lectormanga.data.db.AppDatabase
 import com.lukwn.lectormanga.data.network.Chapter
+import com.lukwn.lectormanga.data.network.NumberedChapter
 import com.lukwn.lectormanga.data.network.SuwayomiApi
 import com.lukwn.lectormanga.data.prefs.AppPrefs
 import com.lukwn.lectormanga.data.storage.SafStorageManager
+import com.lukwn.lectormanga.ui.common.copiesOf
+import com.lukwn.lectormanga.ui.common.nextChapter
+import com.lukwn.lectormanga.ui.common.previousChapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** The [count] unread chapters that follow [openedId] in reading order. */
+/** The [count] unread chapters the reader would go through after [openedId], one copy of each. */
 fun chaptersAhead(chapters: List<Chapter>, openedId: Int, count: Int): List<Chapter> {
-    val opened = chapters.find { it.id == openedId } ?: return emptyList()
-    return chapters
-        .filter { it.sourceOrder > opened.sourceOrder && !it.isRead }
-        .sortedBy { it.sourceOrder }
-        .take(count)
+    val sorted = chapters.sortedBy { it.sourceOrder }
+    var current = sorted.find { it.id == openedId } ?: return emptyList()
+    val ahead = ArrayList<Chapter>()
+    while (ahead.size < count) {
+        current = nextChapter(sorted, current) ?: break
+        if (!current.isRead) ahead += current
+    }
+    return ahead
 }
 
 /**
@@ -37,7 +44,10 @@ class ReadingDownloads(
         if (count <= 0 || prefs.offlineMode || !safStorage.hasValidDownloadFolder()) return@quietly
         val present = db.localLibraryDao().getChaptersForManga(mangaId).mapTo(HashSet()) { it.id }
         present += db.downloadDao().getActiveChapterIds()
-        val missing = chaptersAhead(chapters, chapterId, count).filter { it.id !in present }
+        // Nor a second copy of one that another group's download already covers.
+        val missing = chaptersAhead(chapters, chapterId, count).filter { chapter ->
+            chapter.id !in present && copiesOf(chapters, chapter.id).none { it.id in present }
+        }
         if (missing.isEmpty()) return@quietly
         val manga = api.manga(mangaId)
         if (!manga.inLibrary) return@quietly
@@ -48,9 +58,10 @@ class ReadingDownloads(
      * Deletes the download of the chapter before the finished one. The finished one stays: it is
      * on screen, and it is the one to go back to.
      */
-    fun onChapterFinished(chapterId: Int, orderedChapterIds: List<Int>): Job = quietly {
+    fun onChapterFinished(chapterId: Int, chapters: List<NumberedChapter>): Job = quietly {
         if (!prefs.deleteReadDownloads) return@quietly
-        val previous = orderedChapterIds.getOrNull(orderedChapterIds.indexOf(chapterId) - 1) ?: return@quietly
+        val finished = chapters.find { it.id == chapterId } ?: return@quietly
+        val previous = previousChapter(chapters, finished)?.id ?: return@quietly
         val local = db.localLibraryDao().getChapter(previous) ?: return@quietly
         // With the microSD out the file would stay, forgotten.
         if (!local.isRead || local.isBookmarked || !safStorage.exists(local.cbzUri)) return@quietly

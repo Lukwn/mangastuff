@@ -1,6 +1,5 @@
 package com.lukwn.lectormanga.ui.reader
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PointF
 import android.graphics.Rect
@@ -13,10 +12,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.ProgressBar
-import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import coil.dispose
 import coil.load
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
@@ -26,6 +24,7 @@ import com.lukwn.lectormanga.databinding.ItemReaderCascadePageBinding
 import com.lukwn.lectormanga.ui.reader.clipping.ScreenRect
 import com.lukwn.lectormanga.ui.reader.clipping.Size
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -116,6 +115,37 @@ class CascadeReaderView @JvmOverloads constructor(
         super.dispatchTouchEvent(event)
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val adapter = adapter
+        // Before the list is laid out again, while the pages are still where they were.
+        if (adapter != null && width > 0 && width != adapter.pageWidth) {
+            resizePages(adapter, width, MeasureSpec.getSize(heightMeasureSpec))
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    /** New heights without loading anything again, keeping what is on the line of the current page. */
+    private fun resizePages(adapter: CascadeAdapter, width: Int, height: Int) {
+        val oldLine = (recycler.height * READING_LINE).toInt()
+        val anchor = (0 until recycler.childCount)
+            .map { recycler.getChildAt(it) }
+            .firstOrNull { recycler.height > 0 && it.top <= oldLine && it.bottom > oldLine }
+        val position = anchor?.let { recycler.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION
+        adapter.pageWidth = width
+        adapter.notifyItemRangeChanged(0, adapter.itemCount, WIDTH_CHANGED)
+        if (anchor == null || position == RecyclerView.NO_POSITION) return
+        val fraction = (oldLine - anchor.top) / anchor.height.toFloat()
+        val source = pageSource ?: return
+        val newHeight = if (position < source.pageCount) {
+            pageHeight(width, source.getCachedSize(position))
+        } else {
+            maxOf(height, anchor.minimumHeight)
+        }
+        val offset = (height * READING_LINE).toInt() - (fraction * newHeight).toInt()
+        layoutManager.scrollToPositionWithOffset(position, offset)
+    }
+
     fun pagesOnScreen(): List<ReaderPageOnScreen> {
         val source = pageSource ?: return emptyList()
         return (0 until recycler.childCount).mapNotNull { i ->
@@ -171,6 +201,7 @@ class CascadeReaderView @JvmOverloads constructor(
             onNext = { onNextChapter?.invoke() },
             onBack = { onBackToManga?.invoke() },
             onFinish = { onFinish?.invoke() },
+            pageWidth = recycler.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels,
         )
         this.adapter = cascadeAdapter
         recycler.adapter = cascadeAdapter
@@ -245,7 +276,7 @@ class CascadeReaderView @JvmOverloads constructor(
         val count = source.pageCount
         if (count <= 0) return
 
-        val lineY = (recycler.height * 0.45f).toInt()
+        val lineY = (recycler.height * READING_LINE).toInt()
         var active = layoutManager.findFirstVisibleItemPosition()
         if (active == RecyclerView.NO_POSITION) return
 
@@ -273,7 +304,15 @@ class CascadeReaderView @JvmOverloads constructor(
         val end = (center + preloadAhead).coerceAtMost(source.pageCount - 1)
         for (i in center..end) {
             if (source.getReadyFile(i) == null) {
-                sc.launch { runCatching { source.loadPage(i) } }
+                sc.launch {
+                    try {
+                        source.loadPage(i)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Shown, with a way to retry, by the page itself.
+                    }
+                }
             }
         }
     }
@@ -285,6 +324,7 @@ class CascadeReaderView @JvmOverloads constructor(
         private val onNext: () -> Unit,
         private val onBack: () -> Unit,
         private val onFinish: () -> Unit,
+        var pageWidth: Int,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         override fun getItemCount(): Int = source.pageCount + 1
@@ -295,7 +335,7 @@ class CascadeReaderView @JvmOverloads constructor(
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val inflater = LayoutInflater.from(parent.context)
             return if (viewType == TYPE_PAGE) {
-                PageVH(ItemReaderCascadePageBinding.inflate(inflater, parent, false))
+                PageVH(ItemReaderCascadePageBinding.inflate(inflater, parent, false)) { pageWidth }
             } else {
                 ChapterEndHolder(parent)
             }
@@ -306,6 +346,14 @@ class CascadeReaderView @JvmOverloads constructor(
                 holder.bind(position, source, scope)
             } else if (holder is ChapterEndHolder) {
                 holder.bind(end, onNext, onBack, onFinish)
+            }
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+            if (holder is PageVH && payloads.isNotEmpty()) {
+                holder.resize(source)
+            } else {
+                super.onBindViewHolder(holder, position, payloads)
             }
         }
 
@@ -321,27 +369,62 @@ class CascadeReaderView @JvmOverloads constructor(
 
     private class PageVH(
         private val binding: ItemReaderCascadePageBinding,
+        private val pageWidth: () -> Int,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var loadJob: Job? = null
         private var boundIndex: Int = -1
         val index: Int get() = boundIndex
+        /** Whatever arrives for an older attempt is ignored. */
+        private var attempt = 0
 
         /** Set once the page has arrived. */
         var file: File? = null
             private set
 
-        @SuppressLint("ClickableViewAccessibility")
+        init {
+            // The image view keeps its scale when its width changes.
+            binding.ssiv.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                if (right - left != oldRight - oldLeft && binding.ssiv.isReady) fillWidth(right - left)
+            }
+        }
+
+        private fun fillWidth(width: Int) {
+            val ssiv = binding.ssiv
+            val sWidth = ssiv.sWidth
+            val sHeight = ssiv.sHeight
+            if (width <= 0 || sWidth <= 0 || sHeight <= 0) return
+            val scale = width.toFloat() / sWidth
+            ssiv.minScale = scale
+            ssiv.maxScale = scale
+            ssiv.setScaleAndCenter(scale, PointF(sWidth / 2f, sHeight / 2f))
+        }
+
+        fun resize(source: ReaderPageSource) {
+            if (boundIndex >= 0) applyHeight(source.getCachedSize(boundIndex))
+        }
+
         fun bind(index: Int, source: ReaderPageSource, scope: CoroutineScope) {
             recycle()
             boundIndex = index
+            val mine = attempt
+            fun isCurrent() = attempt == mine
 
-            val rootWidth = itemView.resources.displayMetrics.widthPixels
-            val knownSize = source.getCachedSize(index)
-            applyAspectHeight(rootWidth, knownSize ?: PageSize(720, 1040))
+            fun fail() {
+                file = null
+                binding.spinner.visibility = View.GONE
+                binding.ssiv.visibility = View.GONE
+                binding.fallbackImage.visibility = View.GONE
+                binding.pageError.pageErrorText.text =
+                    itemView.context.getString(R.string.reader_page_error, index + 1)
+                binding.pageError.btnPageRetry.setOnClickListener { bind(index, source, scope) }
+                binding.pageError.root.visibility = View.VISIBLE
+            }
+
+            applyHeight(source.getCachedSize(index))
 
             binding.ssiv.visibility = View.GONE
             binding.fallbackImage.visibility = View.GONE
-            binding.errorText.visibility = View.GONE
+            binding.pageError.root.visibility = View.GONE
             binding.spinner.visibility = View.VISIBLE
 
             val ssiv = binding.ssiv
@@ -351,49 +434,47 @@ class CascadeReaderView @JvmOverloads constructor(
             ssiv.setMinimumScaleType(SubsamplingScaleImageView.SCALE_TYPE_CUSTOM)
 
             loadJob = scope.launch {
-                val result = runCatching { source.loadPage(index) }
-                if (boundIndex != index) return@launch
-                result.onSuccess { file ->
-                    this@PageVH.file = file
-                    val size = source.getCachedSize(index)
-                    if (size != null) applyAspectHeight(rootWidth, size)
-                    binding.spinner.visibility = View.GONE
-                    ssiv.visibility = View.VISIBLE
-                    ssiv.setOnImageEventListener(object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
-                        override fun onReady() {
-                            if (boundIndex != index) return
-                            val sWidth = ssiv.sWidth
-                            val sHeight = ssiv.sHeight
-                            if (sWidth > 0 && sHeight > 0) {
-                                applyAspectHeight(rootWidth, PageSize(sWidth, sHeight))
-                                val scale = rootWidth.toFloat() / sWidth.toFloat()
-                                ssiv.minScale = scale
-                                ssiv.maxScale = scale
-                                ssiv.setScaleAndCenter(scale, PointF(sWidth / 2f, sHeight / 2f))
-                            }
-                        }
-
-                        override fun onImageLoadError(e: Exception?) {
-                            if (boundIndex != index) return
-                            // Fallback for animated GIFs or unsupported formats.
-                            ssiv.visibility = View.GONE
-                            binding.fallbackImage.visibility = View.VISIBLE
-                            binding.fallbackImage.load(file)
-                        }
-                    })
-                    ssiv.setImage(ImageSource.uri(Uri.fromFile(file)))
-                }.onFailure { err ->
-                    binding.spinner.visibility = View.GONE
-                    binding.errorText.visibility = View.VISIBLE
-                    binding.errorText.text = err.message ?: "Error al cargar página ${index + 1}"
-                    binding.errorText.setOnClickListener { bind(index, source, scope) }
+                val loaded = try {
+                    source.loadPage(index)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (isCurrent()) fail()
+                    return@launch
                 }
+                if (!isCurrent()) return@launch
+                file = loaded
+                source.getCachedSize(index)?.let { applyHeight(it) }
+                binding.spinner.visibility = View.GONE
+                ssiv.visibility = View.VISIBLE
+                ssiv.setOnImageEventListener(object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
+                    override fun onReady() {
+                        if (!isCurrent() || ssiv.sWidth <= 0 || ssiv.sHeight <= 0) return
+                        applyHeight(PageSize(ssiv.sWidth, ssiv.sHeight))
+                        fillWidth(pageWidth())
+                    }
+
+                    override fun onImageLoadError(e: Exception?) {
+                        if (!isCurrent()) return
+                        // Fallback for animated GIFs or unsupported formats.
+                        ssiv.visibility = View.GONE
+                        binding.fallbackImage.visibility = View.VISIBLE
+                        binding.fallbackImage.load(loaded) {
+                            listener(onError = { _, _ ->
+                                if (isCurrent()) {
+                                    source.forget(index)
+                                    fail()
+                                }
+                            })
+                        }
+                    }
+                })
+                ssiv.setImage(ImageSource.uri(Uri.fromFile(loaded)))
             }
         }
 
-        private fun applyAspectHeight(widthPx: Int, size: PageSize) {
-            val aspect = size.height.toFloat() / size.width.toFloat().coerceAtLeast(1f)
-            val targetHeight = (widthPx * aspect).toInt().coerceAtLeast(200)
+        private fun applyHeight(size: PageSize?) {
+            val targetHeight = pageHeight(pageWidth(), size)
             val lp = binding.pageContainer.layoutParams
             if (lp.height != targetHeight) {
                 lp.height = targetHeight
@@ -402,13 +483,26 @@ class CascadeReaderView @JvmOverloads constructor(
         }
 
         fun recycle() {
+            attempt++
             loadJob?.cancel()
             loadJob = null
             boundIndex = -1
             file = null
             binding.ssiv.recycle()
+            binding.fallbackImage.dispose()
             binding.fallbackImage.setImageDrawable(null)
-            binding.errorText.setOnClickListener(null)
+        }
+    }
+
+    private companion object {
+        /** Where the current page is read, as a part of the height. */
+        const val READING_LINE = 0.45f
+        const val WIDTH_CHANGED = "width"
+
+        /** Until a page arrives its size is a guess. */
+        fun pageHeight(width: Int, size: PageSize?): Int {
+            val page = size ?: PageSize(720, 1040)
+            return (width * (page.height.toFloat() / page.width.coerceAtLeast(1))).toInt().coerceAtLeast(200)
         }
     }
 }

@@ -24,6 +24,7 @@ import com.lukwn.lectormanga.ui.auth.LoginActivity
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.ImportMessages
 import com.lukwn.lectormanga.ui.common.UpdateDialogHelper
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
 import java.io.File
 import kotlinx.coroutines.async
@@ -48,7 +49,7 @@ class SettingsFragment : Fragment() {
                 container.libraryImporter.start { ImportMessages.show(appContext, it, quiet = true) }
             }
             .onFailure { err ->
-                Toast.makeText(requireContext(), "Error: ${err.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), "Error: ${err.readable()}", Toast.LENGTH_LONG).show()
             }
     }
 
@@ -246,7 +247,7 @@ class SettingsFragment : Fragment() {
                 }
                 .onFailure { err ->
                     if (_binding != null) {
-                        Toast.makeText(requireContext(), "No se pudo comprobar: ${err.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(requireContext(), "No se pudo comprobar: ${err.readable()}", Toast.LENGTH_LONG).show()
                     }
                 }
             if (_binding != null) {
@@ -300,7 +301,7 @@ class SettingsFragment : Fragment() {
                     change.await().onSuccess {
                         Toast.makeText(requireContext(), "Contraseña actualizada", Toast.LENGTH_SHORT).show()
                     }.onFailure { err ->
-                        Toast.makeText(requireContext(), err.message ?: "Error al cambiar contraseña", Toast.LENGTH_LONG).show()
+                        Toast.makeText(requireContext(), err.readable(), Toast.LENGTH_LONG).show()
                     }
                 }
             }

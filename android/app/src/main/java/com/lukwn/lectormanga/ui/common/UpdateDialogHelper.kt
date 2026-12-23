@@ -125,7 +125,7 @@ object UpdateDialogHelper {
             } catch (err: Throwable) {
                 withContext(Dispatchers.Main) {
                     if (dialog.isShowing) dialog.dismiss()
-                    Toast.makeText(activity, "Error al descargar: ${err.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, "Error al descargar: ${err.readable()}", Toast.LENGTH_LONG).show()
                 }
             }
         }

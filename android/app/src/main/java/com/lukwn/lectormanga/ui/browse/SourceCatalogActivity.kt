@@ -24,6 +24,7 @@ import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
 import com.lukwn.lectormanga.ui.common.onSearch
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.common.setUpCoverGrid
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import kotlinx.coroutines.CancellationException
@@ -151,7 +152,7 @@ class SourceCatalogActivity : FragmentActivity() {
             } catch (err: Exception) {
                 if (items.isEmpty()) {
                     binding.emptyText.visibility = View.VISIBLE
-                    binding.emptyText.text = err.message ?: "Error al cargar la fuente."
+                    binding.emptyText.text = err.readable()
                 }
             }
             binding.progress.visibility = View.GONE

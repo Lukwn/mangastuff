@@ -20,6 +20,7 @@ import com.lukwn.lectormanga.databinding.ItemSourceRowBinding
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.obi
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.widget.ViewAdapter
 import kotlinx.coroutines.launch
 
@@ -84,7 +85,7 @@ class BrowseFragment : Fragment() {
                 .onFailure { error ->
                     if (_binding != null) {
                         header.emptyText.visibility = View.VISIBLE
-                        header.emptyText.text = "No se pudieron cargar las fuentes: ${error.message}"
+                        header.emptyText.text = "No se pudieron cargar las fuentes: ${error.readable()}"
                     }
                 }
             if (_binding != null) binding.swipeRefresh.isRefreshing = false

@@ -48,15 +48,24 @@ class ProgressRepository(
         }
     }
 
-    /** Marks chapters as read / unread, on this device and on the server. */
-    suspend fun setRead(mangaId: Int, chapters: List<Chapter>, isRead: Boolean) {
+    /**
+     * Marks chapters as read / unread, on this device and on the server. With [keepPage] no page
+     * is ever sent for them, not even later: it would put them in the history.
+     */
+    suspend fun setRead(mangaId: Int, chapters: List<Chapter>, isRead: Boolean, keepPage: Boolean = false) {
         if (chapters.isEmpty()) return
         val now = System.currentTimeMillis()
         val entries = chapters.map {
             PendingProgressEntity(
                 chapterId = it.id,
                 mangaId = mangaId,
-                lastPageRead = if (isRead) it.lastPageRead.coerceAtLeast(0) else ProgressMerge.MARK_UNREAD_PAGE,
+                lastPageRead = when {
+                    !isRead -> ProgressMerge.MARK_UNREAD_PAGE
+                    // A page read here and not sent yet still has to arrive.
+                    keepPage -> pendingDao.get(it.id)?.lastPageRead?.takeIf { page -> page >= 0 }
+                        ?: ProgressMerge.MARK_READ_PAGE
+                    else -> it.lastPageRead.coerceAtLeast(0)
+                },
                 isRead = isRead,
                 updatedAt = now,
             )

@@ -19,6 +19,9 @@ object ProgressMerge {
      */
     const val MARK_UNREAD_PAGE = -1
 
+    /** `lastPageRead` of a pending entry that marks as read and leaves the page alone. */
+    const val MARK_READ_PAGE = -2
+
     fun isMarkUnread(entry: PendingProgressEntity): Boolean = entry.lastPageRead == MARK_UNREAD_PAGE
 
     /** Suwayomi's `lastReadAt` is in Unix seconds; 0 when never read. */
@@ -29,6 +32,7 @@ object ProgressMerge {
         pending == null -> server
         serverReadAtMs > pending.updatedAt -> server.copy(isRead = server.isRead || pending.isRead)
         isMarkUnread(pending) -> ReadState(page = 0, isRead = false)
+        pending.lastPageRead == MARK_READ_PAGE -> server.copy(isRead = true)
         else -> ReadState(page = pending.lastPageRead, isRead = server.isRead || pending.isRead)
     }
 
@@ -41,6 +45,7 @@ object ProgressMerge {
 
     fun pushFor(pending: PendingProgressEntity): ProgressPush = when {
         isMarkUnread(pending) -> ProgressPush(lastPageRead = 0, isRead = false)
+        pending.lastPageRead == MARK_READ_PAGE -> ProgressPush(lastPageRead = null, isRead = true)
         else -> ProgressPush(
             lastPageRead = pending.lastPageRead,
             // Never un-read a chapter just by scrolling back.

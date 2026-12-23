@@ -52,6 +52,9 @@ class ReaderPageSource(
     private val pageFiles = ConcurrentHashMap<Int, File>()
     private val pageLocks = ConcurrentHashMap<Int, Mutex>()
 
+    @Volatile
+    private var closed = false
+
     val pageCount: Int
         get() = if (isLocal) zipEntries.size else remoteUrls.size
 
@@ -86,7 +89,15 @@ class ReaderPageSource(
         }
     }
 
+    /** Drops a file that could not be shown, so that the page is fetched again. */
+    fun forget(index: Int) {
+        pageFiles.remove(index)?.delete()
+    }
+
     private fun fetchPage(index: Int): File {
+        if (closed) throw IOException("El capítulo está cerrado.")
+        // The system may have emptied the cache.
+        windowDir.mkdirs()
         val dest = File(windowDir, "p_%03d.img".format(index))
         if (isLocal) {
             val reader = zipReader ?: throw IOException("El archivo .cbz local está cerrado.")
@@ -96,6 +107,11 @@ class ReaderPageSource(
             val url = suwayomiApi.resolveUrl(remoteUrls[index])
                 ?: throw IOException("URL de página inválida.")
             downloadToFile(url, dest)
+        }
+        // Closed while it was on its way: nothing would delete it.
+        if (closed) {
+            windowDir.deleteRecursively()
+            throw IOException("El capítulo está cerrado.")
         }
         measureAndCache(index, dest)
         pageFiles[index] = dest
@@ -150,6 +166,7 @@ class ReaderPageSource(
     }
 
     override fun close() {
+        closed = true
         runCatching { zipReader?.close() }
         zipReader = null
         runCatching { windowDir.deleteRecursively() }

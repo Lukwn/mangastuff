@@ -12,6 +12,7 @@ import com.lukwn.lectormanga.data.prefs.AppPrefs
 import com.lukwn.lectormanga.databinding.ActivityLoginBinding
 import com.lukwn.lectormanga.ui.RootActivity
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.readable
 import kotlinx.coroutines.launch
 
 class LoginActivity : FragmentActivity() {
@@ -77,7 +78,7 @@ class LoginActivity : FragmentActivity() {
                 startActivity(Intent(this@LoginActivity, RootActivity::class.java))
                 finish()
             } catch (t: Throwable) {
-                showError(t.message ?: "No se pudo iniciar sesión.")
+                showError(t.readable())
             } finally {
                 binding.btnLogin.isEnabled = true
                 binding.progress.visibility = View.GONE

@@ -28,6 +28,7 @@ import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.databinding.ActivityClipsBinding
 import com.lukwn.lectormanga.databinding.ItemClipsHeaderBinding
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import com.lukwn.lectormanga.ui.widget.ViewAdapter
@@ -156,7 +157,7 @@ class ClipsActivity : FragmentActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                clipsError = e.message.orEmpty()
+                clipsError = e.readable()
             }
             clipsLoaded = true
             // Read again: something may have been removed while the server answered.
@@ -179,7 +180,7 @@ class ClipsActivity : FragmentActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                bookmarksError = e.message.orEmpty()
+                bookmarksError = e.readable()
             }
             render()
         }
@@ -216,7 +217,7 @@ class ClipsActivity : FragmentActivity() {
             }
         }) { error ->
             if (error != null) {
-                binding.notice.show(getString(R.string.clips_remove_failed, error.message), autoHide = true)
+                binding.notice.show(getString(R.string.clips_remove_failed, error.readable()), autoHide = true)
             }
             reload()
         }
@@ -228,7 +229,7 @@ class ClipsActivity : FragmentActivity() {
         render()
         change({ repository.restore(clip) }) { error ->
             if (error != null) {
-                binding.notice.show(getString(R.string.clips_restore_failed, error.message), autoHide = true)
+                binding.notice.show(getString(R.string.clips_restore_failed, error.readable()), autoHide = true)
             }
             reload()
         }
@@ -250,7 +251,7 @@ class ClipsActivity : FragmentActivity() {
                 confirmed[id] = wanted
             } else {
                 if (latestToggle[id] == turn) mark(id, confirmed.getValue(id))
-                binding.notice.show(getString(R.string.bookmarks_failed, error.message), autoHide = true)
+                binding.notice.show(getString(R.string.bookmarks_failed, error.readable()), autoHide = true)
             }
         }
     }

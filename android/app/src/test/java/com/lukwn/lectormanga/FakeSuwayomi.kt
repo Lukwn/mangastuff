@@ -35,7 +35,11 @@ class FakeSuwayomi {
         var isBookmarked: Boolean = false,
         @Volatile var isDownloaded: Boolean = false,
         val number: Double? = null,
+        val scanlator: String? = null,
     )
+
+    /** The patches of `UpdateChapters`, with the ids they were for. */
+    val chapterPatches = CopyOnWriteArrayList<Pair<List<Int>, JsonObject>>()
 
     class FakeDownload(@Volatile var state: String = "QUEUED", @Volatile var progress: Double = 0.0)
 
@@ -120,6 +124,15 @@ class FakeSuwayomi {
     @Volatile
     var pageImage: ByteArray? = null
 
+    /** Pages, as "chapter/index", that the server fails to send. */
+    val brokenPages = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Pages the server does not answer until the latch is released. */
+    val heldPages = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CountDownLatch>()
+    /** Pictures of their own, by "chapter/index". */
+    val pageImages = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    /** Pages that have been asked for, as "chapter/index". */
+    val pageRequests = CopyOnWriteArrayList<String>()
+
     class FakeClip(val id: String, val fields: JsonObject, val image: String, @Volatile var deleted: Boolean = false)
 
     /** The clippings service, which lives on the same server. */
@@ -148,8 +161,12 @@ class FakeSuwayomi {
         if (down) return MockResponse().setResponseCode(503)
         val path = request.path.orEmpty()
         if (path.startsWith("/page/")) {
+            val page = path.removePrefix("/page/")
+            pageRequests += page
             onPageRequest(path.split('/')[2].toInt())
-            return MockResponse().setBody(Buffer().write(pageImage ?: ByteArray(64) { 7 }))
+            heldPages[page]?.await(20, java.util.concurrent.TimeUnit.SECONDS)
+            if (page in brokenPages) return MockResponse().setResponseCode(500)
+            return MockResponse().setBody(Buffer().write(pageImages[page] ?: pageImage ?: ByteArray(64) { 7 }))
         }
         if (path.startsWith("/thumb/")) return MockResponse().setBody(path)
         if (path.startsWith("/api/clips")) return respondClips(request, path.removePrefix("/api/clips"))
@@ -286,8 +303,10 @@ class FakeSuwayomi {
             "UpdateChapters" -> {
                 val patch = vars.getValue("patch").jsonObject
                 val changed = ids(vars).map { chapters.getValue(it) }
+                chapterPatches += changed.map { it.id } to patch
                 changed.forEach { chapter ->
                     patch["isBookmarked"]?.let { chapter.isBookmarked = it.jsonPrimitive.boolean }
+                    patch["isRead"]?.let { chapter.isRead = it.jsonPrimitive.boolean }
                 }
                 buildJsonObject {
                     put("updateChapters", buildJsonObject { put("chapters", JsonArray(changed.map(::chapterJson))) })
@@ -477,6 +496,7 @@ class FakeSuwayomi {
         put("name", ch.name)
         put("sourceOrder", ch.id)
         ch.number?.let { put("chapterNumber", it) }
+        ch.scanlator?.let { put("scanlator", it) }
         put("lastPageRead", ch.lastPageRead)
         put("isRead", ch.isRead)
         put("isDownloaded", ch.isDownloaded)

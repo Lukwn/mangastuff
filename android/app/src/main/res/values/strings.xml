@@ -9,6 +9,7 @@
 
     <string name="action_back">Atrás</string>
     <string name="action_retry">Reintentar</string>
+    <string name="reader_page_error">No se pudo cargar la página %1$d</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_delete">Eliminar</string>
     <string name="action_save">Guardar</string>
@@ -30,7 +31,7 @@
     <string name="login_error_server">Introduce la URL de tu servidor.</string>
     <string name="login_error_https">La URL debe empezar por https:// para no enviar tu contraseña sin cifrar.</string>
 
-    <string name="offline_banner">Sin conexión · Mostrando contenido descargado</string>
+    <string name="offline_banner">Sin conexión · Solo lo descargado en el dispositivo</string>
     <string name="local_badge">Local</string>
     <string name="online_badge">En línea</string>
 
@@ -150,6 +151,7 @@
     <string name="manga_hide_read">Ocultar leídos</string>
     <string name="manga_filter_chapter">Filtrar capítulo (ej. 120)…</string>
     <string name="manga_next">Siguiente</string>
+    <string name="manga_bookmarked">Marcador</string>
     <string name="manga_queued">En cola</string>
     <string name="manga_only_local">Solo locales</string>
     <string name="manga_download_menu">Descargar</string>
@@ -183,6 +185,7 @@
     <string name="manga_search_other_sources">Buscar en otras fuentes</string>
     <string name="manga_fetching_chapters">Obteniendo capítulos…</string>
     <string name="manga_no_chapters">No hay capítulos disponibles</string>
+    <string name="manga_no_chapters_offline">No tienes capítulos de este manga en el dispositivo. Desliza hacia abajo para reintentarlo.</string>
 
     <string name="downloads_folder_unset">No seleccionada · Elige una carpeta (interna o microSD) para guardar tus capítulos en .cbz</string>
     <string name="downloads_folder_pick">Seleccionar carpeta</string>

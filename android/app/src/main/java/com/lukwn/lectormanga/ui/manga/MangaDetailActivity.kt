@@ -42,6 +42,8 @@ import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.UiMangaCard
+import com.lukwn.lectormanga.ui.common.obi
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.ending.EndingActivity
 import com.lukwn.lectormanga.ui.ending.isSeriesFinished
 import com.lukwn.lectormanga.ui.common.WindowInsetsHelper
@@ -122,7 +124,7 @@ class MangaDetailActivity : FragmentActivity() {
             }
             .onFailure { err ->
                 pendingDownloadChapters = null
-                Toast.makeText(this, "No se pudo guardar la carpeta: ${err.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "No se pudo guardar la carpeta: ${err.readable()}", Toast.LENGTH_LONG).show()
             }
     }
 
@@ -266,6 +268,8 @@ class MangaDetailActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // The connection may be back.
+        if (initialLoadComplete && offlineActive && !container.prefs.offlineMode) loadCacheFirst()
         // Refresh Suwayomi cached chapters quickly after returning from the reader (no source re-scrape).
         if (initialLoadComplete && !offlineActive && !container.prefs.offlineMode) {
             lifecycleScope.launch {
@@ -356,7 +360,7 @@ class MangaDetailActivity : FragmentActivity() {
                 askServerQueue()
             }.onFailure { err ->
                 if (!silent) {
-                    statusMessage = "No se pudo actualizar: ${err.message}"
+                    statusMessage = "No se pudo actualizar: ${err.readable()}"
                     headerAdapter.updateState { it.copy(statusText = statusMessage) }
                 }
             }
@@ -596,7 +600,8 @@ class MangaDetailActivity : FragmentActivity() {
             }
             val effectiveStatus = when {
                 currentStatus != null -> currentStatus
-                computed.rows.isEmpty() && computed.totalCount == 0 -> getString(R.string.manga_no_chapters)
+                computed.rows.isEmpty() && computed.totalCount == 0 ->
+                    getString(if (offlineActive) R.string.manga_no_chapters_offline else R.string.manga_no_chapters)
                 computed.rows.isEmpty() -> "No hay capítulos que coincidan con el filtro."
                 else -> null
             }
@@ -752,7 +757,7 @@ class MangaDetailActivity : FragmentActivity() {
             val message = if (request.accepted > 0) {
                 resources.getQuantityString(R.plurals.manga_server_queued_count, request.accepted, request.accepted)
             } else {
-                getString(R.string.manga_server_failed, request.error?.message.orEmpty())
+                getString(R.string.manga_server_failed, request.error?.readable().orEmpty())
             }
             Toast.makeText(this@MangaDetailActivity, message, Toast.LENGTH_SHORT).show()
             scheduleRenderChapters()
@@ -822,6 +827,10 @@ class MangaDetailActivity : FragmentActivity() {
             (if (isRead) "Marcar como no leído" else "Marcar como leído") to { setRead(ch, !isRead) },
             "Marcar anteriores como leídos" to { markPreviousRead(ch) },
         )
+        if (isOnline() && remoteChapters.isNotEmpty()) {
+            val label = if (ch.isBookmarked) "Quitar marcador" else "Añadir marcador"
+            actions += label to { setBookmark(ch, !ch.isBookmarked) }
+        }
         if (canUseServer()) {
             val download = serverQueue[ch.id]
             if (download?.isActive == true) {
@@ -842,6 +851,38 @@ class MangaDetailActivity : FragmentActivity() {
             }
             scheduleRenderChapters()
             container.progress.setRead(mangaId, listOf(ch), isRead)
+        }
+    }
+
+    private fun setBookmark(ch: Chapter, bookmarked: Boolean) {
+        fun show(value: Boolean) {
+            remoteChapters = remoteChapters.map { if (it.id == ch.id) it.copy(isBookmarked = value) else it }
+            scheduleRenderChapters()
+        }
+        show(bookmarked)
+        val api = container.suwayomiApi
+        val library = container.db.localLibraryDao()
+        // Outside the screen: leaving it must not leave the download unprotected.
+        val request = container.appScope.async {
+            runCatching {
+                // The download first: a bookmarked one is not deleted by reading.
+                library.setBookmarked(ch.id, bookmarked)
+                try {
+                    api.updateChapters(listOf(ch.id), isBookmarked = bookmarked)
+                } catch (e: Exception) {
+                    library.setBookmarked(ch.id, !bookmarked)
+                    throw e
+                }
+            }.exceptionOrNull()
+        }
+        lifecycleScope.launch {
+            val error = request.await() ?: return@launch
+            show(!bookmarked)
+            Toast.makeText(
+                this@MangaDetailActivity,
+                getString(R.string.bookmarks_failed, error.readable()),
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
@@ -1090,6 +1131,18 @@ class MangaDetailActivity : FragmentActivity() {
                 binding.chapterNumber.setTextColor(ink)
                 binding.chapterName.text = row.title
                 binding.chapterName.setTextColor(ink)
+                val bookmarked = row.chapter.isBookmarked
+                // Smaller than the line of the title, so the row keeps its height.
+                val mark = if (bookmarked) {
+                    val size = (BOOKMARK_DP * ctx.resources.displayMetrics.density).toInt()
+                    ctx.getDrawable(R.drawable.ic_bookmark)?.mutate()?.apply {
+                        setTint(if (row.isNext) ink else ctx.obi())
+                        setBounds(0, 0, size, size)
+                    }
+                } else {
+                    null
+                }
+                binding.chapterName.setCompoundDrawablesRelative(mark, null, null, null)
                 binding.chapterMeta.setTextColor(soft)
                 binding.downloadState.setTextColor(ink)
                 val meta = if (row.isNext) {
@@ -1100,7 +1153,9 @@ class MangaDetailActivity : FragmentActivity() {
                 binding.chapterMeta.text = meta
                 binding.chapterMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
                 // The number is apart and means little by itself.
-                binding.root.contentDescription = listOf(row.chapter.name, meta).filter { it.isNotEmpty() }.joinToString()
+                val spoken = if (bookmarked) ctx.getString(R.string.manga_bookmarked) else ""
+                binding.root.contentDescription =
+                    listOf(row.chapter.name, spoken, meta).filter { it.isNotEmpty() }.joinToString()
 
                 val state = when (row.downloadState) {
                     ChapterDownloadState.DOWNLOADING -> if (row.downloadPercent >= 0) "${row.downloadPercent} %" else "…"
@@ -1127,12 +1182,14 @@ class MangaDetailActivity : FragmentActivity() {
         companion object {
             /** «1234», «12.5». */
             private const val LARGE_NUMBER_LENGTH = 4
+            private const val BOOKMARK_DP = 14
 
             private val DIFF = object : DiffUtil.ItemCallback<ChapterRowUi>() {
                 override fun areItemsTheSame(oldItem: ChapterRowUi, newItem: ChapterRowUi): Boolean =
                     oldItem.chapter.id == newItem.chapter.id
 
                 override fun areContentsTheSame(oldItem: ChapterRowUi, newItem: ChapterRowUi): Boolean =
+                    oldItem.chapter.isBookmarked == newItem.chapter.isBookmarked &&
                     oldItem.number == newItem.number &&
                         oldItem.title == newItem.title &&
                         oldItem.metaText == newItem.metaText &&

@@ -29,6 +29,7 @@ import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.ImportMessages
 import com.lukwn.lectormanga.ui.common.loadCover
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.widget.ViewAdapter
 import kotlinx.coroutines.flow.combine
@@ -53,7 +54,7 @@ class DownloadsFragment : Fragment() {
                 scanFolder(quiet = true)
             }
             .onFailure { err ->
-                Toast.makeText(requireContext(), "Error: ${err.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), "Error: ${err.readable()}", Toast.LENGTH_LONG).show()
             }
     }
 

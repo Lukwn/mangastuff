@@ -19,8 +19,14 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private fun chapter(id: Int, isRead: Boolean = false) =
-    Chapter(id = id, mangaId = 1, name = "Cap. $id", sourceOrder = id, isRead = isRead)
+private fun chapter(id: Int, isRead: Boolean = false, number: Double = -1.0, scanlator: String? = null) = Chapter(
+    id = id, mangaId = 1, name = "Cap. $id", sourceOrder = id, isRead = isRead,
+    chapterNumber = number, scanlator = scanlator,
+)
+
+/** 1A 1B 2A 2B 3B 4A 4B. */
+private val copied = listOf(1 to "A", 1 to "B", 2 to "A", 2 to "B", 3 to "B", 4 to "A", 4 to "B")
+    .mapIndexed { index, (number, group) -> chapter(index + 1, number = number.toDouble(), scanlator = group) }
 
 class ChaptersAheadTest {
     /** As the server sends them: last first. */
@@ -32,6 +38,12 @@ class ChaptersAheadTest {
         assertEquals(listOf(2), chaptersAhead(chapters, openedId = 1, count = 1).map { it.id })
         assertEquals(emptyList<Int>(), chaptersAhead(chapters, openedId = 5, count = 3).map { it.id })
         assertEquals(emptyList<Int>(), chaptersAhead(chapters, openedId = 99, count = 3).map { it.id })
+    }
+
+    @Test
+    fun oneCopyOfEachChapterStayingWithTheGroup() {
+        assertEquals(listOf(3, 5, 7), chaptersAhead(copied, openedId = 1, count = 3).map { it.id })
+        assertEquals(listOf(4, 5, 7), chaptersAhead(copied, openedId = 2, count = 3).map { it.id })
     }
 }
 
@@ -106,6 +118,20 @@ class ReadingDownloadsTest {
     }
 
     @Test
+    fun aCopyOfADownloadedChapterIsNotAskedFor() {
+        download(4)
+        runBlocking { reading.onChapterOpened(1, 1, copied).join() }
+        assertEquals(listOf(5), runBlocking { container.db.downloadDao().getActiveChapterIds() })
+    }
+
+    @Test
+    fun finishingDeletesTheChapterBeforeNotTheCopy() {
+        (1..3).forEach { download(it, isRead = true) }
+        runBlocking { reading.onChapterFinished(3, copied).join() }
+        assertEquals(listOf(2, 3), runBlocking { library.getAllChapters().map { it.id }.sorted() })
+    }
+
+    @Test
     fun whatIsAlreadyDownloadedIsNotAskedFor() {
         download(2)
         download(3)
@@ -125,7 +151,7 @@ class ReadingDownloadsTest {
     }
 
     private fun finish(chapterId: Int): List<Int> = runBlocking {
-        reading.onChapterFinished(chapterId, listOf(1, 2, 3, 4)).join()
+        reading.onChapterFinished(chapterId, chapters).join()
         library.getAllChapters().map { it.id }.sorted()
     }
 

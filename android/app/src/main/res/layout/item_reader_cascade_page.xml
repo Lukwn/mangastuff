@@ -24,14 +24,7 @@
         android:layout_height="32dp"
         android:layout_gravity="center" />
 
-    <TextView
-        android:id="@+id/error_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:gravity="center"
-        android:padding="16dp"
-        android:textColor="@color/danger"
-        android:textSize="13sp"
-        android:visibility="gone" />
+    <include
+        android:id="@+id/page_error"
+        layout="@layout/part_page_error" />
 </FrameLayout>

@@ -8,6 +8,7 @@ import com.lukwn.lectormanga.data.clips.Area
 import com.lukwn.lectormanga.data.clips.Clip
 import com.lukwn.lectormanga.data.covers.Volume
 import com.lukwn.lectormanga.data.network.MangaDetail
+import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.reader.clipping.PageRegion
 import com.lukwn.lectormanga.ui.reader.clipping.encodeWebp
 import java.io.File
@@ -79,7 +80,7 @@ class CoverModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                mutable.update { it.copy(mangaError = e.message.orEmpty()) }
+                mutable.update { it.copy(mangaError = e.readable()) }
             }
         }
     }
@@ -177,7 +178,7 @@ class CoverModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                SaveState.Failed(e.message.orEmpty())
+                SaveState.Failed(e.readable())
             }
             mutable.update { it.copy(save = result) }
         }
