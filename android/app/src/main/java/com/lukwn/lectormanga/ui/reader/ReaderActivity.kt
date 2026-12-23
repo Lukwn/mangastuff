@@ -44,6 +44,7 @@ import com.lukwn.lectormanga.ui.common.previousChapter
 import com.lukwn.lectormanga.ui.common.readable
 import com.lukwn.lectormanga.ui.common.unreadLeft
 import com.lukwn.lectormanga.ui.ending.isSeriesFinished
+import com.lukwn.lectormanga.ui.reader.clipping.shown
 import com.lukwn.lectormanga.ui.reader.clipping.ClipOverlay
 import com.lukwn.lectormanga.ui.reader.clipping.Cut
 import com.lukwn.lectormanga.ui.reader.clipping.Point
@@ -433,7 +434,12 @@ class ReaderActivity : FragmentActivity() {
                 val count = loaded.source.pageCount
                 // Going back opens a chapter at its end.
                 val first = if (delta > 0) listOf(0, 1) else listOf(count - 1)
-                first.filter { it < count }.forEach { loaded.source.loadPage(it) }
+                val settings = container.prefs.effectiveReaderSettings(mangaId)
+                val trim = settings.mode != ReaderMode.CASCADE && settings.trimMargins
+                first.filter { it < count }.forEach {
+                    loaded.source.loadPage(it)
+                    if (trim) loaded.source.marginsOf(it)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -540,6 +546,7 @@ class ReaderActivity : FragmentActivity() {
                 direction = settings.direction,
                 fit = settings.fit,
                 singleCover = settings.singleCover,
+                trimMargins = settings.trimMargins,
                 preloadAhead = settings.preloadAhead,
                 tapZones = settings.tapZones,
                 pageTransitions = settings.pageTransitions,
@@ -717,6 +724,7 @@ class ReaderActivity : FragmentActivity() {
                 direction = settings.direction,
                 fit = settings.fit,
                 singleCover = settings.singleCover,
+                trimMargins = settings.trimMargins,
                 preloadAhead = settings.preloadAhead,
                 tapZones = settings.tapZones,
                 pageTransitions = settings.pageTransitions,
@@ -793,7 +801,8 @@ class ReaderActivity : FragmentActivity() {
         if (clipOverlay != null) return false
         val pages = pagesOnScreen()
         val held = pages.any {
-            x >= it.rect.left && x <= it.rect.left + it.rect.width && y >= it.rect.top && y <= it.rect.top + it.rect.height
+            val shown = it.shown
+            x >= shown.left && x <= shown.left + shown.width && y >= shown.top && y <= shown.top + shown.height
         }
         if (held) openClip(pages, Point(x, y))
         return held

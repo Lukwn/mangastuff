@@ -15,6 +15,7 @@ import com.lukwn.lectormanga.data.prefs.ReadingDirection
 import com.lukwn.lectormanga.data.prefs.ScreenOrientationLock
 import com.lukwn.lectormanga.data.prefs.TapZones
 import com.lukwn.lectormanga.databinding.SheetReaderSettingsBinding
+import com.lukwn.lectormanga.ui.cast.CastSheet
 import com.lukwn.lectormanga.ui.widget.SheetFragment
 
 class ReaderSettingsSheet : SheetFragment() {
@@ -76,6 +77,18 @@ class ReaderSettingsSheet : SheetFragment() {
         binding.switchSingleCover.setOnCheckedChangeListener { _, isChecked ->
             if (isRefreshing) return@setOnCheckedChangeListener
             updateScoped(prefs) { cur -> cur.copy(singleCover = isChecked) }
+        }
+
+        binding.switchTrimMargins.setOnCheckedChangeListener { _, isChecked ->
+            if (isRefreshing) return@setOnCheckedChangeListener
+            updateScoped(prefs) { cur -> cur.copy(trimMargins = isChecked) }
+        }
+
+        binding.btnCast.visibility = if (mangaId > 0) View.VISIBLE else View.GONE
+        binding.btnCast.setOnClickListener {
+            // Over the reader, not over this sheet.
+            CastSheet.show(parentFragmentManager, mangaId)
+            dismiss()
         }
 
         binding.bgGroup.onChecked = { id ->
@@ -209,6 +222,7 @@ class ReaderSettingsSheet : SheetFragment() {
                 },
             )
             binding.switchSingleCover.isChecked = eff.singleCover
+            binding.switchTrimMargins.isChecked = eff.trimMargins
 
             binding.bgGroup.check(
                 when (state.background) {
@@ -273,6 +287,7 @@ class ReaderSettingsSheet : SheetFragment() {
                     direction = state.defaults.direction,
                     fit = state.defaults.fit,
                     singleCover = state.defaults.singleCover,
+                    trimMargins = state.defaults.trimMargins,
                 ),
             )
             prefs.readerSettings = state.copy(
@@ -281,6 +296,7 @@ class ReaderSettingsSheet : SheetFragment() {
                     direction = updated.direction ?: state.defaults.direction,
                     fit = updated.fit ?: state.defaults.fit,
                     singleCover = updated.singleCover ?: state.defaults.singleCover,
+                    trimMargins = updated.trimMargins ?: state.defaults.trimMargins,
                 ),
             )
         }

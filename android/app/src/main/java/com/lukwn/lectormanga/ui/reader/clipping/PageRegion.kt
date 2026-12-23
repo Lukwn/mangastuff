@@ -24,6 +24,9 @@ class PageRegion private constructor(
     val height: Int,
 ) : Closeable {
 
+    /** Whether a part can be decoded on its own. */
+    val tiles: Boolean get() = decoder != null
+
     /** Only [area] of the page, scaled down (never up) to fit the limits. Never more than that in memory. */
     fun decode(area: Area, maxWidth: Int, maxHeight: Int, maxPixels: Int = Int.MAX_VALUE): Bitmap {
         val left = (area.x * width).roundToInt().coerceIn(0, width - 1)

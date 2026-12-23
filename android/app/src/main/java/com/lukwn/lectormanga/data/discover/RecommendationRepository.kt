@@ -4,6 +4,7 @@ import android.util.Log
 import com.lukwn.lectormanga.data.network.AniListApi
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaCard
+import com.lukwn.lectormanga.data.network.MediaExtras
 import com.lukwn.lectormanga.data.network.MetaEntry
 import com.lukwn.lectormanga.data.network.SuwayomiApi
 import java.io.File
@@ -149,10 +150,10 @@ class RecommendationRepository(
         }
     }
 
-    /** What AniList readers recommend after a manga; empty if it is not on AniList. */
-    suspend fun similarTo(mangaId: Int, title: String, meta: List<MetaEntry>): List<DiscoverMedia> {
-        val mediaId = aniListId(mangaId, title, meta) ?: return emptyList()
-        return aniList.fetchRecommendations(mediaId)
+    /** What is recommended after a manga and what it is related to; empty if it is not on AniList. */
+    suspend fun relatedTo(mangaId: Int, title: String, meta: List<MetaEntry>): MediaExtras {
+        val mediaId = aniListId(mangaId, title, meta) ?: return MediaExtras()
+        return aniList.fetchRelated(mediaId)
     }
 
     /** For every device. Failing only means matching the titles again. */

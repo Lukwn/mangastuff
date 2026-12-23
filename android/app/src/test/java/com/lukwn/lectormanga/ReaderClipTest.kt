@@ -21,6 +21,7 @@ import com.lukwn.lectormanga.ui.reader.CascadeReaderView
 import com.lukwn.lectormanga.ui.reader.PagedReaderView
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import com.lukwn.lectormanga.ui.reader.clipping.ClipOverlay
+import com.lukwn.lectormanga.ui.reader.clipping.shown
 import java.io.ByteArrayOutputStream
 import java.time.Duration
 import kotlinx.serialization.json.int
@@ -207,6 +208,52 @@ class ReaderClipTest {
         activity.onBackPressedDispatcher.onBackPressed()
         assertNull(activity.overlay())
         assertTrue(!activity.isFinishing)
+    }
+
+    // The image view does not finish decoding on the simulated Android 8.
+    @Config(sdk = [34])
+    @Test
+    fun aTrimmedPageIsClippedInFractionsOfTheWholePage() {
+        val settings = app.container.prefs.readerSettings
+        app.container.prefs.readerSettings = settings.copy(
+            mangaOverrides = mapOf(1 to MangaReaderOverride(mode = ReaderMode.SINGLE_PAGE)),
+        )
+        val activity = open()
+        val reader = activity.reader() as PagedReaderView
+        val canvas = Canvas(Bitmap.createBitmap(reader.width, reader.height, Bitmap.Config.ARGB_8888))
+        fun picture() = reader.all().filterIsInstance<SubsamplingScaleImageView>().firstOrNull { it.isReady }
+        waitFor("the picture") {
+            reader.draw(canvas)
+            picture() != null
+        }
+        // 5 % of paper at the sides and 3.3 % above and below, less the hair.
+        val trimmed = picture()!!
+        assertEquals(600 - 2 * 26, trimmed.sWidth)
+        assertEquals(900 - 2 * 25, trimmed.sHeight)
+        val page = reader.pagesOnScreen().single()
+        assertEquals(600f, page.natural.width)
+        assertEquals(26f / 600, page.trim.x, 0.001f)
+        assertEquals(page.rect.width * page.trim.width, page.shown.width, 0.5f)
+
+        activity.findViewById<View>(R.id.btn_cut).performClick()
+        val overlay = activity.overlay()!!
+        waitFor("the copy") { overlay.alpha == 1f }
+        overlay.findViewById<View>(R.id.btn_clip_whole).performClick()
+        overlay.findViewById<View>(R.id.btn_clip_save).performClick()
+        waitFor("the upload") { suwayomi.clips.isNotEmpty() }
+        val area = suwayomi.clips.values.single().fields.getValue("area").jsonObject
+        assertEquals(26f / 600, area.getValue("x").jsonPrimitive.content.toFloat(), 0.001f)
+        assertEquals(850f / 900, area.getValue("height").jsonPrimitive.content.toFloat(), 0.001f)
+
+        // Turning it off shows the whole page, without moving.
+        app.container.prefs.readerSettings = app.container.prefs.readerSettings.copy(
+            mangaOverrides = mapOf(1 to MangaReaderOverride(mode = ReaderMode.SINGLE_PAGE, trimMargins = false)),
+        )
+        activity.javaClass.getDeclaredMethod("onSettingsChanged").apply { isAccessible = true }.invoke(activity)
+        waitFor("the whole page") {
+            reader.draw(canvas)
+            picture()?.sWidth == 600
+        }
     }
 
     // The image view does not finish decoding on the simulated Android 8.

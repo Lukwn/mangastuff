@@ -8,6 +8,8 @@ import com.lukwn.lectormanga.data.clips.Clip
 import com.lukwn.lectormanga.data.covers.Volume
 import com.lukwn.lectormanga.data.covers.cover
 import com.lukwn.lectormanga.data.discover.LibraryIndex
+import com.lukwn.lectormanga.data.discover.StoryKind
+import com.lukwn.lectormanga.data.discover.storyOf
 import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.network.DiscoverMedia
 import com.lukwn.lectormanga.data.network.MangaCard
@@ -33,8 +35,8 @@ private const val SMALL_PICKS = 4
 /** What goes on top: [path] as the server gives it, of a volume or of the manga itself. */
 data class Art(val path: String?, val fromVolume: Boolean)
 
-/** [manga] is set when it is already in the library (and not started). */
-data class Pick(val media: DiscoverMedia, val manga: MangaCard?)
+/** [manga] is set when it is already in the library (and not started); [continues] for a sequel. */
+data class Pick(val media: DiscoverMedia, val manga: MangaCard?, val continues: Boolean = false)
 
 data class Picks(val big: Pick?, val rest: List<Pick>)
 
@@ -134,29 +136,34 @@ class EndingModel : ViewModel() {
         }
     }
 
-    /** What AniList readers recommend, without what is hidden or already begun. */
+    /** A sequel if there is one, and what AniList readers recommend; nothing hidden or already begun. */
     private suspend fun loadPicks(manga: MangaDetail) {
         val recommendations = container.recommendations
         // Without the list, nothing is hidden.
         if (!recommendations.hiddenLoaded) orNull { recommendations.refreshHidden() }
         val found = orNull {
-            val similar = recommendations.similarTo(manga.id, manga.title, manga.meta)
-            if (similar.isEmpty()) return@orNull null
-            similar to LibraryIndex(container.suwayomiApi.libraryMangas(), System.currentTimeMillis() / 1000L)
+            val extras = recommendations.relatedTo(manga.id, manga.title, manga.meta)
+            if (extras.recommendations.isEmpty() && extras.relations.isEmpty()) return@orNull null
+            extras to LibraryIndex(container.suwayomiApi.libraryMangas(), System.currentTimeMillis() / 1000L)
         }
         if (found == null) {
             mutable.update { it.copy(picks = Picks(null, emptyList())) }
             return
         }
-        val (similar, library) = found
+        val (extras, library) = found
+        val sequels = storyOf(extras.relations) { library.contains(it) }
+            .firstOrNull { it.kind == StoryKind.SEQUEL }?.media.orEmpty()
         recommendations.hidden.collect { hidden ->
-            val picks = similar.mapNotNull { media ->
+            fun pick(media: DiscoverMedia): Pick? {
                 val owned = library.matching(media)
                 val started = owned != null && (owned.lastReadAt() > 0 || owned.latestReadChapter != null)
-                if (media.id in hidden || started || owned?.id == manga.id) null else Pick(media, owned)
+                return if (media.id in hidden || started || owned?.id == manga.id) null else Pick(media, owned)
             }
-            val big = picks.take(BIG_CANDIDATES).firstOrNull { it.manga != null } ?: picks.firstOrNull()
-            mutable.update { state -> state.copy(picks = Picks(big, picks.filter { it !== big }.take(SMALL_PICKS))) }
+            val picks = extras.recommendations.mapNotNull(::pick)
+            val sequel = sequels.firstNotNullOfOrNull(::pick)?.copy(continues = true)
+            val big = sequel ?: picks.take(BIG_CANDIDATES).firstOrNull { it.manga != null } ?: picks.firstOrNull()
+            val rest = picks.filter { it.media.id != big?.media?.id }.take(SMALL_PICKS)
+            mutable.update { state -> state.copy(picks = Picks(big, rest)) }
         }
     }
 

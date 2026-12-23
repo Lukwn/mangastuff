@@ -8,6 +8,13 @@
         android:id="@+id/headline"
         layout="@layout/part_manga_headline" />
 
+    <LinearLayout
+        android:id="@+id/story"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/offline_banner"
         style="@style/Text"
@@ -67,6 +74,12 @@
             android:id="@+id/btn_ending"
             style="@style/Button.Text"
             android:text="@string/ending_see_page"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btn_cast"
+            style="@style/Button.Text"
+            android:text="@string/cast"
             android:visibility="gone" />
 
         <Button

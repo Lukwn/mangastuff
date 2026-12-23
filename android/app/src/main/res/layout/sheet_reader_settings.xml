@@ -113,6 +113,17 @@
             android:layout_marginTop="10dp"
             android:text="@string/reader_single_cover" />
 
+        <Switch
+            android:id="@+id/switch_trim_margins"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/reader_trim_margins" />
+
+        <TextView
+            style="@style/Text"
+            android:text="@string/reader_trim_margins_detail"
+            android:textColor="@color/text_muted" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
@@ -279,6 +290,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/reader_invert_volume_keys" />
+
+        <Button
+            android:id="@+id/btn_cast"
+            style="@style/Button"
+            android:layout_width="match_parent"
+            android:layout_marginTop="12dp"
+            android:text="@string/cast" />
 
         <Button
             android:id="@+id/btn_reset_manga"

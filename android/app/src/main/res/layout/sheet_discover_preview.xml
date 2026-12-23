@@ -69,6 +69,14 @@
             android:paddingHorizontal="@dimen/gutter"
             android:paddingTop="16dp" />
 
+        <LinearLayout
+            android:id="@+id/story"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/similar_title"
             style="@style/Title.Section"

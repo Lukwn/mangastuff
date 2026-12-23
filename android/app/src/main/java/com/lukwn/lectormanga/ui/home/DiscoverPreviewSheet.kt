@@ -6,10 +6,14 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
+import com.lukwn.lectormanga.AppContainer
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.discover.DiscoverGenres
+import com.lukwn.lectormanga.data.discover.LibraryIndex
+import com.lukwn.lectormanga.data.discover.storyOf
 import com.lukwn.lectormanga.data.network.DiscoverMedia
+import com.lukwn.lectormanga.data.network.RelationEdge
 import com.lukwn.lectormanga.databinding.SheetDiscoverPreviewBinding
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.common.FormatUtils
@@ -17,6 +21,7 @@ import com.lukwn.lectormanga.ui.common.MangaCardAdapter
 import com.lukwn.lectormanga.ui.common.setUpCoverRow
 import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.widget.SheetFragment
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class DiscoverPreviewSheet : SheetFragment() {
@@ -78,8 +83,16 @@ class DiscoverPreviewSheet : SheetFragment() {
         }
 
         lifecycleScope.launch {
-            val recs = container.aniListApi.fetchRecommendations(media.id)
-                .filter { it.id !in container.recommendations.hidden.value }
+            // Extras both: after failing there is nothing to show.
+            val extras = try {
+                container.aniListApi.fetchRelated(media.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            showRelations(container, extras.relations)
+            val recs = extras.recommendations.filter { it.id !in container.recommendations.hidden.value }
             if (_binding == null || recs.isEmpty()) return@launch
             val recById = recs.associateBy { it.id.toString() }
             binding.similarTitle.visibility = View.VISIBLE
@@ -92,6 +105,23 @@ class DiscoverPreviewSheet : SheetFragment() {
             }
             binding.rvSimilar.adapter = adapter
             adapter.submitList(recs.map { it.toUiCard() })
+        }
+    }
+
+    private suspend fun showRelations(container: AppContainer, relations: List<RelationEdge>) {
+        if (relations.isEmpty()) return
+        // For the titles of what is owned; without it, AniList's.
+        val library = try {
+            LibraryIndex(container.suwayomiApi.libraryMangas(), System.currentTimeMillis() / 1000L)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        val rows = storyRows(storyOf(relations) { library?.contains(it) == true }, library)
+        _binding?.story?.showStory(rows) { link ->
+            dismiss()
+            onOpenSimilar(link.media)
         }
     }
 

@@ -18,13 +18,19 @@ const val STAGE_SIDE_PADDING_DP = 8
 
 /** A page on screen, as the reading view draws it. */
 interface SourcePage {
-    /** Where the picture itself is (not its letterbox). */
+    /** Where the whole picture is (not its letterbox), also the margins that are trimmed off. */
     val rect: ScreenRect
     val natural: Size
 
     /** Scrolled continuously: a tall one stays where it is. */
     val cascade: Boolean
+
+    /** The part of the page that is shown. */
+    val trim: Area get() = WHOLE_PAGE
 }
+
+/** Where the shown part of a page is on screen. */
+val SourcePage.shown: ScreenRect get() = if (trim == WHOLE_PAGE) rect else rect.part(trim)
 
 data class Placement<T : SourcePage>(
     val page: T,
@@ -64,8 +70,8 @@ fun <T : SourcePage> placePages(
     padding: Float,
     sidePadding: Float,
 ): List<Placement<T>> {
-    val visible = pages.filter { visibleSurface(it.rect, viewport) > 0 }
-    val main = visible.sortedByDescending { visibleSurface(it.rect, viewport) }.firstOrNull() ?: return emptyList()
+    val visible = pages.filter { visibleSurface(it.shown, viewport) > 0 }
+    val main = visible.sortedByDescending { visibleSurface(it.shown, viewport) }.firstOrNull() ?: return emptyList()
 
     if (isStrip(main)) {
         return visible.map {
@@ -80,10 +86,10 @@ fun <T : SourcePage> placePages(
     }
 
     val chosen = if (main.cascade) listOf(main) else visible
-    val left = chosen.minOf { it.rect.left }
-    val top = chosen.minOf { it.rect.top }
-    val width = chosen.maxOf { it.rect.left + it.rect.width } - left
-    val height = chosen.maxOf { it.rect.top + it.rect.height } - top
+    val left = chosen.minOf { it.shown.left }
+    val top = chosen.minOf { it.shown.top }
+    val width = chosen.maxOf { it.shown.left + it.shown.width } - left
+    val height = chosen.maxOf { it.shown.top + it.shown.height } - top
     val scale = minOf(1f, (stage.width - 2 * sidePadding) / width, (stage.height - 2 * padding) / height)
     val x = stage.left + (stage.width - width * scale) / 2
     val y = stage.top + (stage.height - height * scale) / 2
@@ -96,8 +102,8 @@ fun <T : SourcePage> placePages(
                 width = it.rect.width * scale,
                 height = it.rect.height * scale,
             ),
-            bounds = WHOLE_PAGE,
-            whole = WHOLE_PAGE,
+            bounds = it.trim,
+            whole = it.trim,
             strip = false,
         )
     }

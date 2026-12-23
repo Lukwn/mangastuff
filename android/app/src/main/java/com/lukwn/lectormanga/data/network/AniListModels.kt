@@ -94,3 +94,14 @@ data class Staff(
 data class StaffWorkEdge(val staffRole: String? = null, val node: DiscoverMedia)
 
 data class StaffPage(val staff: Staff, val works: List<StaffWorkEdge>)
+
+/** A manga related to another, and how (`relationType` of AniList). */
+@Serializable
+data class RelationEdge(val relationType: String? = null, val node: DiscoverMedia? = null)
+
+data class MediaExtras(
+    val recommendations: List<DiscoverMedia> = emptyList(),
+    val relations: List<RelationEdge> = emptyList(),
+)
+
+data class CastMember(val id: Int, val role: String?, val name: StaffName, val imageUrl: String?)

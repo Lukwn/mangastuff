@@ -9,6 +9,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +40,15 @@ class ReaderSettingsTest {
         assertEquals(0, decoded.cascadeGapDp)
         assertEquals(ScreenOrientationLock.AUTO, decoded.orientationLock)
         assertFalse(decoded.invertVolumeKeys)
+        assertTrue(decoded.defaults.trimMargins)
+    }
+
+    @Test
+    fun anOverrideSavedBeforeTrimmingLeavesItToTheDefaults() {
+        val saved = """{"mangaOverrides": {"3": {"mode": "SINGLE_PAGE"}}}"""
+        val decoded = json.decodeFromString<ReaderSettingsState>(saved)
+        assertNull(decoded.mangaOverrides.getValue(3).trimMargins)
+        assertTrue(decoded.defaults.trimMargins)
     }
 
     @Test

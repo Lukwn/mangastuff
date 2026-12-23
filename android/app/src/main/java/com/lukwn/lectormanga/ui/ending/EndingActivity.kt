@@ -344,7 +344,14 @@ class EndingActivity : FragmentActivity() {
         b.bigCover.updateLayoutParams { width = minOf((available * 0.42f).roundToInt(), dp(230)) }
         b.bigCover.loadCover(null, coverFor(big))
         b.bigTitle.text = titleOf(big)
-        b.bigReason.setText(if (owned != null) R.string.ending_next_owned else R.string.ending_next_new)
+        b.bigReason.setText(
+            when {
+                big.continues && owned != null -> R.string.ending_next_continues_owned
+                big.continues -> R.string.ending_next_continues
+                owned != null -> R.string.ending_next_owned
+                else -> R.string.ending_next_new
+            },
+        )
         b.btnBig.setText(if (owned != null) R.string.ending_start else R.string.ending_more)
         b.btnBig.setOnClickListener {
             if (owned == null) return@setOnClickListener preview(big)

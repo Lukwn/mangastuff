@@ -301,6 +301,8 @@
     <string name="reader_fit_width">Ancho</string>
     <string name="reader_fit_height">Alto</string>
     <string name="reader_single_cover">Portada sola</string>
+    <string name="reader_trim_margins">Recortar márgenes</string>
+    <string name="reader_trim_margins_detail">Quita el borde blanco o negro de las páginas escaneadas.</string>
     <string name="reader_preload">Páginas precargadas</string>
     <string name="reader_tap_zones">Zonas táctiles</string>
     <string name="reader_keep_screen_on">Mantener pantalla encendida</string>
@@ -400,6 +402,8 @@
     <string name="ending_next">Y ahora</string>
     <string name="ending_next_owned">Lo recomiendan los lectores de este, y ya lo tienes en tu biblioteca sin empezar.</string>
     <string name="ending_next_new">Lo recomiendan los lectores de este.</string>
+    <string name="ending_next_continues">La historia sigue aquí.</string>
+    <string name="ending_next_continues_owned">La historia sigue aquí, y ya lo tienes en tu biblioteca sin empezar.</string>
     <string name="ending_start">Empezar a leer</string>
     <string name="ending_more">Ver más</string>
     <string name="ending_reread">Releer desde el principio</string>
@@ -422,4 +426,25 @@
     <string name="author_unknown">AniList no tiene fichado a este autor.</string>
     <string name="author_no_works">AniList no tiene obras suyas que enseñar.</string>
     <string name="author_search">Buscar «%1$s» en las fuentes</string>
+
+    <!-- The story goes on -->
+    <plurals name="story_prequel">
+        <item quantity="one">Precuela</item>
+        <item quantity="other">Precuelas</item>
+    </plurals>
+    <plurals name="story_sequel">
+        <item quantity="one">Secuela</item>
+        <item quantity="other">Secuelas</item>
+    </plurals>
+    <plurals name="story_parent">
+        <item quantity="one">Serie principal</item>
+        <item quantity="other">Series principales</item>
+    </plurals>
+
+    <!-- Cast -->
+    <string name="cast">Reparto</string>
+    <string name="cast_main">Protagonistas</string>
+    <string name="cast_supporting">Secundarios</string>
+    <string name="cast_empty">AniList no tiene el reparto de este manga.</string>
+    <string name="cast_failed">No se pudo cargar el reparto. %1$s</string>
 </resources>

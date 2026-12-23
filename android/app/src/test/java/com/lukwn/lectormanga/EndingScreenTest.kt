@@ -62,6 +62,9 @@ class EndingScreenTest {
     /** Titles recommended after the manga. */
     @Volatile
     private var recommended = emptyList<String>()
+    /** Titles of the sequels of the manga. */
+    @Volatile
+    private var sequels = emptyList<String>()
 
     @Before
     fun setUp() {
@@ -93,7 +96,12 @@ class EndingScreenTest {
                 val nodes = recommended.mapIndexed { i, title ->
                     """{"mediaRecommendation":{"id":${100 + i},"type":"MANGA","title":{"english":"$title"}}}"""
                 }.joinToString(",")
-                return MockResponse().setBody("""{"data":{"media":{"recommendations":{"nodes":[$nodes]}}}}""")
+                val edges = sequels.mapIndexed { i, title ->
+                    """{"relationType":"SEQUEL","node":{"id":${200 + i},"type":"MANGA","title":{"english":"$title"}}}"""
+                }.joinToString(",")
+                return MockResponse().setBody(
+                    """{"data":{"media":{"recommendations":{"nodes":[$nodes]},"relations":{"edges":[$edges]}}}}""",
+                )
             }
         }
         aniList.start()
@@ -236,6 +244,31 @@ class EndingScreenTest {
         activity.button("Ver más").performClick()
         idle()
         assertNotNull(activity.supportFragmentManager.findFragmentByTag("discover_preview"))
+    }
+
+    @Test
+    fun `a sequel goes ahead of the recommendations`() {
+        library()
+        sequels = listOf("Started", "Sequel")
+        recommended = listOf("Monster", "Other")
+        val activity = open().get()
+        waitFor { activity.has("Y ahora") }
+        assertTrue(activity.has("La historia sigue aquí."))
+        assertTrue(activity.has("Sequel"))
+        assertTrue(!activity.has("Started"))
+        assertTrue(activity.has("Monster"))
+        assertTrue(activity.has("Other"))
+    }
+
+    @Test
+    fun `an owned sequel is enough for the section, and can be started`() {
+        library()
+        sequels = listOf("Monster")
+        val activity = open().get()
+        waitFor { activity.has("Y ahora") }
+        assertTrue(activity.has("La historia sigue aquí, y ya lo tienes en tu biblioteca sin empezar."))
+        activity.button("Empezar a leer").performClick()
+        assertEquals(ReaderActivity::class.java.name, shadowOf(activity).nextStartedActivity.component!!.className)
     }
 
     @Test

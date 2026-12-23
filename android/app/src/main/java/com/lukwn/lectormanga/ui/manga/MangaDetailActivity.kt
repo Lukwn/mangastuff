@@ -34,6 +34,10 @@ import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.db.LocalChapterEntity
 import com.lukwn.lectormanga.data.discover.LibraryIndex
+import com.lukwn.lectormanga.data.discover.Recommender
+import com.lukwn.lectormanga.data.discover.StoredId
+import com.lukwn.lectormanga.data.discover.StoryGroup
+import com.lukwn.lectormanga.data.discover.storyOf
 import com.lukwn.lectormanga.data.library.BATCH_SIZES
 import com.lukwn.lectormanga.data.library.batchSize
 import com.lukwn.lectormanga.data.library.hasEnded
@@ -47,6 +51,7 @@ import com.lukwn.lectormanga.databinding.ItemChapterRowBinding
 import com.lukwn.lectormanga.databinding.ItemMangaDetailHeaderBinding
 import com.lukwn.lectormanga.ui.author.AuthorActivity
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
+import com.lukwn.lectormanga.ui.cast.CastSheet
 import com.lukwn.lectormanga.ui.common.ChapterLabel
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
@@ -61,6 +66,10 @@ import com.lukwn.lectormanga.ui.common.setUpCoverRow
 import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.covers.CoverChange
 import com.lukwn.lectormanga.ui.home.DiscoverPreviewSheet
+import com.lukwn.lectormanga.ui.home.StoryLink
+import com.lukwn.lectormanga.ui.home.StoryRow
+import com.lukwn.lectormanga.ui.home.showStory
+import com.lukwn.lectormanga.ui.home.storyRows
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -99,6 +108,7 @@ class MangaDetailActivity : FragmentActivity() {
     private var initialLoadComplete = false
     private var similarJob: Job? = null
     private var similar: List<DiscoverMedia> = emptyList()
+    private var story: List<StoryGroup> = emptyList()
     private var library: LibraryIndex? = null
     /** This manga's entries in the server's queue, by chapter id. */
     private var serverQueue: Map<Int, ServerDownload> = emptyMap()
@@ -179,6 +189,8 @@ class MangaDetailActivity : FragmentActivity() {
             onShowCategories = { showCategoriesDialog() },
             onReadPrimary = { openPrimaryChapter() },
             onOpenSimilar = { card -> similar.find { it.id.toString() == card.key }?.let(::openPreview) },
+            onOpenStory = ::openStory,
+            onCast = { CastSheet.show(supportFragmentManager, mangaId) },
             onOpenAuthor = { name -> startActivity(AuthorActivity.createIntent(this, mangaId, mangaTitle, name)) },
             onSearchOther = { startActivity(GlobalSearchActivity.createIntent(this, mangaTitle)) },
             onChangeCover = { coverChange.open(mangaId, mangaTitle) },
@@ -455,17 +467,50 @@ class MangaDetailActivity : FragmentActivity() {
         }
     }
 
-    /** An extra: if it is not on AniList or something fails, the section is not shown. */
+    /** Extras: if it is not on AniList or something fails, they are not shown. */
     private fun loadSimilar(m: MangaDetail) {
         if (similarJob != null) return
+        // The story is only told of what is owned or already matched, as on the web.
+        val nowSeconds = System.currentTimeMillis() / 1000L
+        val tellsStory = m.inLibrary || Recommender.storedId(m.meta, nowSeconds) is StoredId.Found
         similarJob = lifecycleScope.launch {
-            val found = runCatching { container.recommendations.similarTo(m.id, m.title, m.meta) }.getOrNull()
-            if (found.isNullOrEmpty()) return@launch
+            val found = runCatching { container.recommendations.relatedTo(m.id, m.title, m.meta) }.getOrNull()
+                ?: return@launch
+            if (found.recommendations.isEmpty() && (!tellsStory || found.relations.isEmpty())) return@launch
             library = runCatching { container.suwayomiApi.libraryMangas() }.getOrNull()
-                ?.let { LibraryIndex(it, System.currentTimeMillis() / 1000L) }
-            similar = found
+                ?.let { LibraryIndex(it, nowSeconds) }
+            similar = found.recommendations
+            if (tellsStory) story = storyOf(found.relations) { library?.contains(it) == true }
             renderSimilar()
+            renderStory()
         }
+    }
+
+    private fun renderStory() {
+        val rows = storyRows(story, library)
+        if (rows.isEmpty()) return
+        val list = binding.rvChapters
+        val header = list.layoutManager?.findViewByPosition(0) as? ViewGroup
+        val block = header?.findViewById<View>(R.id.story)
+        // Rows that arrive above what is on screen must not push it down.
+        val above = header != null && block != null && list.canScrollVertically(-1) &&
+            Rect().also { header.offsetDescendantRectToMyCoords(block, it) }.top + header.top < binding.topBar.height
+        if (above) {
+            val before = header!!.height
+            header.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                    if (b - t == before) return
+                    v.removeOnLayoutChangeListener(this)
+                    list.post { list.scrollBy(0, b - t - before) }
+                }
+            })
+        }
+        headerAdapter.updateState { it.copy(story = rows) }
+    }
+
+    private fun openStory(link: StoryLink) {
+        val owned = link.manga
+        if (owned == null) openPreview(link.media) else startActivity(createIntent(this, owned.id, owned.title))
     }
 
     private fun renderSimilar() {
@@ -1134,6 +1179,7 @@ class MangaDetailActivity : FragmentActivity() {
         val showFilterInput: Boolean = false,
         val statusText: String? = null,
         val similar: List<UiMangaCard> = emptyList(),
+        val story: List<StoryRow> = emptyList(),
     )
 
     private class MangaHeaderAdapter(
@@ -1142,6 +1188,8 @@ class MangaDetailActivity : FragmentActivity() {
         private val onShowCategories: () -> Unit,
         private val onReadPrimary: () -> Unit,
         private val onOpenSimilar: (UiMangaCard) -> Unit,
+        private val onOpenStory: (StoryLink) -> Unit,
+        private val onCast: () -> Unit,
         private val onOpenAuthor: (String) -> Unit,
         private val onSearchOther: () -> Unit,
         private val onChangeCover: () -> Unit,
@@ -1186,6 +1234,7 @@ class MangaDetailActivity : FragmentActivity() {
             private val similarAdapter = MangaCardAdapter(fixedWidthDp = 122, onClick = onOpenSimilar)
             private var shownSimilar: List<UiMangaCard> = emptyList()
             private var shownCover: Any? = null
+            private var shownStory: List<StoryRow> = emptyList()
 
             init {
                 b.rvSimilar.setUpCoverRow()
@@ -1195,6 +1244,7 @@ class MangaDetailActivity : FragmentActivity() {
                 b.btnRead.setOnClickListener { onReadPrimary() }
                 b.headline.mangaAuthor.setOnClickListener { onOpenAuthor(state.author) }
                 b.btnSearchOther.setOnClickListener { onSearchOther() }
+                b.btnCast.setOnClickListener { onCast() }
                 b.btnChangeCover.setOnClickListener { onChangeCover() }
                 b.btnBatch.setOnClickListener { onBatch() }
                 b.btnEnding.setOnClickListener { onSeeEnding() }
@@ -1237,6 +1287,11 @@ class MangaDetailActivity : FragmentActivity() {
                 val facts = listOfNotNull(s.meta.ifBlank { null }, s.batchFact.takeIf { s.inLibrary }).joinToString(" · ")
                 b.headline.mangaMeta.text = facts
                 b.headline.mangaMeta.visibility = if (facts.isBlank()) View.GONE else View.VISIBLE
+                if (s.story != shownStory) {
+                    shownStory = s.story
+                    b.story.showStory(s.story, onOpenStory)
+                }
+                b.btnCast.visibility = if (s.offlineVisible) View.GONE else View.VISIBLE
                 b.description.text = s.description
                 b.description.visibility = if (s.description.isBlank()) View.GONE else View.VISIBLE
 

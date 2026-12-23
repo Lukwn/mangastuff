@@ -22,6 +22,7 @@ import coil.load
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.clips.Area
 import com.lukwn.lectormanga.data.prefs.PageFit
 import com.lukwn.lectormanga.data.prefs.ReadingDirection
 import com.lukwn.lectormanga.data.prefs.TapZones
@@ -30,10 +31,15 @@ import com.lukwn.lectormanga.databinding.ItemReaderPagedSingleBinding
 import com.lukwn.lectormanga.databinding.PartPageErrorBinding
 import com.lukwn.lectormanga.ui.reader.clipping.ScreenRect
 import com.lukwn.lectormanga.ui.reader.clipping.Size
+import com.lukwn.lectormanga.ui.reader.clipping.WHOLE_PAGE
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /**
@@ -53,6 +59,7 @@ class PagedReaderView @JvmOverloads constructor(
     private var direction = ReadingDirection.RTL
     private var pageFit = PageFit.FIT_SCREEN
     private var singleCover = true
+    private var trimMargins = true
     private var preloadAhead = 3
     private var tapZones = TapZones.NORMAL
     private var pageTransitions = true
@@ -108,6 +115,7 @@ class PagedReaderView @JvmOverloads constructor(
         val view: View
         val natural: Size
         val picture: ScreenRect
+        var trim = WHOLE_PAGE
         when {
             slot.fallback.visibility == View.VISIBLE -> {
                 view = slot.fallback
@@ -120,11 +128,21 @@ class PagedReaderView @JvmOverloads constructor(
             }
             slot.ssiv.visibility == View.VISIBLE && slot.ssiv.isReady -> {
                 view = slot.ssiv
-                natural = Size(slot.ssiv.sWidth.toFloat(), slot.ssiv.sHeight.toFloat())
+                trim = slot.trim
+                // Of a trimmed page the image view only knows the part it shows, which starts at its origin.
+                val shownWidth = slot.ssiv.sWidth.toFloat()
+                val shownHeight = slot.ssiv.sHeight.toFloat()
+                natural = if (trim == WHOLE_PAGE || size == null) {
+                    Size(shownWidth, shownHeight)
+                } else {
+                    Size(size.width.toFloat(), size.height.toFloat())
+                }
                 // Follows zoom and pan.
                 val start = slot.ssiv.sourceToViewCoord(0f, 0f) ?: return null
-                val end = slot.ssiv.sourceToViewCoord(natural.width, natural.height) ?: return null
-                picture = ScreenRect(start.x, start.y, end.x - start.x, end.y - start.y)
+                val end = slot.ssiv.sourceToViewCoord(shownWidth, shownHeight) ?: return null
+                val width = (end.x - start.x) / trim.width
+                val height = (end.y - start.y) / trim.height
+                picture = ScreenRect(start.x - trim.x * width, start.y - trim.y * height, width, height)
             }
             else -> return null
         }
@@ -137,6 +155,7 @@ class PagedReaderView @JvmOverloads constructor(
             rect = picture.copy(left = picture.left + bounds.left, top = picture.top + bounds.top),
             natural = natural,
             cascade = false,
+            trim = trim,
         )
     }
 
@@ -175,6 +194,7 @@ class PagedReaderView @JvmOverloads constructor(
         direction: ReadingDirection,
         fit: PageFit,
         singleCover: Boolean,
+        trimMargins: Boolean,
         preloadAhead: Int,
         tapZones: TapZones,
         pageTransitions: Boolean,
@@ -187,6 +207,7 @@ class PagedReaderView @JvmOverloads constructor(
         this.direction = direction
         this.pageFit = fit
         this.singleCover = singleCover
+        this.trimMargins = trimMargins
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
         this.pageTransitions = pageTransitions
@@ -242,17 +263,20 @@ class PagedReaderView @JvmOverloads constructor(
         direction: ReadingDirection,
         fit: PageFit,
         singleCover: Boolean,
+        trimMargins: Boolean,
         preloadAhead: Int,
         tapZones: TapZones,
         pageTransitions: Boolean,
         backgroundColor: Int,
     ) {
-        val needsRebuild = this.direction != direction || this.pageFit != fit || this.singleCover != singleCover
+        val needsRebuild = this.direction != direction || this.pageFit != fit || this.singleCover != singleCover ||
+            this.trimMargins != trimMargins
         // Null on the end panel.
         val currentPage = spreads.getOrNull(currentSpreadIndex)?.pageIndices?.firstOrNull()
         this.direction = direction
         this.pageFit = fit
         this.singleCover = singleCover
+        this.trimMargins = trimMargins
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
         this.pageTransitions = pageTransitions
@@ -285,6 +309,7 @@ class PagedReaderView @JvmOverloads constructor(
             scope = sc,
             direction = direction,
             fit = pageFit,
+            trim = trimMargins,
             end = end,
             onTap = { x -> handleTap(x) },
             onNext = { onNextChapter?.invoke() },
@@ -368,11 +393,14 @@ class PagedReaderView @JvmOverloads constructor(
         source.evictOutsideWindow(centerPage, behind = 2, ahead = preloadAhead + 3)
         val end = (centerPage + preloadAhead).coerceAtMost(source.pageCount - 1)
         for (i in centerPage..end) {
-            if (source.getReadyFile(i) == null) {
+            val trim = trimMargins && !source.hasMargins(i)
+            if (source.getReadyFile(i) == null || trim) {
                 sc.launch {
                     try {
                         source.loadPage(i)
                         scheduleRegroup()
+                        // So that turning the page does not wait for it.
+                        if (trim) source.marginsOf(i)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -392,6 +420,8 @@ class PagedReaderView @JvmOverloads constructor(
         val error: PartPageErrorBinding,
     ) {
         var file: File? = null
+        /** The part of the page the image view was given. */
+        var trim = WHOLE_PAGE
         var job: Job? = null
         /** Whatever arrives for an older attempt is ignored. */
         var attempt = 0
@@ -411,6 +441,7 @@ class PagedReaderView @JvmOverloads constructor(
         private val scope: CoroutineScope,
         private val direction: ReadingDirection,
         private val fit: PageFit,
+        private val trim: Boolean,
         var end: ChapterEnd,
         private val onTap: (Float) -> Unit,
         private val onNext: () -> Unit,
@@ -455,8 +486,9 @@ class PagedReaderView @JvmOverloads constructor(
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val spread = spreads[position]
             when (holder) {
-                is SingleVH -> holder.bind(spread.pageIndices.first(), source, scope, fit, onTap, onSizeMeasured)
-                is DoubleVH -> holder.bind(spread.pageIndices, source, scope, direction, fit, onTap, onSizeMeasured)
+                is SingleVH -> holder.bind(spread.pageIndices.first(), source, scope, fit, trim, onTap, onSizeMeasured)
+                is DoubleVH ->
+                    holder.bind(spread.pageIndices, source, scope, direction, fit, trim, onTap, onSizeMeasured)
                 is ChapterEndHolder -> holder.bind(end, onNext, onBack, onFinish)
             }
         }
@@ -491,6 +523,7 @@ class PagedReaderView @JvmOverloads constructor(
             source: ReaderPageSource,
             scope: CoroutineScope,
             fit: PageFit,
+            trim: Boolean,
             onTap: (Float) -> Unit,
             onSizeMeasured: () -> Unit,
         ) {
@@ -500,7 +533,12 @@ class PagedReaderView @JvmOverloads constructor(
             attachTapDetector(binding.root, binding.root, onTap, consumes = true)
             val slot = Slot(index, binding.ssiv, binding.fallbackImage, binding.spinner, binding.pageError)
             slots = listOf(slot)
-            loadIntoSlot(slot, source, scope, fit, onSizeMeasured)
+            val margins: (suspend () -> Insets)? = if (trim) {
+                { source.marginsOf(index) }
+            } else {
+                null
+            }
+            loadIntoSlot(slot, source, scope, fit, margins, onSizeMeasured)
         }
 
         fun recycle() {
@@ -515,6 +553,8 @@ class PagedReaderView @JvmOverloads constructor(
         var slots: List<Slot> = emptyList()
             private set
         private var fit = PageFit.FIT_SCREEN
+        /** For both pages at once, so that they are always cut alike. */
+        private var pair: Deferred<Pair<Insets, Insets>>? = null
 
         init {
             refitOnResize(binding.ssivLeft) { fit }
@@ -527,6 +567,7 @@ class PagedReaderView @JvmOverloads constructor(
             scope: CoroutineScope,
             direction: ReadingDirection,
             fit: PageFit,
+            trim: Boolean,
             onTap: (Float) -> Unit,
             onSizeMeasured: () -> Unit,
         ) {
@@ -547,10 +588,28 @@ class PagedReaderView @JvmOverloads constructor(
             val right =
                 Slot(rightIdx, binding.ssivRight, binding.fallbackRight, binding.spinnerRight, binding.pageErrorRight)
             slots = listOf(left, right)
-            slots.forEach { loadIntoSlot(it, source, scope, fit, onSizeMeasured) }
+            val margins = if (trim) {
+                scope.async(start = CoroutineStart.LAZY) {
+                    try {
+                        pairMargins(source.marginsOf(leftIdx), source.marginsOf(rightIdx))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // A page that cannot be read leaves its partner whole too.
+                        NO_TRIM to NO_TRIM
+                    }
+                }
+            } else {
+                null
+            }
+            pair = margins
+            loadIntoSlot(left, source, scope, fit, margins?.let { { it.await().first } }, onSizeMeasured)
+            loadIntoSlot(right, source, scope, fit, margins?.let { { it.await().second } }, onSizeMeasured)
         }
 
         fun recycle() {
+            pair?.cancel()
+            pair = null
             slots.forEach { it.release() }
             slots = emptyList()
         }
@@ -594,6 +653,7 @@ class PagedReaderView @JvmOverloads constructor(
             source: ReaderPageSource,
             scope: CoroutineScope,
             fit: PageFit,
+            margins: (suspend () -> Insets)?,
             onSizeMeasured: () -> Unit,
         ) {
             val index = slot.index
@@ -608,7 +668,9 @@ class PagedReaderView @JvmOverloads constructor(
                 ssiv.visibility = View.GONE
                 fallback.visibility = View.GONE
                 slot.error.pageErrorText.text = ssiv.context.getString(R.string.reader_page_error, index + 1)
-                slot.error.btnPageRetry.setOnClickListener { loadIntoSlot(slot, source, scope, fit, onSizeMeasured) }
+                slot.error.btnPageRetry.setOnClickListener {
+                    loadIntoSlot(slot, source, scope, fit, margins, onSizeMeasured)
+                }
                 slot.error.root.visibility = View.VISIBLE
             }
 
@@ -639,6 +701,16 @@ class PagedReaderView @JvmOverloads constructor(
                 if (!isCurrent()) return@launch
                 slot.file = file
                 onSizeMeasured()
+                // Known before the page is shown: it never changes size on screen.
+                val insets = try {
+                    margins?.invoke() ?: NO_TRIM
+                } catch (e: CancellationException) {
+                    // Also when the other page of the pair let go of it.
+                    throw e
+                } catch (_: Exception) {
+                    NO_TRIM
+                }
+                if (!isCurrent()) return@launch
                 slot.spinner.visibility = View.GONE
                 ssiv.visibility = View.VISIBLE
                 ssiv.setOnImageEventListener(object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
@@ -660,7 +732,25 @@ class PagedReaderView @JvmOverloads constructor(
                         }
                     }
                 })
-                ssiv.setImage(ImageSource.uri(Uri.fromFile(file)))
+                val image = ImageSource.uri(Uri.fromFile(file))
+                val size = source.getCachedSize(index)
+                slot.trim = WHOLE_PAGE
+                if (insets != NO_TRIM && size != null) {
+                    val region = Rect(
+                        (insets.left * size.width).roundToInt(),
+                        (insets.top * size.height).roundToInt(),
+                        size.width - (insets.right * size.width).roundToInt(),
+                        size.height - (insets.bottom * size.height).roundToInt(),
+                    )
+                    image.region(region)
+                    slot.trim = Area(
+                        region.left.toFloat() / size.width,
+                        region.top.toFloat() / size.height,
+                        region.width().toFloat() / size.width,
+                        region.height().toFloat() / size.height,
+                    )
+                }
+                ssiv.setImage(image)
             }
         }
 

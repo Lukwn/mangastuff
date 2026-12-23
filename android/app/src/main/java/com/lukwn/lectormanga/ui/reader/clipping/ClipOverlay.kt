@@ -152,7 +152,7 @@ class ClipOverlay(context: Context) : FrameLayout(context) {
         if (press == null || stage.selection != null) return
         val i = placements.indexOfFirst {
             val at = it.page.rect.fraction(press.x, press.y)
-            contains(WHOLE_PAGE, at)
+            contains(it.page.trim, at)
         }
         if (i < 0) return
         val panel = panelAt(found[i].orEmpty(), placements[i].page.rect.fraction(press.x, press.y))

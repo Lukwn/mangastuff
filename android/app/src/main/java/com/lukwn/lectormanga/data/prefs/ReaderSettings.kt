@@ -49,6 +49,8 @@ data class MangaReaderSettings(
     val direction: ReadingDirection = ReadingDirection.RTL,
     val fit: PageFit = PageFit.FIT_SCREEN,
     val singleCover: Boolean = true,
+    /** Paged modes only. */
+    val trimMargins: Boolean = true,
 )
 
 @Serializable
@@ -57,6 +59,7 @@ data class MangaReaderOverride(
     val direction: ReadingDirection? = null,
     val fit: PageFit? = null,
     val singleCover: Boolean? = null,
+    val trimMargins: Boolean? = null,
 )
 
 @Serializable
@@ -81,6 +84,7 @@ data class EffectiveReaderSettings(
     val direction: ReadingDirection,
     val fit: PageFit,
     val singleCover: Boolean,
+    val trimMargins: Boolean,
     val preloadAhead: Int,
     val tapZones: TapZones,
     val keepScreenOn: Boolean,

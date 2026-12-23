@@ -6,9 +6,11 @@ import com.lukwn.lectormanga.ui.reader.clipping.Point
 import com.lukwn.lectormanga.ui.reader.clipping.ScreenRect
 import com.lukwn.lectormanga.ui.reader.clipping.Size
 import com.lukwn.lectormanga.ui.reader.clipping.SourcePage
+import com.lukwn.lectormanga.ui.reader.clipping.WHOLE_PAGE
 import com.lukwn.lectormanga.ui.reader.clipping.drawArea
 import com.lukwn.lectormanga.ui.reader.clipping.moveArea
 import com.lukwn.lectormanga.ui.reader.clipping.panelAt
+import com.lukwn.lectormanga.ui.reader.clipping.part
 import com.lukwn.lectormanga.ui.reader.clipping.placePages
 import com.lukwn.lectormanga.ui.reader.clipping.resizeArea
 import org.junit.Assert.assertEquals
@@ -71,6 +73,7 @@ class StageLayoutTest {
         override val rect: ScreenRect,
         override val cascade: Boolean,
         override val natural: Size = Size(800f, 1200f),
+        override val trim: Area = WHOLE_PAGE,
     ) : SourcePage
 
     private val viewport = Size(400f, 800f)
@@ -87,6 +90,24 @@ class StageLayoutTest {
         val placed = place(pages)
         assertEquals(listOf(pages[1]), placed.map { it.page })
         assertEquals(ScreenRect(8f, 62f, 384f, 576f), placed[0].to)
+    }
+
+    @Test
+    fun `fits what is shown of trimmed pages, keeping the rect of the whole page`() {
+        val trim = Area(0.1f, 0.1f, 0.8f, 0.8f)
+        // Two halves that touch: the whole pages would overlap.
+        val pages = listOf(-20f, 140f).map {
+            Page(ScreenRect(it, 220f, 200f, 300f), cascade = false, trim = trim)
+        }
+        val placed = place(pages)
+        assertEquals(2, placed.size)
+        assertEquals(trim, placed[0].bounds)
+        assertEquals(trim, placed[0].whole)
+        val left = placed[0].to.part(trim)
+        val right = placed[1].to.part(trim)
+        assertEquals(right.left, left.left + left.width, 0.001f)
+        assertEquals(40f, left.left, 0.001f)
+        assertEquals(160f, left.width, 0.001f)
     }
 
     @Test

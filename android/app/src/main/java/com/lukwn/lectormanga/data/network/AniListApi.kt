@@ -5,6 +5,7 @@ import com.lukwn.lectormanga.data.discover.Recommender
 import java.io.IOException
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -39,12 +40,12 @@ class AniListApi(
 
     private class Kept(val data: Any, val savedAt: Long)
 
-    private val authorCache = ConcurrentHashMap<String, Kept>()
+    private val keptAnswers = ConcurrentHashMap<String, Kept>()
 
     @Suppress("UNCHECKED_CAST")
     private suspend fun <T : Any> kept(key: String, ask: suspend () -> T): T {
-        authorCache[key]?.takeIf { System.currentTimeMillis() - it.savedAt < HOME_CACHE_MS }?.let { return it.data as T }
-        return ask().also { authorCache[key] = Kept(it, System.currentTimeMillis()) }
+        keptAnswers[key]?.takeIf { System.currentTimeMillis() - it.savedAt < HOME_CACHE_MS }?.let { return it.data as T }
+        return ask().also { keptAnswers[key] = Kept(it, System.currentTimeMillis()) }
     }
 
     /** Who made a manga, the most relevant first. */
@@ -176,23 +177,68 @@ class AniListApi(
         )
     }
 
-    suspend fun fetchRecommendations(mediaId: Int): List<DiscoverMedia> = withContext(Dispatchers.IO) {
-        @Serializable
-        data class RecNode(val mediaRecommendation: DiscoverMedia? = null)
-        @Serializable
-        data class Recs(val nodes: List<RecNode> = emptyList())
-        @Serializable
-        data class MediaWrap(val recommendations: Recs? = null)
-        @Serializable
-        data class Data(val media: MediaWrap? = null)
+    /** What is recommended after a manga and what it is related to, in one request. */
+    suspend fun fetchRelated(mediaId: Int): MediaExtras = kept("related:$mediaId") {
+        withContext(Dispatchers.IO) {
+            @Serializable
+            data class RecNode(val mediaRecommendation: DiscoverMedia? = null)
+            @Serializable
+            data class Recs(val nodes: List<RecNode> = emptyList())
+            @Serializable
+            data class Relations(val edges: List<RelationEdge> = emptyList())
+            @Serializable
+            data class MediaWrap(val recommendations: Recs? = null, val relations: Relations? = null)
+            @Serializable
+            data class Data(val media: MediaWrap? = null)
 
-        val vars = buildJsonObject { put("id", mediaId) }
-        val data = runCatching { execute(RECOMMENDATIONS_QUERY, vars, Data.serializer()) }.getOrNull()
-            ?: return@withContext emptyList()
-        val seen = HashSet<Int>()
-        data.media?.recommendations?.nodes.orEmpty()
-            .mapNotNull { it.mediaRecommendation }
-            .filter { it.isRecommendable() && seen.add(it.id) }
+            val vars = buildJsonObject { put("id", mediaId) }
+            val media = execute(RECOMMENDATIONS_QUERY, vars, Data.serializer()).media
+            val seen = HashSet<Int>()
+            MediaExtras(
+                recommendations = media?.recommendations?.nodes.orEmpty()
+                    .mapNotNull { it.mediaRecommendation }
+                    .filter { it.isRecommendable() && seen.add(it.id) },
+                relations = media?.relations?.edges.orEmpty(),
+            )
+        }
+    }
+
+    /** Empty after failing. */
+    suspend fun fetchRecommendations(mediaId: Int): List<DiscoverMedia> = try {
+        fetchRelated(mediaId).recommendations
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** The characters of a manga, the main ones first. Never their descriptions or other names: spoilers. */
+    suspend fun fetchCast(mediaId: Int): List<CastMember> = kept("cast:$mediaId") {
+        withContext(Dispatchers.IO) {
+            @Serializable
+            data class Image(val large: String? = null)
+            @Serializable
+            data class Node(val id: Int, val name: StaffName = StaffName(), val image: Image? = null)
+            @Serializable
+            data class Edge(val role: String? = null, val node: Node)
+            @Serializable
+            data class Characters(val edges: List<Edge> = emptyList())
+            @Serializable
+            data class MediaWrap(val characters: Characters? = null)
+            @Serializable
+            data class Data(val media: MediaWrap? = null)
+
+            val vars = buildJsonObject { put("id", mediaId) }
+            execute(CAST_QUERY, vars, Data.serializer()).media?.characters?.edges.orEmpty().map { edge ->
+                CastMember(
+                    id = edge.node.id,
+                    role = edge.role,
+                    name = edge.node.name,
+                    // AniList's placeholder for who has no picture.
+                    imageUrl = edge.node.image?.large?.takeUnless { it.endsWith("/default.jpg") },
+                )
+            }
+        }
     }
 
     /** No anime, novels or adult entries. */
@@ -416,6 +462,26 @@ class AniListApi(
                                 $MEDIA_FIELDS
                             }
                         }
+                    }
+                    relations {
+                        edges {
+                            relationType(version: 2)
+                            node {
+                                type
+                                isAdult
+                                $MEDIA_FIELDS
+                            }
+                        }
+                    }
+                }
+            }
+        """
+
+        private const val CAST_QUERY = """
+            query Cast(${'$'}id: Int!) {
+                media: Media(id: ${'$'}id, type: MANGA) {
+                    characters(sort: [ROLE, RELEVANCE, ID], perPage: 25) {
+                        edges { role node { id name { full native } image { large } } }
                     }
                 }
             }

@@ -2,6 +2,7 @@ package com.lukwn.lectormanga.ui.widget
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -34,6 +35,16 @@ abstract class SheetFragment : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
+        fitWindow()
+    }
+
+    /** The reader turns without being created again, so its sheets have to follow. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fitWindow()
+    }
+
+    private fun fitWindow() {
         val window = dialog?.window ?: return
         val maxWidth = (MAX_WIDTH_DP * resources.displayMetrics.density).toInt()
         val full = resources.displayMetrics.widthPixels <= maxWidth

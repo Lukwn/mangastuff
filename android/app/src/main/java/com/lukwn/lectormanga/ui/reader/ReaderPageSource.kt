@@ -51,6 +51,9 @@ class ReaderPageSource(
     private val measuredSizes = ConcurrentHashMap<Int, PageSize>()
     private val pageFiles = ConcurrentHashMap<Int, File>()
     private val pageLocks = ConcurrentHashMap<Int, Mutex>()
+    private val margins = ConcurrentHashMap<Int, Insets>()
+    /** One at a time: each decodes a page. */
+    private val measuring = Mutex()
 
     @Volatile
     private var closed = false
@@ -89,9 +92,21 @@ class ReaderPageSource(
         }
     }
 
+    fun hasMargins(index: Int): Boolean = margins.containsKey(index)
+
+    /** What can be trimmed off a page. Worked out once, and kept after its file is dropped. */
+    suspend fun marginsOf(index: Int): Insets = margins[index] ?: withContext(Dispatchers.IO) {
+        val file = loadPage(index)
+        measuring.withLock {
+            // Dropped while it was being read: it is asked for again.
+            margins[index] ?: measureMargins(file).also { if (file.exists()) margins[index] = it }
+        }
+    }
+
     /** Drops a file that could not be shown, so that the page is fetched again. */
     fun forget(index: Int) {
         pageFiles.remove(index)?.delete()
+        margins.remove(index)
     }
 
     private fun fetchPage(index: Int): File {
@@ -171,6 +186,7 @@ class ReaderPageSource(
         zipReader = null
         runCatching { windowDir.deleteRecursively() }
         pageFiles.clear()
+        margins.clear()
     }
 
     companion object {
