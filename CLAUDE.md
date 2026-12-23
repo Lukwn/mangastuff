@@ -23,14 +23,14 @@ android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Materia
     data/notify/   NewChaptersWorker, NewChaptersChecker, NewChaptersNotifier (avisos de capítulos nuevos)
     data/progress/ ProgressRepository, ChapterProgressTracker, ProgressMerge
     data/clips/    ClipRepository (recortes: primero en el dispositivo, luego en el servidor), ClipsApi
-    data/library/  ChapterBatch (reglas de «Juntar capítulos»), BatchRepository
+    data/library/  ChapterBatch (reglas de «Juntar capítulos»), BatchRepository, WeeklyIssue e IssueRepository (número de la semana)
     data/covers/   CoverRepository (portadas propias y de los tomos), CoversApi, OwnCover (coverOf)
     data/db/       Room (local_mangas, local_chapters, download_tasks, pending_progress)
     data/download/ ChapterDownloadWorker, ProgressSyncWorker, LocalDownloadManager,
                    ReadingDownloads (siguientes capítulos y borrado al leer),
                    LocalLibraryImporter + DownloadMatcher (recuperan .cbz tras reinstalar)
     data/update/   AppUpdater (GitHub Releases)
-    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader (reader/clipping: recortar), clips (mural y marcadores), covers (elegir portada), ending (página final), author (página de autor), cast (reparto), downloads, history, settings
+    ui/            RootActivity (NavBar: abajo / arriba en sw600dp), widget (controles propios), common, auth, home, library, browse, manga, reader (reader/clipping: recortar), clips (mural y marcadores), covers (elegir portada), ending (página final), author (página de autor), cast (reparto), issue (número de la semana), downloads, history, settings
   licenses/      licencia de la fuente de los titulares (OFL)
   app/src/test/  tests JVM con Robolectric; FakeSuwayomi y FakeStorageProvider simulan servidor y SAF
 .github/workflows/android.yml   tests + APK; publica la Release solo si la versión es nueva
@@ -42,10 +42,10 @@ web/     Frontend (Vite + React + TS, PWA)
   accent-icons.ts                   plugin de Vite: icono y manifiesto de cada color de acento
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, clips, search, extensions, downloads, history, migration, tracking, covers, ending, author, cast, auth, users
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, clips, search, extensions, downloads, history, migration, tracking, covers, ending, author, cast, issue, auth, users
   src/components/                   componentes compartidos (icon, dialog, ink-title, controls, shelf, feedback…) y styles.ts
   src/assets/                       fuentes M PLUS 1 (texto) y Sofia Sans Extra Condensed (titulares), OFL y autoalojadas
-  src/lib/                          graphql-client (execute), authorized-fetch, query-client, title-size, cover-tone, sharpest-cover
+  src/lib/                          graphql-client (execute), authorized-fetch, query-client, title-size, cover-tone, sharpest-cover, use-page-scroll
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
   src/graphql/operations/*.graphql  queries/mutations del proyecto
   src/graphql/generated/            salida de codegen (NO se commitea; dev/build la regeneran)
@@ -221,6 +221,14 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - `authors.ts` decide quién cuenta como autor por su papel (fuera ayudantes, traductores y editores) y descarta novelas y obras para adultos que no estén en la biblioteca. AniList: una petición para el equipo del manga y como mucho 4 por autor (100 obras), guardadas 1 h.
 - Sin ficha en AniList o con un error, siempre ofrece buscar el nombre en las fuentes.
 
+## El número de la semana (`web/src/features/issue/`)
+
+- Cada domingo, los capítulos nuevos de las series que se siguen salen juntos como una revista: portada y sumario (`/numero`), portadilla de cada serie (`/numero/:mangaId`) y contraportada (`/numero/fin`). Se entra desde «Nuevo», en Inicio.
+- **Reglas** (`weekly-issue.ts`, funciones puras): entran series empezadas, con entre 1 y 30 capítulos sin leer y que no estén en «Juntar capítulos»; de 1 a 4 capítulos por serie, los siguientes al más avanzado de los terminados, y al menos uno llegado desde el número anterior. Hacen falta 2 series como mínimo (si no, espera al domingo siguiente y va juntando) y caben 12. La portada es de la serie más leída que no haya salido en las dos últimas. **Android tiene la misma lógica en `data/library/WeeklyIssue.kt`: cambiar las dos a la vez.**
+- **Se escribe al abrirlo, no antes** (meta global `lector.issue`): desde entonces no cambia y es el mismo en todos los dispositivos. Uno sin terminar sigue ahí hasta que haya otro. `useIssue({ opened: true })` pide solo el ya abierto: lo que se lee dentro no debe convertirlo en otro a mitad.
+- **El lector dentro del número** recibe `issue` en el estado de navegación (`reader-location.ts`): al acabar los capítulos de una serie, «Seguir» lleva a la portadilla de la siguiente, y Esc o atrás, a la portada. `over` indica que la página de debajo en el historial es del número, y entonces volver es retroceder, sin añadir entradas.
+- Estas páginas y la final van fuera del layout: usan `usePageScroll` (`lib/use-page-scroll.ts`) para empezar arriba y volver a donde estaban.
+
 ## Historial, cambio de fuente y seguimiento
 
 - **Historial** (`features/history/`, `/history`): capítulos leídos agrupados por día; varios seguidos del mismo manga son una sola entrada (misma regla en Android, `HistoryRows.kt`).
@@ -293,6 +301,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **Tomos en la ficha** (`VolumeStrip.kt`, `AppPrefs.mangaByVolume`): como en la web; `VolumeGroups.kt` ↔ `volume-groups.ts` (cambiar las dos a la vez). Si los tomos llegan tarde (más de 2,5 s) o con la lista ya desplazada, solo aparece la pestaña: la página no salta.
 - **Juntar capítulos:** `ChapterBatch.kt` ↔ `chapter-batch.ts` (cambiar las dos a la vez). `NewChaptersChecker` avisa una sola vez, en la comprobación que completa el lote («5 capítulos listos para leer»).
 - **Página de autor** (`ui/author/`): como en la web; `Authors.kt` ↔ `authors.ts` (cambiar las dos a la vez).
+- **El número de la semana** (`ui/issue/`): como en la web; `WeeklyIssue.kt` ↔ `weekly-issue.ts` (cambiar las dos a la vez). `IssueActivity` lleva portada, portadillas y contraportada como pasos (`step`), y el lector se abre con `EXTRA_ISSUE`.
+- **Disposiciones distintas en vertical y horizontal:** una vista con el mismo `id` tiene que ser de la misma clase en todas las variantes de un layout; si no, al girar se restaura el estado de una en la otra y la app se cierra. Cuando no pueda ser, `android:saveEnabled="false"` en las dos.
 - **Reparto** (`ui/cast/CastSheet.kt`) y **La historia sigue** (`ui/home/StoryRows.kt`): como en la web. El lector gira sin recrearse, así que las hojas (`SheetFragment`) se reajustan en `onConfigurationChanged`.
 - **Página final** (`ui/ending/`): `EndingActivity` es una sola `RecyclerView` cuyas secciones se añaden en orden, cada una cuando se resuelven las de arriba; si no hay nada que enseñar, no existe. `EndingModel` la conserva al rotar. El friso (`FriezeView`) solo mantiene bitmaps de las tiras en pantalla. En el lector, al abrir el último capítulo con servidor se mira si la serie está terminada: en paginado, pasar la última página abre la página final (y atrás vuelve a la última página); en cascada, botón en el panel.
   - Misma lógica que la web, cambiar las dos a la vez: `SeriesEnding.kt` ↔ `series-ending.ts` (y `inReadingOrder` / `evenly` de `ending-page.tsx`), `VolumeLocales.kt` ↔ `volume-queries.ts`, `Framing.kt` ↔ el encuadre de `features/covers/`.
