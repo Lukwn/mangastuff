@@ -8,7 +8,7 @@ import { ImagePreloader, type ImageSize, type PreloadStatus } from './image-prel
 export function usePreloadedImages(
   wanted: readonly string[],
   concurrency: number,
-  onSize: (url: string, size: ImageSize) => void,
+  onSize: (url: string, size: ImageSize, image: HTMLImageElement) => void,
 ) {
   const [status, setStatus] = useState<ReadonlyMap<string, PreloadStatus>>(() => new Map());
   const [preloader, setPreloader] = useState<ImagePreloader | null>(null);
@@ -20,8 +20,8 @@ export function usePreloadedImages(
 
   useEffect(() => {
     const instance = new ImagePreloader(concurrency, {
-      onReady: (url, size) => {
-        onSizeRef.current(url, size);
+      onReady: (url, size, image) => {
+        onSizeRef.current(url, size, image);
         setStatus((previous) => new Map(previous).set(url, 'ready'));
       },
       onError: (url) => setStatus((previous) => new Map(previous).set(url, 'error')),

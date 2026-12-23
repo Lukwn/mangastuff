@@ -12,14 +12,15 @@ interface ReaderKeyboardHandlers {
   toggleFullscreen: () => void;
   cycleMode: () => void;
   cut: () => void;
+  cast: () => void;
   escape: () => void;
 }
 
 /**
  * Reader shortcuts: ← / A and → / D = left / right, Space / PageDown = next,
  * Shift+Space / PageUp = previous, Home / End = first / last page, F = fullscreen,
- * M = next reading mode, R = cut a clipping, Esc = close panel / leave. ↑/↓ keep the
- * browser's fine-grained scroll.
+ * M = next reading mode, R = cut a clipping, P = cast, Esc = close panel / leave. ↑/↓ keep the
+ * browser's fine-grained scroll. While a dialog is open, the keys are its own.
  */
 export function useReaderKeyboard(handlers: ReaderKeyboardHandlers) {
   const handlersRef = useRef(handlers);
@@ -30,6 +31,7 @@ export function useReaderKeyboard(handlers: ReaderKeyboardHandlers) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (document.querySelector('dialog[open]')) return;
       // Esc works even from a focused slider or select (e.g. inside the settings panel).
       if (event.key === 'Escape') {
         handlersRef.current.escape();
@@ -80,6 +82,10 @@ export function useReaderKeyboard(handlers: ReaderKeyboardHandlers) {
         case 'r':
         case 'R':
           handlers.cut();
+          break;
+        case 'p':
+        case 'P':
+          handlers.cast();
           break;
         default:
           return;

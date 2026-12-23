@@ -1,5 +1,5 @@
 import type { Area } from '../../clips/clips-api';
-import { type Size, WHOLE_PAGE } from './clip-area';
+import type { Size } from './clip-area';
 
 // Android has the same in `StageLayout.kt`: change both.
 
@@ -20,9 +20,11 @@ const SIDE_PADDING = 8;
 
 /** A page on screen, as the reading view draws it. */
 export interface SourcePage {
-  /** Where the picture itself is (not its letterbox). */
+  /** Where the whole picture is, or would be (not its letterbox). */
   rect: Rect;
   natural: Size;
+  /** The part of the page that is shown: `WHOLE_PAGE` unless its margins are trimmed. */
+  trim: Area;
   /** Scrolled continuously: a tall one stays where it is. */
   cascade: boolean;
 }
@@ -36,6 +38,16 @@ export interface Placement<T extends SourcePage> {
   /** What «the whole page» means here: all of it, or what was visible of a strip. */
   whole: Area;
   strip: boolean;
+}
+
+/** Where the shown part of a page is. */
+export function shownRect({ rect, trim }: SourcePage): Rect {
+  return {
+    left: rect.left + trim.x * rect.width,
+    top: rect.top + trim.y * rect.height,
+    width: trim.width * rect.width,
+    height: trim.height * rect.height,
+  };
 }
 
 const isStrip = (page: SourcePage) => page.cascade && page.natural.height / page.natural.width > STRIP_RATIO;
@@ -70,8 +82,9 @@ function visiblePart(rect: Rect, viewport: Size, margin: number): Area {
  * cascade, only the one that fills most of the screen). Strips stay where they are.
  */
 export function placePages<T extends SourcePage>(pages: readonly T[], stage: Rect, viewport: Size): Placement<T>[] {
-  const visible = pages.filter((page) => visibleSurface(page.rect, viewport) > 0);
-  const main = [...visible].sort((a, b) => visibleSurface(b.rect, viewport) - visibleSurface(a.rect, viewport))[0];
+  const surface = (page: T) => visibleSurface(shownRect(page), viewport);
+  const visible = pages.filter((page) => surface(page) > 0);
+  const main = [...visible].sort((a, b) => surface(b) - surface(a))[0];
   if (!main) return [];
 
   if (isStrip(main)) {
@@ -85,10 +98,11 @@ export function placePages<T extends SourcePage>(pages: readonly T[], stage: Rec
   }
 
   const chosen = main.cascade ? [main] : visible;
-  const left = Math.min(...chosen.map((page) => page.rect.left));
-  const top = Math.min(...chosen.map((page) => page.rect.top));
-  const width = Math.max(...chosen.map((page) => page.rect.left + page.rect.width)) - left;
-  const height = Math.max(...chosen.map((page) => page.rect.top + page.rect.height)) - top;
+  const shown = chosen.map(shownRect);
+  const left = Math.min(...shown.map((rect) => rect.left));
+  const top = Math.min(...shown.map((rect) => rect.top));
+  const width = Math.max(...shown.map((rect) => rect.left + rect.width)) - left;
+  const height = Math.max(...shown.map((rect) => rect.top + rect.height)) - top;
   const scale = Math.min(1, (stage.width - 2 * SIDE_PADDING) / width, (stage.height - 2 * PADDING) / height);
   const x = stage.left + (stage.width - width * scale) / 2;
   const y = stage.top + (stage.height - height * scale) / 2;
@@ -100,8 +114,8 @@ export function placePages<T extends SourcePage>(pages: readonly T[], stage: Rec
       width: page.rect.width * scale,
       height: page.rect.height * scale,
     },
-    bounds: WHOLE_PAGE,
-    whole: WHOLE_PAGE,
+    bounds: page.trim,
+    whole: page.trim,
     strip: false,
   }));
 }

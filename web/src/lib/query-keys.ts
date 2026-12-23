@@ -15,7 +15,9 @@ export const queryKeys = {
   discoverHome: (origin: string, genresKey: string) => ['discoverHome', origin, genresKey] as const,
   discoverBrowse: (origin: string, genresKey: string, tagsKey: string, status: string, sort: string) =>
     ['discoverBrowse', origin, genresKey, tagsKey, status, sort] as const,
-  mediaRecommendations: (mediaId: number) => ['mediaRecommendations', mediaId] as const,
+  /** Recommendations and relations of a manga, by its AniList id. */
+  mediaConnections: (mediaId: number) => ['mediaConnections', mediaId] as const,
+  cast: (mediaId: number) => ['cast', mediaId] as const,
   mediaArt: (mediaId: number) => ['mediaArt', mediaId] as const,
   /** Recommendations computed from the mangas that weigh most (`seedsKey`). */
   personalRecommendations: (seedsKey: string) => ['personalRecommendations', seedsKey] as const,

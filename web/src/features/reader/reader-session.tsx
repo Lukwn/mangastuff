@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
 import { NOTICE_ACTION_CLASS, Notice } from '../../components/notice';
 import type { ChapterListItemFragment, MangaDetailFragment } from '../../graphql/generated/graphql';
+import { CastDialog } from '../cast/cast-dialog';
 import { EndingWarmup } from '../ending/ending-warmup';
 import { isSeriesFinished } from '../ending/series-ending';
 import { copiesOf } from '../manga/chapter-copies';
@@ -92,7 +93,15 @@ export function ReaderSession({
   }, []);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const chrome = useAutoHide(settingsOpen);
+  const [castOpen, setCastOpen] = useState(false);
+  // Also pinned under the cast: a hidden bar would hide the cursor over the dialog.
+  const chrome = useAutoHide(settingsOpen || castOpen);
+  const openCast = manga
+    ? () => {
+        setSettingsOpen(false);
+        setCastOpen(true);
+      }
+    : undefined;
 
   // A mode change remounts the view at the page being read (state adjusted during render).
   const mode = settings.mode;
@@ -222,6 +231,7 @@ export function ReaderSession({
     toggleFullscreen,
     cycleMode: () => setScoped('manga', mangaId, 'mode', nextReadingMode(mode)),
     cut: () => startClipping(),
+    cast: () => openCast?.(),
     escape: () => {
       if (settingsOpen) setSettingsOpen(false);
       else void navigate(`/manga/${mangaId}`);
@@ -275,6 +285,7 @@ export function ReaderSession({
         settingsOpen={settingsOpen}
         onToggleSettings={() => setSettingsOpen((open) => !open)}
         onCut={() => startClipping()}
+        onCast={openCast}
         clipCount={clips.count}
         onSeek={(index) => {
           chrome.show();
@@ -297,6 +308,7 @@ export function ReaderSession({
           coverOffset={settings.coverOffset}
           rtl={rtl}
           fitMode={settings.pagedFitMode}
+          trimMargins={settings.trimMargins}
           extraPreloadUrls={extraPreloadUrls}
           onPageChange={handlePageChange}
           onToggleChrome={toggleChrome}
@@ -338,6 +350,7 @@ export function ReaderSession({
         </span>
       )}
       {finished && nearEnd && manga && <EndingWarmup manga={manga} />}
+      {castOpen && manga && <CastDialog manga={manga} onClose={() => setCastOpen(false)} />}
       {clipping && <ClipOverlay press={clipping.press} onClose={() => setClipping(null)} onSave={saveClip} />}
       {clips.failed.length > 0 ? (
         <Notice text="No se pudo guardar el recorte" onClose={clips.dismiss}>

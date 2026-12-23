@@ -7,6 +7,7 @@ import type { MangaDetailFragment, MangaStatus } from '../../graphql/generated/g
 import { ownCover } from '../../lib/own-cover';
 import { useSharpestCover } from '../../lib/sharpest-cover';
 import { COVER_TRANSITION } from '../../lib/view-transition';
+import { CastDialog } from '../cast/cast-dialog';
 import { useMangaArt } from '../home/manga-art';
 import { useOpenTome } from '../reader/open-tome';
 import { TrackingDialog } from '../tracking/tracking-dialog';
@@ -16,6 +17,7 @@ import { batchSize, hasEnded, isGathering } from './chapter-batch';
 import type { ReadTarget } from './chapter-utils';
 import { useSetInLibrary, useUpdateMangaCategories } from './manga-queries';
 import { MENU_ITEM, MoreMenu } from './more-menu';
+import { useStory } from './use-story';
 
 const STATUS_LABELS: Record<MangaStatus, string | null> = {
   ONGOING: 'En publicación',
@@ -49,6 +51,8 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [trackingOpen, setTrackingOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
+  const [castOpen, setCastOpen] = useState(false);
+  const story = useStory(manga);
   const setInLibrary = useSetInLibrary(manga.id);
   const updateCategories = useUpdateMangaCategories(manga.id);
 
@@ -76,6 +80,7 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
           </Fragment>
         )),
     ],
+    ...story.facts,
     ['Estado', STATUS_LABELS[manga.status]],
     ['Capítulos', progress],
     ['Fuente', manga.source?.displayName],
@@ -173,6 +178,11 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
                         Seguimiento
                       </button>
                     </li>
+                    <li>
+                      <button type="button" onClick={run(() => setCastOpen(true))} className={MENU_ITEM}>
+                        Reparto
+                      </button>
+                    </li>
                     {finished && (
                       <li>
                         <Link to={`/manga/${manga.id}/fin`} className={MENU_ITEM}>
@@ -267,6 +277,8 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
         </dl>
       </div>
 
+      {story.preview}
+      {castOpen && <CastDialog manga={manga} onClose={() => setCastOpen(false)} />}
       {batchOpen && <BatchDialog mangaId={manga.id} current={batch} onClose={() => setBatchOpen(false)} />}
       {trackingOpen && <TrackingDialog manga={manga} onClose={() => setTrackingOpen(false)} />}
       {categoriesOpen && (

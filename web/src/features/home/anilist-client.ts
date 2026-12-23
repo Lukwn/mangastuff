@@ -333,9 +333,19 @@ export async function fetchDiscoverBrowse({
   };
 }
 
-const MEDIA_RECOMMENDATIONS_QUERY = `
-query MediaRecommendations($id: Int!) {
+const MEDIA_CONNECTIONS_QUERY = `
+query MediaConnections($id: Int!) {
   media: Media(id: $id, type: MANGA) {
+    relations {
+      edges {
+        relationType(version: 2)
+        node {
+          type
+          isAdult
+          ${MEDIA_FIELDS}
+        }
+      }
+    }
     recommendations(page: 1, perPage: 25, sort: [RATING_DESC]) {
       nodes {
         rating
@@ -371,12 +381,88 @@ function recommendedMangas<TMedia extends { id: number }>(
   return result;
 }
 
-/** Mangas AniList readers recommend after the given one, most voted first. */
-export async function fetchMediaRecommendations(mediaId: number, signal?: AbortSignal): Promise<DiscoverMedia[]> {
+/** A work tied to another: its prequel, an adaptation… */
+export interface MediaRelation {
+  relationType: string;
+  media: DiscoverMedia & { type?: string; isAdult?: boolean | null };
+}
+
+export interface MediaConnections {
+  /** Mangas AniList readers recommend after this one, most voted first. */
+  recommendations: DiscoverMedia[];
+  relations: MediaRelation[];
+}
+
+export async function fetchMediaConnections(mediaId: number, signal?: AbortSignal): Promise<MediaConnections> {
   const { media } = await anilistRequest<{
-    media?: { recommendations?: { nodes?: (RecommendationNode<DiscoverMedia> | null)[] } } | null;
-  }>(MEDIA_RECOMMENDATIONS_QUERY, { id: mediaId }, signal);
-  return recommendedMangas(media?.recommendations?.nodes).map((item) => item.media);
+    media?: {
+      relations?: { edges?: { relationType: string; node: MediaRelation['media'] | null }[] };
+      recommendations?: { nodes?: (RecommendationNode<DiscoverMedia> | null)[] };
+    } | null;
+  }>(MEDIA_CONNECTIONS_QUERY, { id: mediaId }, signal);
+  return {
+    recommendations: recommendedMangas(media?.recommendations?.nodes).map((item) => item.media),
+    relations: (media?.relations?.edges ?? []).flatMap(({ relationType, node }) =>
+      node ? [{ relationType, media: node }] : [],
+    ),
+  };
+}
+
+const MEDIA_CAST_QUERY = `
+query MediaCast($id: Int!) {
+  media: Media(id: $id, type: MANGA) {
+    characters(sort: [ROLE, RELEVANCE, ID], perPage: 25) {
+      edges {
+        role
+        node {
+          id
+          name {
+            full
+            native
+          }
+          image {
+            large
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+export interface CastMember {
+  id: number;
+  /** MAIN, SUPPORTING or BACKGROUND. */
+  role: string | null;
+  name: string;
+  native: string | null;
+  image: string | null;
+}
+
+interface CharacterEdge {
+  role: string | null;
+  node: {
+    id: number;
+    name: { full: string | null; native: string | null };
+    image: { large: string | null } | null;
+  };
+}
+
+/** Names and portraits only: descriptions and alternative names give the story away. */
+export async function fetchCast(mediaId: number, signal?: AbortSignal): Promise<CastMember[]> {
+  const { media } = await anilistRequest<{ media?: { characters?: { edges?: CharacterEdge[] } } | null }>(
+    MEDIA_CAST_QUERY,
+    { id: mediaId },
+    signal,
+  );
+  return (media?.characters?.edges ?? []).map(({ role, node: { id, name, image } }) => ({
+    id,
+    role,
+    name: name.full ?? name.native ?? '?',
+    native: name.full ? name.native : null,
+    // AniList's placeholder is not a portrait.
+    image: image?.large && !image.large.endsWith('/default.jpg') ? image.large : null,
+  }));
 }
 
 const RECOMMENDATION_GRAPH_QUERY = `

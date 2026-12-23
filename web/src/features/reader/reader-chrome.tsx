@@ -24,6 +24,8 @@ interface ReaderChromeProps {
   settingsOpen: boolean;
   onToggleSettings: () => void;
   onCut: () => void;
+  /** Undefined until the manga has loaded. */
+  onCast: (() => void) | undefined;
   /** Clippings cut in this session. */
   clipCount: number;
   onSeek: (pageIndex: number) => void;
@@ -58,6 +60,7 @@ export function ReaderChrome({
   settingsOpen,
   onToggleSettings,
   onCut,
+  onCast,
   clipCount,
   onSeek,
   onSelectChapter,
@@ -153,7 +156,7 @@ export function ReaderChrome({
         {settingsOpen && (
           <div className="pointer-events-auto absolute top-full right-0 w-full bg-ground transition-[opacity,translate] duration-200 ease-out sm:w-104 starting:-translate-y-3 starting:opacity-0">
             <div className="max-h-[calc(100dvh-8.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain p-5 sm:p-6">
-              <ReaderSettingsPanel mangaId={mangaId} />
+              <ReaderSettingsPanel mangaId={mangaId} onCast={onCast} />
             </div>
           </div>
         )}

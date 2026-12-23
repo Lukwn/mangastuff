@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type ReactNode,
   type Ref,
   useCallback,
@@ -15,6 +16,7 @@ import type { ImageSize } from '../image-preloader';
 import { type PagedFitMode, READER_BACKGROUND_CLASS, useReaderSettings } from '../reader-settings';
 import type { ReaderViewHandle, StepDelta, StepOptions } from '../reader-view';
 import { usePreloadedImages } from '../use-preloaded-images';
+import { type Insets, NO_TRIM, canTrim, hasTrim, insetCss, measureMargins, pairMargins, shownArea } from './page-trim';
 import { type Spread, buildSpreads, spreadIndexOf } from './spreads';
 import { SCROLL_END_TOLERANCE_PX, remainingScroll, usePagedGestures } from './use-paged-gestures';
 
@@ -36,6 +38,7 @@ interface PagedReaderProps {
   coverOffset: boolean;
   rtl: boolean;
   fitMode: PagedFitMode;
+  trimMargins: boolean;
   /** Lower-priority URLs to warm up (e.g. first pages of the next chapter). */
   extraPreloadUrls: readonly string[];
   /** Last visible page (progress) and first visible page (indicator). */
@@ -65,6 +68,7 @@ export function PagedReader({
   coverOffset,
   rtl,
   fitMode,
+  trimMargins,
   extraPreloadUrls,
   onPageChange,
   onToggleChrome,
@@ -86,10 +90,18 @@ export function PagedReader({
   // Real sizes drive spread detection (wide pages are never paired).
   const [sizes, setSizes] = useState<ReadonlyMap<number, ImageSize>>(() => new Map());
   const indexByUrl = useMemo(() => new Map(pages.map((url, index) => [url, index])), [pages]);
+  // Measured with the size, so a page never changes on screen; also with the switch off.
+  const [insets, setInsets] = useState<ReadonlyMap<number, Insets>>(() => new Map());
+  const measured = useRef(new Set<number>());
   const handleSize = useCallback(
-    (url: string, size: ImageSize) => {
+    (url: string, size: ImageSize, image: HTMLImageElement) => {
       const index = indexByUrl.get(url);
       if (index === undefined) return;
+      if (canTrim() && !measured.current.has(index)) {
+        measured.current.add(index);
+        const found = measureMargins(image);
+        setInsets((current) => new Map(current).set(index, found));
+      }
       setSizes((current) => {
         const previous = current.get(index);
         if (previous?.width === size.width && previous.height === size.height) return current;
@@ -234,7 +246,13 @@ export function PagedReader({
       {shown === 'end' ? (
         <div className="m-auto w-full">{endPanel}</div>
       ) : shown !== null && shown.every((index) => status.get(pages[index] ?? '') === 'ready') ? (
-        <SpreadView pages={pages} spread={shown} rtl={rtl} fitMode={fitMode} />
+        <SpreadView
+          pages={pages}
+          spread={shown}
+          rtl={rtl}
+          fitMode={fitMode}
+          insets={trimMargins && canTrim() ? insets : undefined}
+        />
       ) : null}
 
       {targetFailed !== undefined ? (
@@ -292,31 +310,43 @@ function SpreadView({
   spread,
   rtl,
   fitMode,
+  insets,
 }: {
   pages: readonly string[];
   spread: Spread;
   rtl: boolean;
   fitMode: PagedFitMode;
+  /** By page index; undefined when nothing is trimmed. */
+  insets: ReadonlyMap<number, Insets> | undefined;
 }) {
   // Reading order → screen order: in RTL the first page of the spread goes on the right.
   const visual = rtl ? [...spread].reverse() : spread;
   const pair = spread.length > 1;
+  const found = visual.map((index) => insets?.get(index) ?? NO_TRIM);
+  const trims = pair ? pairMargins(found[0]!, found[1]!) : found;
   return (
     <div className={`m-auto flex shrink-0 ${WRAPPER_CLASS[fitMode]}`}>
-      {visual.map((index, position) => (
-        <img
-          key={pages[index]}
-          src={pages[index]}
-          alt={`Página ${index + 1}`}
-          data-page-index={index}
-          draggable={false}
-          className={`block shrink-0 [-webkit-touch-callout:none] ${imageClass(
-            fitMode,
-            pair,
-            position === 0 ? 'left' : 'right',
-          )}`}
-        />
-      ))}
+      {visual.map((index, position) => {
+        const trim = trims[position]!;
+        const area = hasTrim(trim) ? shownArea(trim) : undefined;
+        return (
+          <img
+            key={pages[index]}
+            src={pages[index]}
+            alt={`Página ${index + 1}`}
+            data-page-index={index}
+            draggable={false}
+            // The picture becomes its shown part, so every fit keeps working.
+            style={area && ({ objectViewBox: insetCss(area) } as CSSProperties)}
+            data-trim={area && JSON.stringify(area)}
+            className={`block shrink-0 [-webkit-touch-callout:none] ${imageClass(
+              fitMode,
+              pair,
+              position === 0 ? 'left' : 'right',
+            )}`}
+          />
+        );
+      })}
     </div>
   );
 }

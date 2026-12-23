@@ -20,6 +20,7 @@ import {
   useMangaSettings,
   useReaderSettings,
 } from './reader-settings';
+import { canTrim } from './paged/page-trim';
 
 const SCOPE_OPTIONS: SegmentOption<SettingsScope>[] = [
   { value: 'manga', label: 'Este manga' },
@@ -61,7 +62,7 @@ const GAP_OPTIONS: SegmentOption<'0' | '8' | '16'>[] = [
   { value: '16', label: 'Amplio' },
 ];
 
-export function ReaderSettingsPanel({ mangaId }: { mangaId: number }) {
+export function ReaderSettingsPanel({ mangaId, onCast }: { mangaId: number; onCast: (() => void) | undefined }) {
   const store = useReaderSettings();
   const effective = useMangaSettings(mangaId);
   const hasOverrides = Object.keys(store.mangaOverrides[mangaId] ?? {}).length > 0;
@@ -77,6 +78,10 @@ export function ReaderSettingsPanel({ mangaId }: { mangaId: number }) {
 
   return (
     <div className="space-y-5">
+      <button type="button" disabled={!onCast} onClick={onCast} className={buttonClass('secondary', 'md', 'w-full')}>
+        Reparto <span className="ml-1 font-medium pointer-coarse:hidden">(tecla P)</span>
+      </button>
+
       <div className="space-y-2.5">
         <Segmented label="Guardar cambios en" options={SCOPE_OPTIONS} value={scope} onChange={setScope} />
         <div className="flex min-h-9 items-center justify-between gap-2 text-[0.8125rem] text-muted">
@@ -151,6 +156,14 @@ export function ReaderSettingsPanel({ mangaId }: { mangaId: number }) {
               onChange={(value) => set('pagedFitMode', value)}
             />
           </Setting>
+          {canTrim() && (
+            <SwitchRow
+              label="Recortar márgenes"
+              detail="Quita el borde blanco o negro de las páginas escaneadas."
+              checked={values.trimMargins}
+              onChange={(value) => set('trimMargins', value)}
+            />
+          )}
           {values.mode === 'double' && (
             <SwitchRow
               label="Portada sola"

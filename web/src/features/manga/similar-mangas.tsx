@@ -6,7 +6,7 @@ import type { MangaDetailFragment } from '../../graphql/generated/graphql';
 import type { DiscoverMedia } from '../home/anilist-client';
 import { DiscoverPreviewDialog } from '../home/discover-preview-dialog';
 import { DiscoverShelf } from '../home/discover-shelf';
-import { mediaRecommendationsQueryOptions } from '../home/home-queries';
+import { mediaConnectionsQueryOptions } from '../home/home-queries';
 import { buildLibraryIndex, findInLibrary } from '../home/home-utils';
 import { aniListIdQueryOptions, useHiddenMedia } from '../home/recommendation-queries';
 import { libraryMangasQueryOptions } from '../library/library-queries';
@@ -26,9 +26,9 @@ export function SimilarMangas({ manga }: { manga: MangaDetailFragment }) {
   const libraryIndex = useMemo(() => buildLibraryIndex(library.data ?? []), [library.data]);
   const hidden = useHiddenMedia();
   const mediaId = useQuery(aniListIdQueryOptions(queryClient, manga, open));
-  const similar = useQuery(mediaRecommendationsQueryOptions(mediaId.data ?? 0, open && Boolean(mediaId.data)));
+  const similar = useQuery(mediaConnectionsQueryOptions(mediaId.data ?? 0, open && Boolean(mediaId.data)));
   const items = useMemo(
-    () => (similar.data ?? []).filter((media) => !hidden.data?.has(media.id)),
+    () => (similar.data?.recommendations ?? []).filter((media) => !hidden.data?.has(media.id)),
     [similar.data, hidden.data],
   );
 

@@ -34,9 +34,8 @@ export function NextUp({ big, rest }: { big: Suggestion; rest: readonly Suggesti
         <div>
           <h3 className="title text-[clamp(2.75rem,7vw,5.25rem)] wrap-anywhere">{titleOf(big)}</h3>
           <p className="mt-3 mb-4.5 max-w-[22em] font-semibold">
-            {big.manga
-              ? 'Lo recomiendan los lectores de este, y ya lo tienes en tu biblioteca sin empezar.'
-              : 'Lo recomiendan los lectores de este.'}
+            {big.continues ? 'La historia sigue aquí' : 'Lo recomiendan los lectores de este'}
+            {big.manga ? ', y ya lo tienes en tu biblioteca sin empezar.' : '.'}
           </p>
           {big.manga ? (
             <StartReading manga={big.manga} />

@@ -19,6 +19,7 @@ function renderReader(props: Partial<ComponentProps<typeof PagedReader>> = {}) {
       coverOffset={false}
       rtl={false}
       fitMode="screen"
+      trimMargins
       extraPreloadUrls={[]}
       onPageChange={vi.fn()}
       onToggleChrome={vi.fn()}

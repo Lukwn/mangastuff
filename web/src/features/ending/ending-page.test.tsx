@@ -11,7 +11,7 @@ import {
 import { execute } from '../../lib/graphql-client';
 import { listClips } from '../clips/clips-api';
 import { fetchVolumes } from '../covers/covers-api';
-import { fetchMediaRecommendations } from '../home/anilist-client';
+import { fetchMediaConnections } from '../home/anilist-client';
 import { EndingPage } from './ending-page';
 
 vi.mock('../../lib/graphql-client', () => ({ execute: vi.fn() }));
@@ -24,7 +24,7 @@ vi.mock('../home/anilist-client', async (original) => ({
     bannerImage: null,
     coverImage: { extraLarge: null },
   })),
-  fetchMediaRecommendations: vi.fn(),
+  fetchMediaConnections: vi.fn(),
 }));
 
 const manga = {
@@ -90,7 +90,7 @@ describe('EndingPage', () => {
       { id: 'c1', mangaId: 7, chapterId: 1, chapterName: 'Chapter 1', page: 2, width: 400, height: 600, imageUrl: '/c1' },
     ] as never);
     vi.mocked(fetchVolumes).mockResolvedValue([volume(1), volume(2)]);
-    vi.mocked(fetchMediaRecommendations).mockResolvedValue([media] as never);
+    vi.mocked(fetchMediaConnections).mockResolvedValue({ recommendations: [media], relations: [] } as never);
   });
   afterEach(() => {
     cleanup();
@@ -111,10 +111,33 @@ describe('EndingPage', () => {
     expect(screen.getByRole('link', { name: 'Releer desde el principio' }).getAttribute('href')).toBe('/manga/7/chapter/1');
   });
 
+  it('puts the sequel first, even without recommendations', async () => {
+    const sequel = { ...media, id: 100, type: 'MANGA', title: { english: 'Part two', romaji: null, native: null } };
+    vi.mocked(fetchMediaConnections).mockResolvedValue({
+      recommendations: [],
+      relations: [{ relationType: 'SEQUEL', media: sequel }],
+    } as never);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Part two' })).toBeTruthy();
+    expect(screen.getByText('La historia sigue aquí.')).toBeTruthy();
+  });
+
+  it('keeps a recommendation beside the sequel, without repeating it', async () => {
+    const sequel = { ...media, id: 100, type: 'MANGA', title: { english: 'Part two', romaji: null, native: null } };
+    vi.mocked(fetchMediaConnections).mockResolvedValue({
+      recommendations: [sequel, media],
+      relations: [{ relationType: 'SEQUEL', media: sequel }],
+    } as never);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Part two' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Another one' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Part two' })).toBeNull();
+  });
+
   it('leaves out what there is nothing for', async () => {
     vi.mocked(fetchVolumes).mockResolvedValue([]);
     vi.mocked(listClips).mockResolvedValue([]);
-    vi.mocked(fetchMediaRecommendations).mockResolvedValue([]);
+    vi.mocked(fetchMediaConnections).mockResolvedValue({ recommendations: [], relations: [] });
     renderPage();
     expect((await screen.findByAltText('Portada de The series')).getAttribute('src')).toBe('/thumbnail');
     expect(screen.queryByRole('heading', { name: 'De tomo en tomo' })).toBeNull();

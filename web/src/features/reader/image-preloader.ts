@@ -6,7 +6,7 @@ export interface ImageSize {
 export type PreloadStatus = 'ready' | 'error';
 
 export interface PreloaderListener {
-  onReady: (url: string, size: ImageSize) => void;
+  onReady: (url: string, size: ImageSize, image: HTMLImageElement) => void;
   onError: (url: string) => void;
   /** The image left the wanted window and its decoded copy was dropped. */
   onRelease: (url: string) => void;
@@ -95,7 +95,7 @@ export class ImagePreloader {
         () => {
           if (this.entries.get(entry.url) !== entry) return; // released meanwhile
           entry.state = 'ready';
-          this.listener.onReady(entry.url, { width: image.naturalWidth, height: image.naturalHeight });
+          this.listener.onReady(entry.url, { width: image.naturalWidth, height: image.naturalHeight }, image);
         },
         () => {
           if (this.entries.get(entry.url) !== entry) return;

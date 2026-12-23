@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Dialog } from '../../components/dialog';
 import { ErrorText } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { InkTitle } from '../../components/ink-title';
 import { TEXT_LINK, buttonClass, chipClass } from '../../components/styles';
+import { libraryMangasQueryOptions } from '../library/library-queries';
 import type { LibraryManga } from '../library/library-utils';
 import type { DiscoverMedia } from './anilist-client';
 import { DiscoverCard } from './discover-shelf';
-import { mediaRecommendationsQueryOptions } from './home-queries';
+import { mediaConnectionsQueryOptions } from './home-queries';
 import {
+  buildLibraryIndex,
   cleanDescription,
   genreLabel,
   mediaStatusLabel,
@@ -19,6 +21,8 @@ import {
   searchTitles,
 } from './home-utils';
 import { hideVariables, useHiddenMedia, useSetHidden } from './recommendation-queries';
+import { StoryTitles } from './story-titles';
+import { storyGroups } from './story';
 
 interface DiscoverPreviewDialogProps {
   media: DiscoverMedia;
@@ -41,9 +45,13 @@ export function DiscoverPreviewDialog({
   const hidden = useHiddenMedia();
   const setHidden = useSetHidden();
   const isHidden = hidden.data?.has(media.id) ?? false;
-  const recommendations = useQuery(mediaRecommendationsQueryOptions(media.id, true));
+  const connections = useQuery(mediaConnectionsQueryOptions(media.id, true));
+  const relations = onSelectMedia ? connections.data?.relations : undefined;
+  const library = useQuery({ ...libraryMangasQueryOptions(), enabled: Boolean(relations?.length) });
+  const libraryIndex = useMemo(() => buildLibraryIndex(library.data ?? []), [library.data]);
+  const story = relations && !library.isPending ? storyGroups(relations, libraryIndex) : [];
 
-  const similar = (recommendations.data ?? []).filter((item) => !hidden.data?.has(item.id));
+  const similar = (connections.data?.recommendations ?? []).filter((item) => !hidden.data?.has(item.id));
   const title = preferredTitle(media);
   const secondaryTitle =
     media.title.romaji && media.title.romaji.toLowerCase() !== title.toLowerCase()
@@ -207,6 +215,19 @@ export function DiscoverPreviewDialog({
               ))}
             </div>
           </div>
+        )}
+
+        {onSelectMedia && story.length > 0 && (
+          <dl className="grid grid-cols-[6.75rem_minmax(0,1fr)] border-b border-line text-sm">
+            {story.map(({ kind, label, entries }) => (
+              <div key={kind} className="col-span-full grid grid-cols-subgrid border-t border-line py-2.5">
+                <dt className="text-muted">{label}</dt>
+                <dd>
+                  <StoryTitles entries={entries} onPreview={onSelectMedia} />
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
 
         {onSelectMedia && similar.length > 0 && (

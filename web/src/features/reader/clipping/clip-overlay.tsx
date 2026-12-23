@@ -1,10 +1,11 @@
 import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { buttonClass } from '../../../components/styles';
 import type { Area } from '../../clips/clips-api';
+import { insetCss } from '../paged/page-trim';
 import { analysePanels } from './analyse-panels';
 import { HANDLES, type Handle, type Point, clampPoint, contains, drawArea, moveArea, panelAt, resizeArea } from './clip-area';
 import { type ReaderPageOnScreen, collectPages } from './collect-pages';
-import { type Placement, type Rect, placePages } from './stage-layout';
+import { type Placement, type Rect, placePages, shownRect } from './stage-layout';
 
 const ENTER_MS = 350;
 const PANEL_STAGGER_MS = 35;
@@ -117,7 +118,10 @@ export function ClipOverlay({
       dialog.focus({ preventScroll: true });
     }
     if (press) {
-      const page = collectPages().find(({ rect }) => contains({ x: rect.left, y: rect.top, ...rect }, press));
+      const page = collectPages().find((item) => {
+        const { left, top, width, height } = shownRect(item);
+        return contains({ x: left, y: top, width, height }, press);
+      });
       if (page) pressed.current = { index: page.index, point: fraction(page.rect, press.x, press.y) };
     }
     layOut();
@@ -349,10 +353,14 @@ export function ClipOverlay({
               decoding="sync"
               draggable={false}
               className="pointer-events-none block h-full w-full"
+              style={{ clipPath: insetCss(page.trim) }}
             />
             {!selection && (
               <>
-                <div className="absolute inset-0 bg-black/55 transition-opacity starting:opacity-0" />
+                <div
+                  className="absolute inset-0 bg-black/55 transition-opacity starting:opacity-0"
+                  style={{ clipPath: insetCss(page.trim) }}
+                />
                 {panels.get(page.index)?.map((panel, order) => (
                   <div
                     key={order}

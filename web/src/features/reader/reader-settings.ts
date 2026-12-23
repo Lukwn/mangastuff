@@ -43,6 +43,8 @@ export interface MangaScopedSettings {
   pagedFitMode: PagedFitMode;
   /** Double page: show the first page (cover) alone so the spreads line up. */
   coverOffset: boolean;
+  /** Paged modes: the white or black border of the scan is not shown. */
+  trimMargins: boolean;
 }
 
 export type MangaOverrides = Partial<MangaScopedSettings>;
@@ -100,6 +102,7 @@ const DEFAULTS: ReaderSettingsValues = {
     cascadeWidthMode: 'max-width',
     pagedFitMode: 'screen',
     coverOffset: true,
+    trimMargins: true,
   },
   mangaOverrides: {},
   cascadeMaxWidth: 800,
@@ -165,13 +168,13 @@ export const useReaderSettings = create<ReaderSettingsState>()(
     }),
     {
       name: 'lector.reader-settings',
-      version: 3,
+      version: 4,
       migrate: (persisted, version) => migrateSettings(persisted, version),
     },
   ),
 );
 
-/** v1 kept mode/direction defaults flat; v3 adds visual and transition preferences. */
+/** v1 kept mode/direction defaults flat; later versions only add settings, filled from DEFAULTS. */
 function migrateSettings(persisted: unknown, version: number): ReaderSettingsValues {
   if (typeof persisted !== 'object' || persisted === null) return DEFAULTS;
   const old = persisted as Record<string, unknown>;
@@ -195,6 +198,7 @@ function migrateSettings(persisted: unknown, version: number): ReaderSettingsVal
       cascadeWidthMode: pick('cascadeWidthMode', DEFAULTS.defaults.cascadeWidthMode),
       pagedFitMode: pick('pagedFitMode', DEFAULTS.defaults.pagedFitMode),
       coverOffset: DEFAULTS.defaults.coverOffset,
+      trimMargins: DEFAULTS.defaults.trimMargins,
     },
     mangaOverrides: pick('mangaOverrides', DEFAULTS.mangaOverrides),
     cascadeMaxWidth: pick('cascadeMaxWidth', DEFAULTS.cascadeMaxWidth),

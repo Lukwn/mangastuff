@@ -6,7 +6,7 @@ import {
   type DiscoverStatus,
   fetchDiscoverBrowse,
   fetchDiscoverHome,
-  fetchMediaRecommendations,
+  fetchMediaConnections,
 } from './anilist-client';
 import { recentStartDateInt } from './home-utils';
 
@@ -75,10 +75,10 @@ export function discoverBrowseQueryOptions({
   });
 }
 
-export function mediaRecommendationsQueryOptions(mediaId: number, enabled: boolean) {
+export function mediaConnectionsQueryOptions(mediaId: number, enabled: boolean) {
   return queryOptions({
-    queryKey: queryKeys.mediaRecommendations(mediaId),
-    queryFn: ({ signal }) => fetchMediaRecommendations(mediaId, signal),
+    queryKey: queryKeys.mediaConnections(mediaId),
+    queryFn: ({ signal }) => fetchMediaConnections(mediaId, signal),
     staleTime: 60 * 60_000,
     gcTime: 2 * 60 * 60_000,
     retry: 0,
