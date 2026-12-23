@@ -11,7 +11,7 @@ infra/   Docker Compose dev (Suwayomi + Byparr) y prod (+ Caddy), .env.example
   docker-compose.monitoring.yml     Beszel + Dozzle (opcional, solo 127.0.0.1)
   scripts/backup.sh                 copias de Suwayomi fuera del volumen (ver docs/despliegue.md)
   clips.Dockerfile                  imagen del servicio de recortes
-clips/   Servicio que guarda los recortes de viñetas (Node + TypeScript, sin dependencias ni compilación)
+clips/   Servicio que guarda los recortes y las portadas propias, y trae de MangaDex las portadas de los tomos (Node + TypeScript, sin dependencias ni compilación)
 docs/    despliegue.md: guía de la VM (Docker, Tailscale, actualizaciones, copias)
 android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Material ni AppCompat; Room, Coil, SubsamplingScaleImageView)
   app/src/main/java/com/lukwn/lectormanga/
@@ -40,7 +40,7 @@ web/     Frontend (Vite + React + TS, PWA)
   accent-icons.ts                   plugin de Vite: icono y manifiesto de cada color de acento
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, clips, search, extensions, downloads, history, migration, tracking, auth, users
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, clips, search, extensions, downloads, history, migration, tracking, covers, ending, auth, users
   src/components/                   componentes compartidos (icon, dialog, ink-title, controls, shelf, feedback…) y styles.ts
   src/assets/                       fuentes M PLUS 1 (texto) y Sofia Sans Extra Condensed (titulares), OFL y autoalojadas
   src/lib/                          graphql-client (execute), authorized-fetch, query-client, title-size, cover-tone, sharpest-cover
@@ -111,6 +111,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Botones, chips y rejillas de portadas: clases de `src/components/styles.ts` (`buttonClass`, `iconButtonClass`, `chipClass`, `COVER_GRID`). Diálogos siempre con `Dialog`; estados vacíos, errores y esqueletos con `feedback.tsx`.
 - **Navegación:** palabras en la letra de los titulares sobre un bloque del color de la página, sin cristal ni esquinas redondas. Desde `sm`, arriba: recorta la esquina de la ilustración en Inicio y la ficha, y ocupa todo el ancho en las demás; en móvil, una franja abajo. Lo que se queda fijo debajo (pestañas de la biblioteca, fechas del historial) sigue el mismo estilo. «Más» abre un índice a toda altura (`app/index-panel.tsx`) con historial, seguimiento, extensiones y cuenta (y descargas en móvil).
 - **Buscar** (`features/search/`): capa a pantalla completa con la biblioteca, que también se abre escribiendo en cualquier pantalla menos el lector (`useTypeToSearch`; no si el foco está en un campo o hay un diálogo abierto).
+- En un `useEffect`, `scrollTo` y similares siempre entre llaves: en Chromium reciente devuelven una promesa y React la tomaría por la función de limpieza.
 - `<ScrollRestoration/>` en `app-layout.tsx`: sin él, una página nueva se abre con el desplazamiento de la anterior.
 - La portada viaja de la tarjeta a la ficha con *view transitions* (`markCover` en `lib/view-transition.ts`): solo se nombra la pulsada, para no animar toda la rejilla. Todo respeta `prefers-reduced-motion`.
 - `useMangaArt` (`features/home/manga-art.ts`) pide a AniList el banner solo si ya se conoce su id; si no, se usa la portada. `useSharpestCover` prefiere la mayor de las dos versiones de una portada (Suwayomi / AniList), pero nunca cambia la que se está viendo, porque suelen ser dibujos distintos: la recuerda (`lector.sharp-covers`) y la usa desde la siguiente visita.
@@ -154,6 +155,21 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - El recorte se corta de la imagen original, no de lo que se ve en pantalla, y se sube en segundo plano desde `clip-store.ts`, fuera del lector, para que cambiar de capítulo no lo pierda.
 - **`/clips`** (`features/clips/`): mural de recortes y, con `?ver=marcadores`, los capítulos marcados. «Ir a la página» abre el lector como visita (`page` en el estado de navegación, `visiting` en `use-reader-progress.ts`): no toca el progreso hasta que se lee más allá de lo leído.
 
+## Portada propia (`web/src/features/covers/`)
+
+- Cada cuenta puede cambiar la portada de un manga por la de un tomo o un recorte suyo, encuadrada a mano (`/manga/:id/portada`, menú «···» de la ficha; `?recorte=<id>` la abre con ese recorte elegido).
+- La imagen se sube al servicio (`POST /api/clips/covers`, una carpeta `covers/` por cuenta, 1 MB como mucho) y **nunca se borra ni se cambia**; cuál usa cada manga lo dice la meta de Suwayomi `lector.cover` (el id, o `''` = la original). Por eso deshacer es escribir el valor anterior y al cambiar de fuente basta con copiar la meta.
+- **Donde se enseñe un manga del usuario, usar `coverOf(manga)`** (`lib/own-cover.ts`), nunca `thumbnailUrl`, y pedir `meta` en la query. Los catálogos, «Mejores coincidencias» y el cambio de fuente enseñan a propósito la portada de cada fuente.
+- La portada propia gana a `useSharpestCover` y al banner de AniList en la ficha.
+- **Portadas de los tomos** (`clips/src/volumes.ts`): vienen de MangaDex y las pide el servicio, porque MangaDex rechaza a los navegadores. Se busca por título, pero solo vale la obra cuyo enlace a AniList coincide. También da qué capítulos trae cada tomo; sus datos tienen errores, así que un tomo que no cuadra se queda sin capítulos. Una respuesta buena se guarda un día en memoria. Las imágenes pasan por el servicio (`?size=256|512`), solo con sesión: no debe ser un proxy abierto.
+
+## Página final (`web/src/features/ending/`)
+
+- `/manga/:id/fin`: al terminar una serie acabada (`isSeriesFinished`: estado completado, último capítulo leído y al menos el 90 % de los distintos; varias traducciones del mismo número cuentan una vez). En los modos paginados se llega pasando la última página (`onFinish` de `PagedReader`); en cascada, desde el panel final. Después, desde el menú «···» de la ficha.
+- El lector pasa el capítulo recién terminado en el estado de navegación (`justRead`), porque puede no estar guardado todavía.
+- Las fechas salen de `lastReadAt`: releer un capítulo las mueve. Si faltan muchas, la página no habla de días.
+- Cada sección espera a las de arriba para que nada se mueva mientras se mira.
+
 ## Descargas en servidor (`web/src/features/downloads/`)
 
 - `/downloads`: cola de descargas activa con *polling* adaptativo (1,5 s descargando, 5 s pausada, parada si está vacía), pausar/reanudar (`StartDownloader` / `StopDownloader`), vaciar cola (`ClearDownloader`) y quitar elementos (`DequeueChapterDownloads`).
@@ -164,7 +180,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 - `/` muestra **Inicio**, en este orden: portada con el último manga a medias (`continue-hero.tsx`), «Nuevo» en amarillo (`news.tsx`), «Tu estantería» de lomos, con las categorías como filtro (`book-shelf.tsx`), el mes en viñetas (`features/history/month-page.tsx`) y **Descubrir**, alimentado por la API pública GraphQL de **AniList** (`anilist-client.ts`, sin auth y con CORS). Todo lo local sale de `LibraryMangas`. La Biblioteca está en `/library`. Mientras carga la biblioteca se reserva el sitio de la portada (`ContinueHeroSkeleton`) y «Descubrir» espera.
 - Una sola petición `DiscoverHome` trae destacado + carriles: «En tendencia», «Nuevos estrenos» (últimos 18 meses), «Populares en emisión» y «Mejor valorados». Filtros por origen (`Todos` / `Manga` / `Manhwa` / `Manhua`, persistido en `lector.home-settings`), estado (`En emisión` / `Finalizado`) y géneros multi-selección; al filtrar o pulsar «Ver todo →» cambia a modo catálogo paginado con scroll infinito (`DiscoverBrowse`).
-- **Recomendaciones personales** (`recommender.ts`, funciones puras; `recommendation-queries.ts`): «Para ti» y «Porque lees…» suman lo que recomiendan los lectores de AniList a partir de los 10 mangas que más pesan (`pickSeeds`: lectura reciente y avanzada; lo abandonado casi no cuenta). Se renuevan una vez al día o al cambiar esos mangas, porque AniList limita las peticiones. Con pocas sugerencias, «Para ti» recurre a los 2 géneros más frecuentes de la biblioteca. **Android tiene la misma lógica en `data/discover/Recommender.kt`: cambiar las dos a la vez.**
+- **Recomendaciones personales** (`recommender.ts`, funciones puras; `recommendation-queries.ts`): «Para ti» y «Porque lees…» suman lo que recomiendan los lectores de AniList a partir de los 10 mangas que más pesan (`pickSeeds`: lectura reciente y avanzada; lo abandonado casi no cuenta). Se renuevan una vez al día o al cambiar esos mangas, porque AniList limita las peticiones. Entre dos obras con el mismo título se elige la más conocida (`bestTitleMatch`). Con pocas sugerencias, «Para ti» recurre a los 2 géneros más frecuentes de la biblioteca. **Android tiene la misma lógica en `data/discover/Recommender.kt`: cambiar las dos a la vez.**
 - El id de AniList de cada manga se guarda en Suwayomi (`lector.anilistId`; `none:<día>` si no se encontró, y se reintenta a los 30 días) y «No me interesa» en `lector.hidden.<id>`: los comparten la web y Android.
 - **Pitfall de AniList:** omitir variables opcionales (`country`, `genres`, `status`, `minStartDate`) cuando no se filtran — enviar `null` explícito hace que AniList devuelva listas vacías (`IS NULL`).
 - Pulsar una tarjeta abre `DiscoverPreviewDialog` (`<dialog>` nativo) con portada, banner, sinopsis limpia, nota, géneros, carril de **Similares** (`MediaRecommendations`) y enlace directo a la biblioteca (si ya coincide por título/sinónimo) o a la búsqueda global (`/browse/search?q=...`) pasando `state: { altTitles }` para probar títulos alternativos (inglés, romaji, sinónimos) en un clic.

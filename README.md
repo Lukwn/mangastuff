@@ -59,6 +59,8 @@
 - **Recomendaciones personales:** *Para ti* y *Porque lees…*, con el motivo de cada sugerencia, a partir de lo que recomiendan los lectores de AniList. *No me interesa* se comparte con la app Android.
 - **Historial, cambio de fuente y seguimiento:** historial de lectura por días, paso de un manga a otra fuente conservando el progreso, y envío de lo leído a AniList, MyAnimeList y otras listas (se conectan desde la web; la app Android también envía el progreso).
 - **Recortes y marcadores:** mantén pulsada una viñeta en el lector (o pulsa **R**) para guardarla; el mural las reúne y cada una lleva de vuelta a su página. Los capítulos marcados tienen su propia lista.
+- **Portada propia:** cambia la portada de cualquier manga por la de otro tomo o por uno de tus recortes, encuadrada a tu gusto. Solo la ve tu cuenta.
+- **Página final:** al terminar una serie acabada, un cierre con cuánto has tardado, sus tomos, lo que recortaste y qué leer después.
 - **Cuentas de usuario:** invitaciones con un enlace de un solo uso y permisos por cuenta (descargar en el servidor, instalar extensiones). Cada una tiene su biblioteca y su progreso.
 - **Biblioteca, Explorar y Extensiones:** categorías personalizadas, fuentes fijadas, filtros nativos por extensión, búsqueda global con *Mejores coincidencias*, gestión de repositorios/extensiones de Mihon y cola de descargas en servidor.
 
@@ -101,7 +103,7 @@ flowchart LR
 | :--- | :--- |
 | [`android/`](android/) | Cliente Android nativo en Kotlin (`minSdk 26`, `targetSdk 35`) con lector propio, Room y descargas `.cbz` vía SAF. |
 | [`web/`](web/) | Frontend Web/PWA en React + TypeScript + Vite + GraphQL Codegen. |
-| [`clips/`](clips/) | Servicio que guarda los recortes de viñetas (Node + TypeScript, sin dependencias). |
+| [`clips/`](clips/) | Servicio que guarda los recortes y las portadas propias (Node + TypeScript, sin dependencias). |
 | [`infra/`](infra/) | Docker Compose de desarrollo, producción (`Caddy + Suwayomi + Clips + Byparr`), monitorización (`Beszel + Dozzle`) y scripts de backup. |
 | [`docs/`](docs/) | Guías de operación y despliegue ([`docs/despliegue.md`](docs/despliegue.md)). |
 | [`scripts/`](scripts/) | Utilidades de desarrollo (p. ej. generador de mangas locales de prueba). |

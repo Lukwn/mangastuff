@@ -14,7 +14,7 @@ tablet / móvil ── tailnet ──► tailscale serve (HTTPS *.ts.net, en la 
 
 - **Por defecto, nada queda expuesto a internet.** Los puertos se publican solo en `127.0.0.1` de la VM. La única entrada es `tailscale serve`, accesible solo desde tu tailnet, y no hay usuario ni contraseña: la barrera es el tailnet.
 - **El acceso sin VPN es opcional** ([más abajo](#alternativa-opcional-acceso-sin-vpn-duckdns--https--login)) y entonces la app exige usuario y contraseña.
-- El servicio `clips` guarda los recortes de viñetas que haces en el lector, porque Suwayomi no puede guardar imágenes. No publica ningún puerto y pregunta a Suwayomi de quién es cada petición, así que cada cuenta solo ve los suyos.
+- El servicio `clips` guarda los recortes de viñetas que haces en el lector, porque Suwayomi no puede guardar imágenes. No publica ningún puerto y pregunta a Suwayomi de quién es cada petición, así que cada cuenta solo ve los suyos. También guarda las portadas propias y pide a MangaDex las portadas de los tomos, así que necesita salida a Internet.
 - La SPA se compila **dentro de Docker** (`infra/web.Dockerfile`), así que en la VM no hace falta Node.
 - Todas las imágenes publican `linux/arm64`. Si cambias alguna, compruébalo antes con `docker manifest inspect`.
 
@@ -187,7 +187,7 @@ docker image prune -f
 
 Suwayomi hace él solo una copia diaria (a las 00:00, conservando 14 días) de la biblioteca, categorías, progreso y ajustes en su volumen (`backups/*.tachibk`, un archivo por cuenta). El script `infra/scripts/backup.sh` las saca del volumen al disco de la VM y, con `--full`, archiva además el volumen (base de datos, extensiones y ajustes), parando Suwayomi unos segundos para que la base de datos quede consistente.
 
-Los **recortes** se copian en cada ejecución, con o sin `--full`, a `clips/` dentro del destino (una carpeta por cuenta: un `.json` y una imagen por recorte), sin parar nada. Esa copia solo crece: no se borra nada de ella, tampoco por antigüedad.
+Los **recortes** se copian en cada ejecución, con o sin `--full`, a `clips/` dentro del destino (una carpeta por cuenta: un `.json` y una imagen por recorte, y las portadas propias en `covers/`), sin parar nada. Esa copia solo crece: no se borra nada de ella, tampoco por antigüedad.
 
 Los capítulos descargados en el servidor **no** entran en `--full`: ocupan gigas en cada copia y se pueden volver a descargar. Para incluirlos, añade `--with-downloads`. Si restauras una copia sin ellos, los capítulos seguirán marcados como descargados pero sin archivo: bórralos y vuelve a descargarlos desde la ficha.
 
