@@ -207,7 +207,7 @@ Programa las copias con `crontab -e`:
 45 4 * * 0 $HOME/mangastuff/infra/scripts/backup.sh --full >> $HOME/lector-backup.log 2>&1
 ```
 
-En el destino, se borran los archivos con más de 30 días (`KEEP_DAYS`). **Una copia que solo está en la VM no protege de perder la VM.** Llévala a otro sitio, por ejemplo a tu PC por el tailnet:
+En el destino, se borran los archivos con más de 30 días (`KEEP_DAYS`), salvo la última copia completa. Si algo falla, o si Suwayomi lleva 3 días sin escribir su copia, el script lo dice en el registro, termina con error y no borra nada. Míralo de vez en cuando con `grep -E 'failed|errors|has not' ~/lector-backup.log`. **Una copia que solo está en la VM no protege de perder la VM.** Llévala a otro sitio, por ejemplo a tu PC por el tailnet:
 
 ```bash
 # Desde tu PC (con Tailscale): copia la carpeta de copias de la VM
