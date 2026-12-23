@@ -13,4 +13,8 @@ if [ -n "${PUBLIC_DOMAIN:-}" ]; then
   esac
 fi
 
+# Compose passes it empty when it is not used, and Caddy only falls back to its default when the
+# variable does not exist: with an empty one it would not start.
+[ -n "${PUBLIC_DOMAIN:-}" ] || unset PUBLIC_DOMAIN
+
 exec "$@"
