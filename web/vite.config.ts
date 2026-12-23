@@ -6,6 +6,14 @@ import { accentIcons } from './accent-icons.ts';
 
 // Dev only: where the Vite proxy forwards /api. In production Caddy does this.
 const suwayomiUrl = process.env.SUWAYOMI_URL ?? 'http://localhost:4567';
+// The storage service of the clippings.
+const clipsUrl = process.env.CLIPS_URL ?? 'http://localhost:4568';
+
+// Same origin in dev and prod: no CORS, image URLs from the API work as-is. The first match wins.
+const proxy = {
+  '/api/clips': { target: clipsUrl, changeOrigin: true },
+  '/api': { target: suwayomiUrl, changeOrigin: true, ws: true },
+};
 
 // Shared with the per-accent manifests.
 const manifest: Partial<ManifestOptions> = {
@@ -37,15 +45,6 @@ export default defineConfig({
       },
     }),
   ],
-  server: {
-    proxy: {
-      // Same origin in dev and prod: no CORS, image URLs from the API work as-is.
-      '/api': { target: suwayomiUrl, changeOrigin: true, ws: true },
-    },
-  },
-  preview: {
-    proxy: {
-      '/api': { target: suwayomiUrl, changeOrigin: true, ws: true },
-    },
-  },
+  server: { proxy },
+  preview: { proxy },
 });

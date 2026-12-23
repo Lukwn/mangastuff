@@ -10,6 +10,8 @@ infra/   Docker Compose dev (Suwayomi + Byparr) y prod (+ Caddy), .env.example
   caddy/entrypoint.sh               no arranca con PUBLIC_DOMAIN y sin AUTH_MODE
   docker-compose.monitoring.yml     Beszel + Dozzle (opcional, solo 127.0.0.1)
   scripts/backup.sh                 copias de Suwayomi fuera del volumen (ver docs/despliegue.md)
+  clips.Dockerfile                  imagen del servicio de recortes
+clips/   Servicio que guarda los recortes de viñetas (Node + TypeScript, sin dependencias ni compilación)
 docs/    despliegue.md: guía de la VM (Docker, Tailscale, actualizaciones, copias)
 android/ App Android nativa ultraligera (Kotlin + Views del sistema, sin Material ni AppCompat; Room, Coil, SubsamplingScaleImageView)
   app/src/main/java/com/lukwn/lectormanga/
@@ -37,10 +39,10 @@ web/     Frontend (Vite + React + TS, PWA)
   accent-icons.ts                   plugin de Vite: icono y manifiesto de cada color de acento
   src/main.tsx                      providers (TanStack Query, router) + registro del SW
   src/app/                          router, layout, páginas de error/404
-  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, search, extensions, downloads, history, migration, tracking, auth, users
+  src/features/<feature>/           una carpeta por pantalla: home, library, browse, manga, reader, clips, search, extensions, downloads, history, migration, tracking, auth, users
   src/components/                   componentes compartidos (icon, dialog, ink-title, controls, shelf, feedback…) y styles.ts
   src/assets/                       fuentes M PLUS 1 (texto) y Sofia Sans Extra Condensed (titulares), OFL y autoalojadas
-  src/lib/                          graphql-client (execute), query-client, title-size, cover-tone, sharpest-cover
+  src/lib/                          graphql-client (execute), authorized-fetch, query-client, title-size, cover-tone, sharpest-cover
   src/graphql/schema.graphql        esquema introspeccionado (SE COMMITEA)
   src/graphql/operations/*.graphql  queries/mutations del proyecto
   src/graphql/generated/            salida de codegen (NO se commitea; dev/build la regeneran)
@@ -62,7 +64,7 @@ web/     Frontend (Vite + React + TS, PWA)
 
 ## Reglas de la API (Suwayomi) — IMPORTANTE
 
-- **Solo GraphQL** (`/api/graphql`). Nada de endpoints REST, **excepto** las URLs de imagen que devuelva la propia API (páginas, portadas), que se usan tal cual.
+- **Solo GraphQL** (`/api/graphql`). Nada de endpoints REST, **excepto** las URLs de imagen que devuelva la propia API (páginas, portadas), que se usan tal cual, y `/api/clips`, que no es de Suwayomi sino del servicio propio de recortes.
 - **No inventar campos, argumentos ni mutaciones.** La fuente de verdad es `web/src/graphql/schema.graphql`. Antes de escribir una operación, búscala ahí. El esquema cambia entre versiones de Suwayomi.
 - Si se sube `SUWAYOMI_TAG`: regenerar esquema (`pnpm codegen:schema`), luego `pnpm codegen`, y arreglar lo que rompa. Commitear el esquema junto con el cambio de tag.
 - Suwayomi usa **mutaciones** para forzar el scraping remoto (refrescar capítulos de un manga, obtener las páginas de un capítulo, etc.); las **queries** solo leen lo que ya está en su base de datos. Al abrir un capítulo/ficha, decidir explícitamente si basta la caché o hay que lanzar la mutación de fetch.
@@ -83,6 +85,7 @@ Operaciones en `web/src/graphql/operations/`. Lectura de caché = query; scrapin
 | Progreso | `UpdateChapterProgress` | `updateChapter(patch: { lastPageRead, isRead })` |
 | Fuentes / búsqueda | `Sources`, `FetchSourceManga` | `type`: `SEARCH`, `POPULAR` o `LATEST`, `page` empieza en 1. `source` es `LongString` |
 | Historial | `ReadingHistory`, `ReadingsBetween` | Capítulos con `lastReadAt > 0`, el último primero; el segundo, entre dos fechas (el mes en viñetas). Solo BD |
+| Marcadores | `Bookmarks` | Capítulos con `isBookmarked`, con su manga. Solo BD |
 | Metadatos propios | `GlobalMetas`, `SetGlobalMeta`, `DeleteGlobalMeta`, `SetMangaMetas` | Clave/valor en Suwayomi, compartido entre web y Android |
 | Seguimiento | `Trackers`, `SearchTracker`, `BindTrack`, `BindTrackRecord`, `UpdateTrack`, `FetchTrack`, `UnbindTrack`, `TrackProgress`, `LoginTracker*`, `LogoutTracker` | Suwayomi **no** envía el progreso por sí solo: lo pide el cliente con `TrackProgress` |
 | Cuentas | `CurrentUser`, `Users`, `UserCodes`, `CreateRegistrationCode`, `CreateRecoveryCode`, `RevokeUserCode`, `UpdateUser`, `SetPassword`, `RedeemRegistrationCode`, `RedeemRecoveryCode` | Ver «Cuentas y permisos» |
@@ -117,7 +120,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - Precarga con `new Image()` + `img.decode()` en una **ventana acotada** (N configurable) + inicio del siguiente capítulo. Sin `loading="lazy"` dentro de la ventana precargada (evita parpadeos).
 - **RAM en tablet (cascada):** precarga limitada a la ventana, **nunca decodificar un capítulo entero de golpe**; liberar/desmontar imágenes lejanas (reservar su altura para que no salte el scroll). Los webtoons tienen imágenes muy altas: medir, no suponer.
 - Página actual en cascada vía IntersectionObserver.
-- Atajos: flechas, A/D, espacio, F (pantalla completa), M (cambio de modo). Zonas táctiles configurables.
+- Atajos: flechas, A/D, espacio, F (pantalla completa), M (cambio de modo), R (recortar). Zonas táctiles configurables.
 
 ### Implementación actual (`web/src/features/reader/`)
 
@@ -137,6 +140,15 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **El tomo se abre** (`open-tome.ts`, `tome-opening.tsx`): al leer desde Inicio o la ficha, la portada (`data-tome`) viaja al centro y se abre sobre las páginas ya decodificadas; `TomeOpening` vive junto al `RouterProvider`, para sobrevivir al cambio de pantalla. Cualquier tecla o toque la salta. No aparece con `prefers-reduced-motion`, con el ajuste `tomeOpening` desactivado ni en los webtoons, que se reconocen por sus géneros (`isVertical`).
 - **Fin de capítulo** (`chapter-end-panel.tsx`): portada, número del siguiente y cuándo se acabaría al ritmo del último mes (`reading-pace.ts`; no se muestra con menos de 3 capítulos recientes).
 - HUD (`reader-chrome.tsx`): selector de capítulo, *scrubber* de página (invertido en RTL) y enlaces anterior/siguiente. Los controles pierden el foco tras usarlos con puntero, para que Espacio/flechas vuelvan al lector; mover el *scrubber* no oculta el HUD aunque la cascada haga scroll.
+
+## Recortes y marcadores
+
+- **Servicio `clips/`:** Suwayomi no puede guardar imágenes, así que los recortes van a un servicio propio. No tiene cuentas: pregunta a Suwayomi de quién es el token (`CurrentUser`, guardado 60 s) y usa una carpeta por usuario en `/data`, con un `.json` y una imagen por recorte. La cookie solo vale para leer (`GET`); para escribir hace falta la cabecera.
+- Borrar solo marca el recorte y se purga a los 7 días: permite «Deshacer» y que la marca llegue a la copia diaria. Límites: imagen de 4 MB y 5000 recortes por cuenta.
+- La web lo llama con `authorizedFetch` (`lib/authorized-fetch.ts`), que renueva el token como `execute`. En dev, Vite redirige `/api/clips` a `CLIPS_URL` (por defecto `localhost:4568`).
+- **Recortar** (`features/reader/clipping/`): pulsación larga sobre una viñeta, tecla R o tijeras del lector. `find-panels.ts` busca las viñetas en los píxeles de la página (función pura, sin modelo ni red): acierta en la mayoría, pero junta las que casi se tocan o tienen el corte muy inclinado; por eso los bordes se pueden mover. Pulsar en el hueco elige la más cercana (`panelAt`). En las tiras se analiza solo lo que se ve.
+- El recorte se corta de la imagen original, no de lo que se ve en pantalla, y se sube en segundo plano desde `clip-store.ts`, fuera del lector, para que cambiar de capítulo no lo pierda.
+- **`/clips`** (`features/clips/`): mural de recortes y, con `?ver=marcadores`, los capítulos marcados. «Ir a la página» abre el lector como visita (`page` en el estado de navegación, `visiting` en `use-reader-progress.ts`): no toca el progreso hasta que se lee más allá de lo leído.
 
 ## Descargas en servidor (`web/src/features/downloads/`)
 
@@ -262,7 +274,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **Caddy:** `/assets/*` con caché inmutable y 404 si no existe (nunca caer a `index.html`: un cliente antiguo pidiendo un chunk viejo se quedaría con HTML cacheado un año); todo lo demás con `no-cache`. Los matchers de `header` ven la ruta original, no la reescrita por `try_files`.
 - **Login público:** Suwayomi no limita los intentos y responde 200 a todos, así que los limita Caddy (10 cada 5 min por IP) reconociendo la operación por el **cuerpo** (`login` o `redeem`), y rechaza las peticiones que repiten la palabra, porque GraphQL permite varios intentos en una sola; por la cabecera se podría esquivar, porque `login` acepta cualquier `Authorization`. `/api/opds` y los websockets están bloqueados. Si se añaden suscripciones o una operación con «login» o «redeem» en el texto, revisar el `Caddyfile`.
 - **Sesiones:** cambiar la contraseña de la cuenta 1 no cierra las abiertas (JWT de 60 días firmados con `settings/jwt.xml`). Para cerrarlas todas, borrar ese archivo y reiniciar Suwayomi (ver `docs/despliegue.md`). No cambiar `jwtAudience` para esto: los tokens antiguos dan 404 en vez de «Unauthorized».
-- **Copias:** Suwayomi escribe un `.tachibk` diario en `backups/` de su volumen (14 días); `infra/scripts/backup.sh` lo saca del volumen y con `--full` archiva el volumen parando Suwayomi (un `trap` lo vuelve a arrancar aunque falle), sin los capítulos descargados salvo con `--with-downloads`.
+- **Recortes en producción:** el servicio `clips` no publica puertos; Caddy le pasa `/api/clips`, fuera de los límites de login.
+- **Copias:** los recortes se copian siempre, a `clips/` del destino, y de esa copia nunca se borra nada. Suwayomi escribe un `.tachibk` diario en `backups/` de su volumen (14 días); `infra/scripts/backup.sh` lo saca del volumen y con `--full` archiva el volumen parando Suwayomi (un `trap` lo vuelve a arrancar aunque falle), sin los capítulos descargados salvo con `--with-downloads`.
 - Variables de entorno de Suwayomi **sobrescriben** su `server.conf` en cada arranque: definir solo las que el proyecto quiere controlar.
 - Secretos y configuración local en `infra/.env` (ignorado por git). Nunca commitear `.env`.
 - Ficheros de infra con finales de línea LF (ver `.gitattributes`).
@@ -278,6 +291,10 @@ docker compose -f infra/docker-compose.yml down
 # Producción (en la VM; ver docs/despliegue.md)
 docker compose -f infra/docker-compose.prod.yml up -d --build
 infra/scripts/backup.sh [--full [--with-downloads]] [DEST]
+
+# Recortes (desde clips/; en dev lo levanta también el compose)
+npm test
+npm run typecheck     # usa el TypeScript de web/
 
 # Frontend (desde web/)
 pnpm install

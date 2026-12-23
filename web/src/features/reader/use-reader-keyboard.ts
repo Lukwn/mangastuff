@@ -11,14 +11,15 @@ interface ReaderKeyboardHandlers {
   last: () => void;
   toggleFullscreen: () => void;
   cycleMode: () => void;
+  cut: () => void;
   escape: () => void;
 }
 
 /**
  * Reader shortcuts: ← / A and → / D = left / right, Space / PageDown = next,
  * Shift+Space / PageUp = previous, Home / End = first / last page, F = fullscreen,
- * M = next reading mode, Esc = close panel / leave. ↑/↓ keep the browser's fine-grained
- * scroll.
+ * M = next reading mode, R = cut a clipping, Esc = close panel / leave. ↑/↓ keep the
+ * browser's fine-grained scroll.
  */
 export function useReaderKeyboard(handlers: ReaderKeyboardHandlers) {
   const handlersRef = useRef(handlers);
@@ -75,6 +76,10 @@ export function useReaderKeyboard(handlers: ReaderKeyboardHandlers) {
         case 'm':
         case 'M':
           handlers.cycleMode();
+          break;
+        case 'r':
+        case 'R':
+          handlers.cut();
           break;
         default:
           return;

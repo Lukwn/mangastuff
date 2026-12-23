@@ -19,8 +19,15 @@ const sentToTrackers = () =>
     .filter(([document]) => (document as unknown) === TrackProgressDocument)
     .map(([, variables]) => variables);
 
-function renderProgress(options: { initialPage?: number; initiallyRead?: boolean } = {}) {
-  const { initialPage = 0, initiallyRead = false } = options;
+interface RenderOptions {
+  initialPage?: number;
+  initiallyRead?: boolean;
+  /** Page a clipping opened, with the chapter read up to `initialPage`. */
+  visit?: number;
+}
+
+function renderProgress(options: RenderOptions = {}) {
+  const { initialPage = 0, initiallyRead = false, visit } = options;
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -34,8 +41,9 @@ function renderProgress(options: { initialPage?: number; initiallyRead?: boolean
         currentPage: page,
         initialLastPageRead: initialPage,
         initiallyRead,
+        visiting: visit !== undefined,
       }),
-    { wrapper, initialProps: { page: initialPage } },
+    { wrapper, initialProps: { page: visit ?? initialPage } },
   );
 }
 
@@ -55,6 +63,34 @@ describe('useReaderProgress', () => {
     vi.advanceTimersByTime(5000);
     unmount();
     expect(saves()).toEqual([]);
+  });
+
+  it('leaves the progress alone while visiting what had been read', () => {
+    const { rerender, unmount } = renderProgress({ initialPage: 8, visit: 2 });
+    rerender({ page: 3 });
+    vi.advanceTimersByTime(5000);
+    rerender({ page: 8 });
+    unmount();
+    expect(saves()).toEqual([]);
+  });
+
+  it('does not touch a chapter marked as read by hand until the visit moves on', () => {
+    const { rerender } = renderProgress({ initiallyRead: true, visit: 4 });
+    rerender({ page: 5 }); // the other half of the spread
+    vi.advanceTimersByTime(5000);
+    expect(saves()).toEqual([]);
+    rerender({ page: 6 });
+    vi.advanceTimersByTime(1500);
+    expect(saves()).toEqual([[{ id: 10, lastPageRead: 6 }, { keepalive: false }]]);
+  });
+
+  it('saves again once a visit reads beyond it, and not the way back', () => {
+    const { rerender, unmount } = renderProgress({ initialPage: 8, visit: 2 });
+    rerender({ page: 10 });
+    vi.advanceTimersByTime(1500);
+    rerender({ page: 4 });
+    unmount();
+    expect(saves()).toEqual([[{ id: 10, lastPageRead: 10 }, { keepalive: false }]]);
   });
 
   it('saves once after the reader settles on a page', () => {

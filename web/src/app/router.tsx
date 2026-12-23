@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import { BrowsePage } from '../features/browse/browse-page';
+import { ClipsPage } from '../features/clips/clips-page';
 import { GlobalSearchPage } from '../features/browse/global-search-page';
 import { SourcePage } from '../features/browse/source-page';
 import { DownloadsPage } from '../features/downloads/downloads-page';
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
       { path: 'extensions', Component: ExtensionsPage },
       { path: 'downloads', Component: DownloadsPage },
       { path: 'manga/:mangaId', Component: MangaPage },
+      { path: 'clips', Component: ClipsPage },
       { path: 'history', Component: HistoryPage },
       { path: 'tracking', Component: TrackersPage },
       { path: 'users', Component: UsersPage },

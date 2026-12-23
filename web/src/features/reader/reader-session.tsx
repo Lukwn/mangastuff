@@ -1,9 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
+import { ClipNotice, NOTICE_ACTION_CLASS } from '../clips/clip-notice';
 import { CascadeReader } from './cascade/cascade-reader';
 import { ChapterEndPanel } from './chapter-end-panel';
+import type { Point } from './clipping/clip-area';
+import { ClipOverlay, type Cut } from './clipping/clip-overlay';
+import { useClipSession } from './clipping/clip-store';
+import { collectPages } from './clipping/collect-pages';
+import { cropCanvas } from './clipping/cut-image';
+import { flyTo } from './clipping/fly-to';
+import { useLongPress } from './clipping/use-long-press';
 import { toggleFullscreen } from './fullscreen';
 import { PagedReader } from './paged/paged-reader';
 import { ReaderChrome } from './reader-chrome';
@@ -40,6 +48,8 @@ interface ReaderSessionProps {
   chapters: readonly ChapterListItemFragment[];
   /** Open at the last page (coming back from the start of the next chapter). */
   startAtEnd: boolean;
+  /** Open at this page only to look at it (from a clipping). */
+  visitPage: number | undefined;
 }
 
 /** One chapter being read. Mounted with key=chapterId, so all state resets per chapter. */
@@ -51,6 +61,7 @@ export function ReaderSession({
   adjacent,
   chapters,
   startAtEnd,
+  visitPage,
 }: ReaderSessionProps) {
   const navigate = useNavigate();
   const settings = useMangaSettings(mangaId);
@@ -59,9 +70,13 @@ export function ReaderSession({
   const showPageNumber = useReaderSettings((state) => state.showPageNumber);
   const dimOverlay = useReaderSettings((state) => state.dimOverlay);
 
-  const [initialPage] = useState(() =>
-    startAtEnd ? Math.max(pages.length - 1, 0) : chapter.isRead ? 0 : chapter.lastPageRead,
-  );
+  const [visiting] = useState(visitPage !== undefined);
+  const [initialPage] = useState(() => {
+    const lastPage = Math.max(pages.length - 1, 0);
+    // The chapter may have fewer pages than when it was cut.
+    if (visitPage !== undefined) return Math.min(Math.max(visitPage, 0), lastPage);
+    return startAtEnd ? lastPage : chapter.isRead ? 0 : chapter.lastPageRead;
+  });
   // Last visible page drives progress; the first one only the indicator (double page).
   const [visible, setVisible] = useState({ first: initialPage, last: initialPage });
   const currentPage = visible.last;
@@ -93,7 +108,39 @@ export function ReaderSession({
     currentPage,
     initialLastPageRead: chapter.lastPageRead,
     initiallyRead: chapter.isRead,
+    visiting,
   });
+
+  const queryClient = useQueryClient();
+  const clips = useClipSession();
+  /** Cutting a clipping; `press` is where the long press that started it was. */
+  const [clipping, setClipping] = useState<{ press: Point | null } | null>(null);
+  const startClipping = (press: Point | null = null) => {
+    if (collectPages().length === 0) return;
+    setSettingsOpen(false);
+    setClipping({ press });
+  };
+  useLongPress(startClipping);
+
+  const saveClip = ({ index, image, area, rect }: Cut) => {
+    setClipping(null);
+    chrome.show();
+    const canvas = cropCanvas(image, area);
+    flyTo(canvas, rect, document.querySelector('[data-cut-button]'));
+    clips.save(
+      queryClient,
+      {
+        mangaId,
+        mangaTitle,
+        chapterId: chapter.id,
+        chapterName: chapter.name,
+        page: index,
+        pageCount: pages.length,
+        area,
+      },
+      canvas,
+    );
+  };
 
   const paged = view.mode !== 'cascade';
 
@@ -136,6 +183,7 @@ export function ReaderSession({
     last: () => viewRef.current?.goToPage(pages.length - 1),
     toggleFullscreen,
     cycleMode: () => setScoped('manga', mangaId, 'mode', nextReadingMode(mode)),
+    cut: () => startClipping(),
     escape: () => {
       if (settingsOpen) setSettingsOpen(false);
       else void navigate(`/manga/${mangaId}`);
@@ -187,6 +235,8 @@ export function ReaderSession({
         rtl={rtl}
         settingsOpen={settingsOpen}
         onToggleSettings={() => setSettingsOpen((open) => !open)}
+        onCut={() => startClipping()}
+        clipCount={clips.count}
         onSeek={(index) => {
           chrome.show();
           viewRef.current?.goToPage(index);
@@ -246,6 +296,22 @@ export function ReaderSession({
         >
           {floatingPageLabel}
         </span>
+      )}
+      {clipping && <ClipOverlay press={clipping.press} onClose={() => setClipping(null)} onSave={saveClip} />}
+      {clips.failed.length > 0 ? (
+        <ClipNotice text="No se pudo guardar el recorte" onClose={clips.dismiss}>
+          <button type="button" onClick={clips.retry} className={NOTICE_ACTION_CLASS}>
+            Reintentar
+          </button>
+        </ClipNotice>
+      ) : (
+        clips.saved && (
+          <ClipNotice text="Guardado en Recortes">
+            <Link to="/clips" onClick={clips.dismiss} className={NOTICE_ACTION_CLASS}>
+              Ver
+            </Link>
+          </ClipNotice>
+        )
       )}
       {modeToast && (
         <p

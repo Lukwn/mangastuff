@@ -10,7 +10,7 @@ import {
   findAdjacentChapters,
   mangaChaptersQueryOptions,
 } from './reader-queries';
-import { isStartAtEndState } from './reader-location';
+import { isStartAtEndState, pageFromState } from './reader-location';
 import { ReaderSession } from './reader-session';
 
 export function ReaderPage() {
@@ -72,6 +72,7 @@ export function ReaderPage() {
       adjacent={adjacent}
       chapters={chaptersQuery.data ?? NO_CHAPTERS}
       startAtEnd={isStartAtEndState(location.state)}
+      visitPage={pageFromState(location.state)}
     />
   );
 }

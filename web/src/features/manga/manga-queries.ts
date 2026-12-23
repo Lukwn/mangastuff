@@ -104,8 +104,9 @@ export function useUpdateChapters(mangaId: number) {
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(chaptersKey, context.previous);
     },
-    onSettled: (_data, _error, { ids }) =>
+    onSettled: (_data, _error, { ids, patch }) =>
       Promise.all([
+        ...(patch.isBookmarked === undefined ? [] : [queryClient.invalidateQueries({ queryKey: queryKeys.bookmarks })]),
         queryClient.invalidateQueries({ queryKey: chaptersKey }),
         queryClient.invalidateQueries({ queryKey: queryKeys.manga(mangaId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.libraryMangas }),

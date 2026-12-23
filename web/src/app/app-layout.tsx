@@ -26,6 +26,7 @@ const DOWNLOADS: NavItem = { to: '/downloads', label: 'Descargas' };
 const EXTENSIONS: NavItem = { to: '/extensions', label: 'Extensiones' };
 /** Inside «Más»; on phones, downloads too. */
 const OTHER_ITEMS: readonly NavItem[] = [
+  { to: '/clips', label: 'Recortes' },
   { to: '/history', label: 'Historial' },
   { to: '/tracking', label: 'Seguimiento' },
   EXTENSIONS,

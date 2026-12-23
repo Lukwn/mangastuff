@@ -1,0 +1,21 @@
+# Every bookmarked chapter, with the manga it belongs to. Reads the DB only.
+
+query Bookmarks {
+  chapters(condition: { isBookmarked: true }) {
+    nodes {
+      id
+      name
+      chapterNumber
+      isRead
+      lastPageRead
+      pageCount
+      lastReadAt
+      isBookmarked
+      manga {
+        id
+        title
+        thumbnailUrl
+      }
+    }
+  }
+}

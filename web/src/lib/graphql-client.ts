@@ -90,7 +90,7 @@ function sendGraphQLRequest<TResult, TVariables>(
  * Renews an expired access token before anything is sent with it, so that no screen has to
  * wait for the session to be checked. Offline, the old one is what there is.
  */
-async function renewedToken(signal: AbortSignal | undefined): Promise<string | null> {
+export async function renewedToken(signal: AbortSignal | undefined): Promise<string | null> {
   signal?.throwIfAborted();
   await refreshAccessToken();
   const { accessToken, authRequired } = useAuthStore.getState();
@@ -98,15 +98,20 @@ async function renewedToken(signal: AbortSignal | undefined): Promise<string | n
   return accessToken;
 }
 
+/** Whether the access token has expired (or is about to) and can be renewed. */
+export function isSessionStale(): boolean {
+  const { accessToken, refreshToken } = useAuthStore.getState();
+  return accessToken !== null && refreshToken !== null && isTokenStale(accessToken, 15_000);
+}
+
 /** Runs a codegen-typed operation against Suwayomi and returns its `data`. */
 export async function execute<TResult, TVariables>(
   document: TypedDocumentString<TResult, TVariables>,
   ...[variables, options]: ExecuteArgs<TVariables>
 ): Promise<TResult> {
-  const { accessToken, refreshToken, setAuthRequired } = useAuthStore.getState();
-  const stale = accessToken !== null && refreshToken !== null && isTokenStale(accessToken, 15_000);
+  const { accessToken, setAuthRequired } = useAuthStore.getState();
   // Only awaited when stale: a `keepalive` request on pagehide has to leave at once.
-  const token = stale ? await renewedToken(options?.signal) : accessToken;
+  const token = isSessionStale() ? await renewedToken(options?.signal) : accessToken;
   let response = await sendGraphQLRequest(document, variables, options, token);
   let body: GraphQLResponse<TResult> | null = null;
   let unauthorized = response.status === 401;

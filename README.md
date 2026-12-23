@@ -57,6 +57,7 @@
 - **Inicio y Descubrir:** el último manga a medias, *Nuevo* en tu biblioteca, *Tu estantería* de lomos, el mes en viñetas y exploración con **AniList** (filtros de origen, estado, géneros y temas, similares y salto directo a extensiones).
 - **Recomendaciones personales:** *Para ti* y *Porque lees…*, con el motivo de cada sugerencia, a partir de lo que recomiendan los lectores de AniList. *No me interesa* se comparte con la app Android.
 - **Historial, cambio de fuente y seguimiento:** historial de lectura por días, paso de un manga a otra fuente conservando el progreso, y envío de lo leído a AniList, MyAnimeList y otras listas (se conectan desde la web; la app Android también envía el progreso).
+- **Recortes y marcadores:** mantén pulsada una viñeta en el lector (o pulsa **R**) para guardarla; el mural las reúne y cada una lleva de vuelta a su página. Los capítulos marcados tienen su propia lista.
 - **Cuentas de usuario:** invitaciones con un enlace de un solo uso y permisos por cuenta (descargar en el servidor, instalar extensiones). Cada una tiene su biblioteca y su progreso.
 - **Biblioteca, Explorar y Extensiones:** categorías personalizadas, fuentes fijadas, filtros nativos por extensión, búsqueda global con *Mejores coincidencias*, gestión de repositorios/extensiones de Mihon y cola de descargas en servidor.
 
@@ -74,6 +75,7 @@ flowchart LR
     subgraph VM["Servidor Docker (AMD64 / ARM64)"]
         CADDY["Caddy<br/>(HTTPS + SPA + /api)"]
         SUW["Suwayomi-Server<br/>(GraphQL · Extensiones Mihon)"]
+        CLI["Clips<br/>(Recortes)"]
         BYP["Byparr<br/>(Cloudflare Solver)"]
         MON["Beszel + Dozzle<br/>(Monitorización · Tailnet only)"]
     end
@@ -84,6 +86,8 @@ flowchart LR
     AND -->|HTTPS / JWT| CADDY
     WEB -->|HTTPS / JWT| CADDY
     CADDY -->|/api/*| SUW
+    CADDY -->|/api/clips| CLI
+    CLI -->|¿de quién es?| SUW
     SUW --> BYP
     AND -.-> ANILIST
     WEB -.-> ANILIST
@@ -96,7 +100,8 @@ flowchart LR
 | :--- | :--- |
 | [`android/`](android/) | Cliente Android nativo en Kotlin (`minSdk 26`, `targetSdk 35`) con lector propio, Room y descargas `.cbz` vía SAF. |
 | [`web/`](web/) | Frontend Web/PWA en React + TypeScript + Vite + GraphQL Codegen. |
-| [`infra/`](infra/) | Docker Compose de desarrollo, producción (`Caddy + Suwayomi + Byparr`), monitorización (`Beszel + Dozzle`) y scripts de backup. |
+| [`clips/`](clips/) | Servicio que guarda los recortes de viñetas (Node + TypeScript, sin dependencias). |
+| [`infra/`](infra/) | Docker Compose de desarrollo, producción (`Caddy + Suwayomi + Clips + Byparr`), monitorización (`Beszel + Dozzle`) y scripts de backup. |
 | [`docs/`](docs/) | Guías de operación y despliegue ([`docs/despliegue.md`](docs/despliegue.md)). |
 | [`scripts/`](scripts/) | Utilidades de desarrollo (p. ej. generador de mangas locales de prueba). |
 
@@ -141,7 +146,7 @@ Los APK se generan en:
 
 Requisitos: **Docker** (con Compose), **Node 22+ / 26+** y **pnpm**.
 
-1. **Levantar backend (Suwayomi + Byparr):**
+1. **Levantar backend (Suwayomi + Byparr + recortes):**
    ```powershell
    Copy-Item infra/.env.example infra/.env
    docker compose -f infra/docker-compose.yml up -d

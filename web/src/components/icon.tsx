@@ -67,6 +67,7 @@ const PATHS = {
   alert: <path d="M12 4.5 3.5 19.50h17zM12 10.50v4M12 17v.01" />,
   book: <path d="M12 7C10 5.5 7 5 3.5 5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2V5C17 5 14 5.5 12 7zm0 0v13" />,
   logout: <path d="M14 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8M10.5 12h9.50m-3.5-3.50L20 12l-3.5 3.5" />,
+  cut: <path d="M7 2.5V17h14.5M2.5 7H17v14.5" />,
   filter: <path d="M4 6.50h16M7 12h10M10 17.50h4" />,
 } satisfies Record<string, ReactNode>;
 

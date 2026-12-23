@@ -14,11 +14,14 @@ interface ReaderProgressOptions {
   currentPage: number;
   initialLastPageRead: number;
   initiallyRead: boolean;
+  /** Opened to look at a page: nothing up to where the chapter had been read is saved. */
+  visiting?: boolean;
 }
 
 /**
  * Syncs `lastPageRead` (0-based) to Suwayomi: debounced while reading, flushed on
  * exit / tab hide (keepalive), and `isRead: true` as soon as the last page is reached.
+ * While visiting, only pages beyond what had already been read count.
  */
 export function useReaderProgress({
   mangaId,
@@ -27,9 +30,15 @@ export function useReaderProgress({
   currentPage,
   initialLastPageRead,
   initiallyRead,
+  visiting = false,
 }: ReaderProgressOptions) {
   const queryClient = useQueryClient();
   const savedPage = useRef(initialLastPageRead);
+  // A chapter marked as read by hand may say it was never opened: there, the visited page (and
+  // its partner on a spread) does not count either.
+  const untouchedUpTo = useRef(
+    !visiting ? -1 : initiallyRead ? Math.max(initialLastPageRead, currentPage + 1) : initialLastPageRead,
+  );
   const pendingPage = useRef<number | null>(null);
   const readSaved = useRef(initiallyRead);
   const timer = useRef<number | undefined>(undefined);
@@ -64,6 +73,11 @@ export function useReaderProgress({
 
   useEffect(() => {
     if (pageCount === 0) return;
+    if (currentPage <= untouchedUpTo.current) {
+      pendingPage.current = null;
+      window.clearTimeout(timer.current);
+      return;
+    }
     if (currentPage >= pageCount - 1 && !readSaved.current) {
       readSaved.current = true;
       window.clearTimeout(timer.current);

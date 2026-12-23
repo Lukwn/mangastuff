@@ -23,6 +23,9 @@ interface ReaderChromeProps {
   rtl: boolean;
   settingsOpen: boolean;
   onToggleSettings: () => void;
+  onCut: () => void;
+  /** Clippings cut in this session. */
+  clipCount: number;
   onSeek: (pageIndex: number) => void;
   onSelectChapter: (chapter: ChapterListItemFragment) => void;
   /** Any use of the controls: keeps them from auto-hiding mid-interaction. */
@@ -54,6 +57,8 @@ export function ReaderChrome({
   rtl,
   settingsOpen,
   onToggleSettings,
+  onCut,
+  clipCount,
   onSeek,
   onSelectChapter,
   onInteract,
@@ -104,21 +109,46 @@ export function ReaderChrome({
               </select>
             </div>
           </div>
-          <button
-            type="button"
-            aria-expanded={settingsOpen}
-            aria-label="Ajustes"
-            title="Ajustes de lectura"
-            onClick={(event) => {
-              onToggleSettings();
-              // Pointer clicks drop focus, or Space would press this button instead of
-              // turning the page. Keyboard activation (detail 0) keeps it.
-              if (event.detail > 0) event.currentTarget.blur();
-            }}
-            className={`flex w-14 shrink-0 items-center justify-center hover:text-obi sm:w-17 ${top}`}
-          >
-            <Icon name={settingsOpen ? 'close' : 'tune'} />
-          </button>
+          <div className="flex shrink-0">
+            <button
+              type="button"
+              data-cut-button=""
+              aria-label="Recortar"
+              title="Recortar (R)"
+              disabled={pageCount === 0}
+              onClick={(event) => {
+                if (event.detail > 0) event.currentTarget.blur();
+                onCut();
+              }}
+              className={`relative flex w-14 shrink-0 items-center justify-center hover:text-obi sm:w-17 ${top}`}
+            >
+              <Icon name="cut" />
+              {clipCount > 0 && (
+                <span
+                  key={clipCount}
+                  data-testid="clip-count"
+                  className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-1.5 bg-obi px-1.5 text-[0.6875rem] leading-4 font-bold text-ground tabular-nums transition-[scale] duration-300 ease-out starting:scale-150"
+                >
+                  {clipCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              aria-expanded={settingsOpen}
+              aria-label="Ajustes"
+              title="Ajustes de lectura"
+              onClick={(event) => {
+                onToggleSettings();
+                // Pointer clicks drop focus, or Space would press this button instead of
+                // turning the page. Keyboard activation (detail 0) keeps it.
+                if (event.detail > 0) event.currentTarget.blur();
+              }}
+              className={`flex w-14 shrink-0 items-center justify-center hover:text-obi sm:w-17 ${top}`}
+            >
+              <Icon name={settingsOpen ? 'close' : 'tune'} />
+            </button>
+          </div>
         </div>
         {settingsOpen && (
           <div className="pointer-events-auto absolute top-full right-0 w-full bg-ground transition-[opacity,translate] duration-200 ease-out sm:w-104 starting:-translate-y-3 starting:opacity-0">
