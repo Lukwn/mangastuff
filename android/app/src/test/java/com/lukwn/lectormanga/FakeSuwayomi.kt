@@ -88,6 +88,10 @@ class FakeSuwayomi {
     @Volatile
     var down = false
 
+    /** What a page answers with; a few meaningless bytes unless a test needs a real picture. */
+    @Volatile
+    var pageImage: ByteArray? = null
+
     class FakeClip(val id: String, val fields: JsonObject, val image: String, @Volatile var deleted: Boolean = false)
 
     /** The clippings service, which lives on the same server. */
@@ -117,7 +121,7 @@ class FakeSuwayomi {
         val path = request.path.orEmpty()
         if (path.startsWith("/page/")) {
             onPageRequest(path.split('/')[2].toInt())
-            return MockResponse().setBody(Buffer().write(ByteArray(64) { 7 }))
+            return MockResponse().setBody(Buffer().write(pageImage ?: ByteArray(64) { 7 }))
         }
         if (path.startsWith("/api/clips")) return respondClips(request, path.removePrefix("/api/clips"))
         if (path != "/api/graphql") return MockResponse().setResponseCode(404)

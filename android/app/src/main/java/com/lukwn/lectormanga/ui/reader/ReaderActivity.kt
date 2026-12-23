@@ -1,13 +1,20 @@
 package com.lukwn.lectormanga.ui.reader
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.SeekBar
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -17,6 +24,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.data.clips.ClipDraft
 import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.prefs.EffectiveReaderSettings
 import com.lukwn.lectormanga.data.prefs.ReaderMode
@@ -25,7 +33,13 @@ import com.lukwn.lectormanga.data.prefs.ScreenOrientationLock
 import com.lukwn.lectormanga.data.progress.ChapterProgressTracker
 import com.lukwn.lectormanga.data.progress.ReadState
 import com.lukwn.lectormanga.databinding.ActivityReaderBinding
+import com.lukwn.lectormanga.ui.clips.ClipsActivity
 import com.lukwn.lectormanga.ui.common.Dialogs
+import com.lukwn.lectormanga.ui.reader.clipping.ClipOverlay
+import com.lukwn.lectormanga.ui.reader.clipping.Cut
+import com.lukwn.lectormanga.ui.reader.clipping.Point
+import com.lukwn.lectormanga.ui.reader.clipping.cutImage
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +56,14 @@ data class ChapterNavEntry(
     val sourceOrder: Int,
     val lastPageRead: Int,
     val isRead: Boolean,
+)
+
+private class ClipChapter(
+    val mangaId: Int,
+    val mangaTitle: String,
+    val chapterId: Int,
+    val chapterName: String,
+    val pageCount: Int,
 )
 
 class ReaderActivity : FragmentActivity() {
@@ -70,6 +92,13 @@ class ReaderActivity : FragmentActivity() {
     private val progress = ChapterProgressTracker()
     private var loadJob: Job? = null
     private var nextChapterPrefetched: Boolean = false
+    private var clipOverlay: ClipOverlay? = null
+    /** Clippings made since the reader was opened. */
+    private var clipCount = 0
+
+    private val closeClipOnBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = closeClip()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -102,6 +131,9 @@ class ReaderActivity : FragmentActivity() {
         binding.btnErrorRetry.setOnClickListener { loadChapter(chapterId, startAtEnd = false) }
         binding.chapterPicker.setOnClickListener { showChapterPicker() }
         binding.btnSettings.setOnClickListener { openSettings() }
+        binding.btnCut.setOnClickListener { openClip(pagesOnScreen(), press = null) }
+        setCutEnabled(false)
+        onBackPressedDispatcher.addCallback(this, closeClipOnBack)
         binding.btnPrevChapter.setOnClickListener { navigateAdjacentChapter(-1) }
         binding.btnNextChapter.setOnClickListener { navigateAdjacentChapter(1) }
         binding.btnQuickMode.setOnClickListener { cycleMode() }
@@ -168,6 +200,8 @@ class ReaderActivity : FragmentActivity() {
 
     private fun loadChapter(targetChapterId: Int, startAtEnd: Boolean) {
         flushProgressNow()
+        closeClip()
+        setCutEnabled(false)
         loadJob?.cancel()
         // From here until the new chapter is ready there is no progress to save.
         progress.clear()
@@ -265,6 +299,7 @@ class ReaderActivity : FragmentActivity() {
                 binding.loadingOverlay.visibility = View.GONE
 
                 mountReaderView(container.prefs.effectiveReaderSettings(mangaId), currentPage)
+                setCutEnabled(true)
             } catch (ce: CancellationException) {
                 opened?.close()
                 throw ce
@@ -305,6 +340,7 @@ class ReaderActivity : FragmentActivity() {
             view.onToggleHud = { setHudVisible(!hudVisible) }
             view.onNextChapter = { navigateAdjacentChapter(1) }
             view.onBackToManga = { finish() }
+            view.onLongPress = ::onPageLongPress
             binding.readerContainer.addView(view)
             view.bind(
                 source = source,
@@ -327,6 +363,7 @@ class ReaderActivity : FragmentActivity() {
             view.onNextChapter = { navigateAdjacentChapter(1) }
             view.onPrevChapter = { navigateAdjacentChapter(-1, startAtEnd = true) }
             view.onBackToManga = { finish() }
+            view.onLongPress = ::onPageLongPress
             binding.readerContainer.addView(view)
             view.bind(
                 source = source,
@@ -534,7 +571,136 @@ class ReaderActivity : FragmentActivity() {
         }
     }
 
+    private fun setCutEnabled(enabled: Boolean) {
+        binding.btnCut.isEnabled = enabled
+        binding.btnCut.alpha = if (enabled) 1f else 0.35f
+    }
+
+    private fun pagesOnScreen(): List<ReaderPageOnScreen> =
+        cascadeView?.pagesOnScreen() ?: pagedView?.pagesOnScreen().orEmpty()
+
+    private fun onPageLongPress(x: Float, y: Float): Boolean {
+        if (clipOverlay != null) return false
+        val pages = pagesOnScreen()
+        val held = pages.any {
+            x >= it.rect.left && x <= it.rect.left + it.rect.width && y >= it.rect.top && y <= it.rect.top + it.rect.height
+        }
+        if (held) openClip(pages, Point(x, y))
+        return held
+    }
+
+    private fun openClip(pages: List<ReaderPageOnScreen>, press: Point?) {
+        if (pages.isEmpty() || clipOverlay != null) return
+        // Taken now: what is saved belongs to the pages being looked at.
+        val chapter = ClipChapter(
+            mangaId = mangaId,
+            mangaTitle = mangaTitle.take(MAX_NAME).ifBlank { getString(R.string.clip_untitled) },
+            chapterId = chapterId,
+            chapterName = chapters.find { it.id == chapterId }?.name.orEmpty().take(MAX_NAME)
+                .ifBlank { getString(R.string.clip_chapter_fallback, chapterId) },
+            pageCount = totalPages,
+        )
+        val overlay = ClipOverlay(this)
+        overlay.onClose = ::closeClip
+        overlay.onSave = { cut ->
+            closeClip()
+            saveClip(chapter, cut)
+        }
+        clipOverlay = overlay
+        closeClipOnBack.isEnabled = true
+        binding.readerRoot.addView(overlay)
+        overlay.open(binding.readerRoot, pages, press, lifecycleScope)
+    }
+
+    private fun closeClip() {
+        val overlay = clipOverlay ?: return
+        clipOverlay = null
+        closeClipOnBack.isEnabled = false
+        overlay.release()
+        binding.readerRoot.removeView(overlay)
+    }
+
+    private fun saveClip(chapter: ClipChapter, cut: Cut) {
+        setHudVisible(true)
+        flyToButton(cut)
+        val clips = container.clips
+        // Outside this activity: leaving the reader must not lose it.
+        container.appScope.launch {
+            val saved = runCatching {
+                val image = try {
+                    cutImage(cut.region, cut.area)
+                } finally {
+                    cut.region.close()
+                }
+                clips.save(
+                    ClipDraft(
+                        mangaId = chapter.mangaId,
+                        mangaTitle = chapter.mangaTitle,
+                        chapterId = chapter.chapterId,
+                        chapterName = chapter.chapterName,
+                        page = cut.page,
+                        pageCount = chapter.pageCount,
+                        area = cut.area,
+                        width = image.width,
+                        height = image.height,
+                        image = image.bytes,
+                    ),
+                )
+            }
+            withContext(Dispatchers.Main) {
+                if (isDestroyed) return@withContext
+                if (saved.isSuccess) {
+                    clipCount++
+                    binding.cutCount.text = clipCount.toString()
+                    binding.cutCount.visibility = View.VISIBLE
+                    binding.notice.show(getString(R.string.clip_saved), getString(R.string.clip_view), {
+                        startActivity(ClipsActivity.createIntent(this@ReaderActivity))
+                    }, autoHide = true)
+                } else {
+                    binding.notice.show(getString(R.string.clip_save_failed), getString(R.string.action_close), autoHide = false)
+                }
+            }
+        }
+    }
+
+    /** The clipping leaves the page and lands on the button it was cut with. */
+    private fun flyToButton(cut: Cut) {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        val picture = ImageView(this).apply {
+            setImageBitmap(cut.picture)
+            scaleType = ImageView.ScaleType.FIT_XY
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val from = cut.rect
+        val params = FrameLayout.LayoutParams(from.width.roundToInt(), from.height.roundToInt())
+        binding.readerRoot.addView(picture, params)
+        picture.x = from.left
+        picture.y = from.top
+        // Once the controls are laid out, to know where the button is.
+        binding.readerRoot.post {
+            val target = Rect(0, 0, binding.btnCut.width, binding.btnCut.height)
+            binding.readerRoot.offsetDescendantRectToMyCoords(binding.btnCut, target)
+            val scale = FLIGHT_LANDING_DP * resources.displayMetrics.density / maxOf(from.width, from.height, 1f)
+            picture.animate()
+                .x(target.exactCenterX() - from.width / 2)
+                .y(target.exactCenterY() - from.height / 2)
+                .scaleX(scale)
+                .scaleY(scale)
+                .setDuration(FLIGHT_MS)
+                .setInterpolator(AccelerateDecelerateInterpolator())
+                .withEndAction { binding.readerRoot.removeView(picture) }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The pages have moved: what it shows is no longer where they are.
+        closeClip()
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val volume = keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        if (volume && clipOverlay != null) return true
         val settings = container.prefs.effectiveReaderSettings(mangaId)
         if (settings.volumeKeysNav) {
             val mult = if (settings.invertVolumeKeys) -1 else 1
@@ -559,6 +725,7 @@ class ReaderActivity : FragmentActivity() {
 
     override fun onDestroy() {
         progressDebounceJob?.cancel()
+        closeClip()
         activeSource?.close()
         activeSource = null
         super.onDestroy()
@@ -566,6 +733,10 @@ class ReaderActivity : FragmentActivity() {
 
     companion object {
         private const val LIST_TIMEOUT_MS = 3_000L
+        /** The server rejects longer names for good. */
+        private const val MAX_NAME = 500
+        private const val FLIGHT_MS = 600L
+        private const val FLIGHT_LANDING_DP = 26
         private const val EXTRA_MANGA_ID = "manga_id"
         private const val EXTRA_MANGA_TITLE = "manga_title"
         private const val EXTRA_CHAPTER_ID = "chapter_id"

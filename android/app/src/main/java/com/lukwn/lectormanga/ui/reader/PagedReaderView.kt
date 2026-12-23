@@ -2,6 +2,7 @@ package com.lukwn.lectormanga.ui.reader
 
 import android.content.Context
 import android.graphics.PointF
+import android.graphics.Rect
 import android.net.Uri
 import android.util.AttributeSet
 import android.view.GestureDetector
@@ -23,6 +24,9 @@ import com.lukwn.lectormanga.data.prefs.ReadingDirection
 import com.lukwn.lectormanga.data.prefs.TapZones
 import com.lukwn.lectormanga.databinding.ItemReaderPagedDoubleBinding
 import com.lukwn.lectormanga.databinding.ItemReaderPagedSingleBinding
+import com.lukwn.lectormanga.ui.reader.clipping.ScreenRect
+import com.lukwn.lectormanga.ui.reader.clipping.Size
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -58,6 +62,73 @@ class PagedReaderView @JvmOverloads constructor(
     var onNextChapter: (() -> Unit)? = null
     var onPrevChapter: (() -> Unit)? = null
     var onBackToManga: (() -> Unit)? = null
+
+    /** With the point of the reader that was held; true if it is taken. */
+    var onLongPress: ((x: Float, y: Float) -> Boolean)? = null
+
+    private val longPress = PageLongPress(
+        host = this,
+        isScrolling = { pager.scrollState != ViewPager2.SCROLL_STATE_IDLE },
+        accept = { x, y -> onLongPress?.invoke(x, y) == true },
+        cancelChildren = ::cancelChildren,
+    )
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+        longPress.onTouch(ev) || super.dispatchTouchEvent(ev)
+
+    private fun cancelChildren(event: MotionEvent) {
+        super.dispatchTouchEvent(event)
+    }
+
+    /** The pages of the spread in view; none on the end panel. */
+    fun pagesOnScreen(): List<ReaderPageOnScreen> {
+        val source = pageSource ?: return emptyList()
+        val list = pager.getChildAt(0) as RecyclerView
+        val slots = when (val holder = list.findViewHolderForAdapterPosition(pager.currentItem)) {
+            is SingleVH -> holder.slots
+            is DoubleVH -> holder.slots
+            else -> emptyList()
+        }
+        return slots.mapNotNull { onScreen(it, source) }
+    }
+
+    private fun onScreen(slot: Slot, source: ReaderPageSource): ReaderPageOnScreen? {
+        val file = slot.file?.takeIf { it.exists() } ?: return null
+        val size = source.getCachedSize(slot.index)
+        val view: View
+        val natural: Size
+        val picture: ScreenRect
+        when {
+            slot.fallback.visibility == View.VISIBLE -> {
+                view = slot.fallback
+                natural = Size(size?.width?.toFloat() ?: return null, size.height.toFloat())
+                // Drawn with fitCenter.
+                val scale = minOf(view.width / natural.width, view.height / natural.height)
+                val width = natural.width * scale
+                val height = natural.height * scale
+                picture = ScreenRect((view.width - width) / 2, (view.height - height) / 2, width, height)
+            }
+            slot.ssiv.visibility == View.VISIBLE && slot.ssiv.isReady -> {
+                view = slot.ssiv
+                natural = Size(slot.ssiv.sWidth.toFloat(), slot.ssiv.sHeight.toFloat())
+                // Follows zoom and pan.
+                val start = slot.ssiv.sourceToViewCoord(0f, 0f) ?: return null
+                val end = slot.ssiv.sourceToViewCoord(natural.width, natural.height) ?: return null
+                picture = ScreenRect(start.x, start.y, end.x - start.x, end.y - start.y)
+            }
+            else -> return null
+        }
+        if (picture.width <= 0f || picture.height <= 0f) return null
+        val bounds = Rect(0, 0, view.width, view.height)
+        offsetDescendantRectToMyCoords(view, bounds)
+        return ReaderPageOnScreen(
+            index = slot.index,
+            file = file,
+            rect = picture.copy(left = picture.left + bounds.left, top = picture.top + bounds.top),
+            natural = natural,
+            cascade = false,
+        )
+    }
 
     init {
         setBackgroundColor(0xFF000000.toInt())
@@ -221,6 +292,11 @@ class PagedReaderView @JvmOverloads constructor(
         }
     }
 
+    /** One page of a spread and the views that draw it. */
+    private class Slot(val index: Int, val ssiv: SubsamplingScaleImageView, val fallback: ImageView) {
+        var file: File? = null
+    }
+
     private class PagedAdapter(
         private val spreads: List<Spread>,
         private val source: ReaderPageSource,
@@ -282,6 +358,8 @@ class PagedReaderView @JvmOverloads constructor(
     ) : RecyclerView.ViewHolder(binding.root) {
         private var loadJob: Job? = null
         private var boundIndex = -1
+        var slots: List<Slot> = emptyList()
+            private set
 
         fun bind(
             index: Int,
@@ -294,12 +372,12 @@ class PagedReaderView @JvmOverloads constructor(
             recycle()
             boundIndex = index
             attachTapDetector(binding.ssiv, binding.root, onTap)
+            val slot = Slot(index, binding.ssiv, binding.fallbackImage)
+            slots = listOf(slot)
             loadJob = loadIntoSlot(
-                index = index,
+                slot = slot,
                 source = source,
                 scope = scope,
-                ssiv = binding.ssiv,
-                fallback = binding.fallbackImage,
                 spinner = binding.spinner,
                 fit = fit,
                 isStillBound = { boundIndex == index },
@@ -311,6 +389,7 @@ class PagedReaderView @JvmOverloads constructor(
             loadJob?.cancel()
             loadJob = null
             boundIndex = -1
+            slots = emptyList()
             binding.ssiv.recycle()
             binding.fallbackImage.setImageDrawable(null)
         }
@@ -322,6 +401,8 @@ class PagedReaderView @JvmOverloads constructor(
         private var jobLeft: Job? = null
         private var jobRight: Job? = null
         private var key = -1
+        var slots: List<Slot> = emptyList()
+            private set
 
         fun bind(
             indices: List<Int>,
@@ -344,8 +425,11 @@ class PagedReaderView @JvmOverloads constructor(
             attachTapDetector(binding.ssivLeft, binding.root, onTap)
             attachTapDetector(binding.ssivRight, binding.root, onTap)
 
-            jobLeft = loadIntoSlot(leftIdx, source, scope, binding.ssivLeft, binding.fallbackLeft, binding.spinnerLeft, fit, { key == myKey }) {}
-            jobRight = loadIntoSlot(rightIdx, source, scope, binding.ssivRight, binding.fallbackRight, binding.spinnerRight, fit, { key == myKey }) {}
+            val left = Slot(leftIdx, binding.ssivLeft, binding.fallbackLeft)
+            val right = Slot(rightIdx, binding.ssivRight, binding.fallbackRight)
+            slots = listOf(left, right)
+            jobLeft = loadIntoSlot(left, source, scope, binding.spinnerLeft, fit, { key == myKey }) {}
+            jobRight = loadIntoSlot(right, source, scope, binding.spinnerRight, fit, { key == myKey }) {}
         }
 
         fun recycle() {
@@ -354,6 +438,7 @@ class PagedReaderView @JvmOverloads constructor(
             jobLeft = null
             jobRight = null
             key = -1
+            slots = emptyList()
             binding.ssivLeft.recycle()
             binding.ssivRight.recycle()
             binding.fallbackLeft.setImageDrawable(null)
@@ -383,16 +468,17 @@ class PagedReaderView @JvmOverloads constructor(
         }
 
         private fun loadIntoSlot(
-            index: Int,
+            slot: Slot,
             source: ReaderPageSource,
             scope: CoroutineScope,
-            ssiv: SubsamplingScaleImageView,
-            fallback: ImageView,
             spinner: ProgressBar,
             fit: PageFit,
             isStillBound: () -> Boolean,
             onReady: () -> Unit,
         ): Job {
+            val index = slot.index
+            val ssiv = slot.ssiv
+            val fallback = slot.fallback
             ssiv.visibility = View.GONE
             fallback.visibility = View.GONE
             spinner.visibility = View.VISIBLE
@@ -411,6 +497,7 @@ class PagedReaderView @JvmOverloads constructor(
                 val res = runCatching { source.loadPage(index) }
                 if (!isStillBound()) return@launch
                 res.onSuccess { file ->
+                    slot.file = file
                     spinner.visibility = View.GONE
                     ssiv.visibility = View.VISIBLE
                     ssiv.setOnImageEventListener(object : SubsamplingScaleImageView.DefaultOnImageEventListener() {

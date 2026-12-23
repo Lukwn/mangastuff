@@ -157,73 +157,119 @@
             android:background="@color/bg_app"
             android:padding="4dp">
 
-            <ImageButton
-                android:id="@+id/btn_settings"
-                style="@style/IconButton"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:contentDescription="@string/reader_settings"
-                android:src="@drawable/ic_tune" />
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="52dp"
+                    android:layout_height="52dp">
+
+                    <ImageButton
+                        android:id="@+id/btn_cut"
+                        style="@style/IconButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/clip_action"
+                        android:src="@drawable/ic_cut" />
+
+                    <TextView
+                        android:id="@+id/cut_count"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|end"
+                        android:background="?attr/obi"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:minWidth="18dp"
+                        android:paddingHorizontal="3dp"
+                        android:paddingVertical="2dp"
+                        android:textColor="@color/bg_app"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <ImageButton
+                    android:id="@+id/btn_settings"
+                    style="@style/IconButton"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:contentDescription="@string/reader_settings"
+                    android:src="@drawable/ic_tune" />
+            </LinearLayout>
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Bottom HUD -->
+    <!-- Bottom: the notice sits above the controls while they are shown -->
     <LinearLayout
-        android:id="@+id/hud_bottom"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="@color/bg_app"
-        android:orientation="vertical"
-        android:paddingTop="8dp"
-        android:paddingBottom="12dp"
-        android:visibility="gone">
+        android:orientation="vertical">
+
+        <com.lukwn.lectormanga.ui.widget.NoticeBar
+            android:id="@+id/notice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
 
         <LinearLayout
-            android:id="@+id/scrubber_row"
+            android:id="@+id/hud_bottom"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="6dp">
+            android:background="@color/bg_app"
+            android:orientation="vertical"
+            android:paddingTop="8dp"
+            android:paddingBottom="12dp"
+            android:visibility="gone">
 
-            <ImageButton
-                android:id="@+id/btn_prev_chapter"
-                style="@style/IconButton"
-                android:contentDescription="@string/reader_prev_chapter"
-                android:src="@drawable/ic_chevron_left" />
-
-            <SeekBar
-                android:id="@+id/page_scrubber"
-                style="@style/Slider"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:id="@+id/scrubber_row"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="6dp">
 
-            <ImageButton
-                android:id="@+id/btn_next_chapter"
-                style="@style/IconButton"
-                android:contentDescription="@string/reader_next_chapter"
-                android:src="@drawable/ic_chevron_right" />
-        </LinearLayout>
+                <ImageButton
+                    android:id="@+id/btn_prev_chapter"
+                    style="@style/IconButton"
+                    android:contentDescription="@string/reader_prev_chapter"
+                    android:src="@drawable/ic_chevron_left" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="@dimen/gutter">
+                <SeekBar
+                    android:id="@+id/page_scrubber"
+                    style="@style/Slider"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
 
-            <TextView
-                android:id="@+id/hud_page_label"
-                style="@style/Title.Bar"
-                android:fontFeatureSettings="tnum"
-                android:textSize="26sp" />
+                <ImageButton
+                    android:id="@+id/btn_next_chapter"
+                    style="@style/IconButton"
+                    android:contentDescription="@string/reader_next_chapter"
+                    android:src="@drawable/ic_chevron_right" />
+            </LinearLayout>
 
-            <Button
-                android:id="@+id/btn_quick_mode"
-                style="@style/Button.Small" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/gutter">
+
+                <TextView
+                    android:id="@+id/hud_page_label"
+                    style="@style/Title.Bar"
+                    android:fontFeatureSettings="tnum"
+                    android:textSize="26sp" />
+
+                <Button
+                    android:id="@+id/btn_quick_mode"
+                    style="@style/Button.Small" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

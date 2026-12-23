@@ -23,6 +23,9 @@ import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.prefs.TapZones
 import com.lukwn.lectormanga.databinding.ItemReaderCascadePageBinding
+import com.lukwn.lectormanga.ui.reader.clipping.ScreenRect
+import com.lukwn.lectormanga.ui.reader.clipping.Size
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -52,6 +55,9 @@ class CascadeReaderView @JvmOverloads constructor(
     var onToggleHud: (() -> Unit)? = null
     var onNextChapter: (() -> Unit)? = null
     var onBackToManga: (() -> Unit)? = null
+
+    /** With the point of the reader that was held; true if it is taken. */
+    var onLongPress: ((x: Float, y: Float) -> Boolean)? = null
 
     init {
         setBackgroundColor(0xFF000000.toInt())
@@ -98,21 +104,43 @@ class CascadeReaderView @JvmOverloads constructor(
         },
     )
 
+    private val longPress = PageLongPress(
+        host = this,
+        isScrolling = { recycler.scrollState != RecyclerView.SCROLL_STATE_IDLE },
+        accept = { x, y -> onLongPress?.invoke(x, y) == true },
+        cancelChildren = ::cancelChildren,
+    )
+
+    private fun cancelChildren(event: MotionEvent) {
+        super.dispatchTouchEvent(event)
+    }
+
+    fun pagesOnScreen(): List<ReaderPageOnScreen> {
+        val source = pageSource ?: return emptyList()
+        return (0 until recycler.childCount).mapNotNull { i ->
+            val child = recycler.getChildAt(i)
+            val holder = recycler.getChildViewHolder(child) as? PageVH ?: return@mapNotNull null
+            val file = holder.file?.takeIf { it.exists() } ?: return@mapNotNull null
+            val size = source.getCachedSize(holder.index) ?: return@mapNotNull null
+            if (child.bottom <= 0 || child.top >= height) return@mapNotNull null
+            ReaderPageOnScreen(
+                index = holder.index,
+                file = file,
+                rect = ScreenRect(child.left.toFloat(), child.top.toFloat(), child.width.toFloat(), child.height.toFloat()),
+                natural = Size(size.width.toFloat(), size.height.toFloat()),
+                cascade = true,
+            )
+        }
+    }
+
     /**
      * Taps are read here because the page images ask their parents not to intercept their touches:
      * a listener in the list never got to see the finger being lifted.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (longPress.onTouch(ev)) return true
         tapDetector.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
-    }
-
-    private fun View.hasButtonAt(rawX: Int, rawY: Int): Boolean {
-        val location = IntArray(2)
-        getLocationOnScreen(location)
-        val inside = rawX in location[0] until location[0] + width && rawY in location[1] until location[1] + height
-        if (visibility != View.VISIBLE || !inside) return false
-        return hasOnClickListeners() || (this is ViewGroup && (0 until childCount).any { getChildAt(it).hasButtonAt(rawX, rawY) })
     }
 
     fun bind(
@@ -286,6 +314,11 @@ class CascadeReaderView @JvmOverloads constructor(
     ) : RecyclerView.ViewHolder(binding.root) {
         private var loadJob: Job? = null
         private var boundIndex: Int = -1
+        val index: Int get() = boundIndex
+
+        /** Set once the page has arrived. */
+        var file: File? = null
+            private set
 
         @SuppressLint("ClickableViewAccessibility")
         fun bind(index: Int, source: ReaderPageSource, scope: CoroutineScope) {
@@ -311,6 +344,7 @@ class CascadeReaderView @JvmOverloads constructor(
                 val result = runCatching { source.loadPage(index) }
                 if (boundIndex != index) return@launch
                 result.onSuccess { file ->
+                    this@PageVH.file = file
                     val size = source.getCachedSize(index)
                     if (size != null) applyAspectHeight(rootWidth, size)
                     binding.spinner.visibility = View.GONE
@@ -361,6 +395,7 @@ class CascadeReaderView @JvmOverloads constructor(
             loadJob?.cancel()
             loadJob = null
             boundIndex = -1
+            file = null
             binding.ssiv.recycle()
             binding.fallbackImage.setImageDrawable(null)
             binding.errorText.setOnClickListener(null)

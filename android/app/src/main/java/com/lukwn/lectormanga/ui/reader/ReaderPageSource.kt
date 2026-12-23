@@ -9,6 +9,7 @@ import com.lukwn.lectormanga.data.storage.ZipPageEntry
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,11 @@ class ReaderPageSource(
 
     val isLocal: Boolean = !localCbzUri.isNullOrBlank()
 
-    private val windowDir = File(context.cacheDir, if (isLocal) "cbz_window/$chapterId" else "reader_cache/$chapterId")
+    // One of its own: two readers can have the same chapter open, and closing one must not empty the other.
+    private val windowDir = File(
+        File(context.cacheDir, if (isLocal) LOCAL_WINDOWS else REMOTE_WINDOWS),
+        "$chapterId-${UUID.randomUUID().toString().take(8)}",
+    )
     private val semaphore = Semaphore(2)
     private var zipReader: SeekableZipReader? = null
     private var zipEntries: List<ZipPageEntry> = emptyList()
@@ -149,5 +154,21 @@ class ReaderPageSource(
         zipReader = null
         runCatching { windowDir.deleteRecursively() }
         pageFiles.clear()
+    }
+
+    companion object {
+        private const val LOCAL_WINDOWS = "cbz_window"
+        private const val REMOTE_WINDOWS = "reader_cache"
+
+        /** The folders of every source, open or left behind by a previous session. */
+        fun windows(context: Context): List<File> = listOf(LOCAL_WINDOWS, REMOTE_WINDOWS)
+            .flatMap { File(context.cacheDir, it).listFiles().orEmpty().toList() }
+
+        /** What was extracted from the downloaded file of a chapter. */
+        fun deleteLocalWindows(context: Context, chapterId: Int) {
+            windows(context)
+                .filter { it.parentFile?.name == LOCAL_WINDOWS && it.name.startsWith("$chapterId-") }
+                .forEach { it.deleteRecursively() }
+        }
     }
 }

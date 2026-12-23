@@ -12,6 +12,7 @@ import com.lukwn.lectormanga.data.db.DownloadTaskEntity
 import com.lukwn.lectormanga.data.network.Chapter
 import com.lukwn.lectormanga.data.prefs.AppPrefs
 import com.lukwn.lectormanga.data.storage.SafStorageManager
+import com.lukwn.lectormanga.ui.reader.ReaderPageSource
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -83,14 +84,14 @@ class LocalDownloadManager(
             db.localLibraryDao().deleteManga(local.mangaId)
         }
         // Clear any temp extracted window cache for this chapter.
-        File(context.cacheDir, "cbz_window/$chapterId").deleteRecursively()
+        ReaderPageSource.deleteLocalWindows(context, chapterId)
     }
 
     suspend fun deleteLocalManga(mangaId: Int) = withContext(Dispatchers.IO) {
         val chapters = db.localLibraryDao().getChaptersForManga(mangaId)
         for (ch in chapters) {
             safStorage.deleteCbz(ch.cbzUri)
-            File(context.cacheDir, "cbz_window/${ch.id}").deleteRecursively()
+            ReaderPageSource.deleteLocalWindows(context, ch.id)
         }
         val manga = db.localLibraryDao().getManga(mangaId)
         manga?.coverLocalPath?.let { runCatching { File(it).delete() } }

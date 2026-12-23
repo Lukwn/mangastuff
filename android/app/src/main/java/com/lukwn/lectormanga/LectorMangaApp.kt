@@ -9,6 +9,7 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.lukwn.lectormanga.ui.common.LauncherIcon
+import com.lukwn.lectormanga.ui.reader.ReaderPageSource
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -20,6 +21,9 @@ class LectorMangaApp : Application(), ImageLoaderFactory {
         super.onCreate()
         container = AppContainer(this)
         registerActivityLifecycleCallbacks(AccentCallbacks())
+        // Listed now, before any reader opens one of its own.
+        val staleWindows = ReaderPageSource.windows(this)
+        container.appScope.launch { staleWindows.forEach { it.deleteRecursively() } }
         container.appScope.launch {
             container.downloadManager.resumeQueue()
             container.progress.resumeSync()

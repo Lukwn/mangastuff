@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All in one line where there is room. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/clip_bar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom"
+    android:background="@color/bg_app"
+    android:clickable="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:divider="@drawable/clip_bar_gap"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:showDividers="middle">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/clip_title"
+                style="@style/Text.RowTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/clip_detail"
+                style="@style/Text"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btn_clip_whole"
+            style="@style/Button" />
+
+        <Button
+            android:id="@+id/btn_clip_cancel"
+            style="@style/Button"
+            android:text="@string/action_cancel" />
+
+        <Button
+            android:id="@+id/btn_clip_save"
+            style="@style/Button.Primary"
+            android:text="@string/clip_save"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

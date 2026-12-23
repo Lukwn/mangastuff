@@ -332,4 +332,19 @@
     <string name="bookmarks_failed">No se pudo cambiar el marcador: %1$s</string>
     <string name="bookmarks_remove">Quitar marcador de %1$s</string>
     <string name="bookmarks_add">Volver a marcar %1$s</string>
+    <string name="clip_action">Recortar</string>
+    <string name="clip_title_none">Toca una viñeta, o dibuja tú el recorte</string>
+    <string name="clip_detail_none">También: mantén pulsada una viñeta mientras lees</string>
+    <string name="clip_title_panel">Viñeta ajustada</string>
+    <string name="clip_title_whole">La página entera</string>
+    <string name="clip_title_visible">Lo que se ve</string>
+    <string name="clip_title_own">Tu recorte</string>
+    <string name="clip_detail_selected">Mueve los bordes si quieres retocarlo</string>
+    <string name="clip_whole_page">Página entera</string>
+    <string name="clip_save">Guardar recorte</string>
+    <string name="clip_saved">Guardado en Recortes</string>
+    <string name="clip_view">Ver</string>
+    <string name="clip_save_failed">No se pudo guardar el recorte</string>
+    <string name="clip_untitled">Sin título</string>
+    <string name="clip_chapter_fallback">Capítulo %1$d</string>
 </resources>
