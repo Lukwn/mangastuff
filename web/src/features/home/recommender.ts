@@ -115,17 +115,21 @@ export function titleSimilarity(a: string, b: string): number {
 /** Below this, it is safer to say the manga is not on AniList than to recommend from another one. */
 const MIN_TITLE_SIMILARITY = 0.85;
 
-type TitledMedia = Pick<DiscoverMedia, 'id' | 'title' | 'synonyms'>;
+type TitledMedia = Pick<DiscoverMedia, 'id' | 'title' | 'synonyms' | 'popularity'>;
 
-/** The search result that really is `title`, or null. */
+/** The search result that really is `title`, or null. Of two with the same title, the best known. */
 export function bestTitleMatch(title: string, candidates: readonly TitledMedia[]): number | null {
-  let best: { id: number; similarity: number } | null = null;
+  let best = { id: null as number | null, similarity: 0, popularity: 0 };
   for (const media of candidates) {
     const names = [media.title.english, media.title.romaji, media.title.native, ...media.synonyms];
     const similarity = Math.max(0, ...names.map((name) => (name ? titleSimilarity(title, name) : 0)));
-    if (similarity >= MIN_TITLE_SIMILARITY && similarity > (best?.similarity ?? 0)) best = { id: media.id, similarity };
+    if (similarity < MIN_TITLE_SIMILARITY) continue;
+    const popularity = media.popularity ?? 0;
+    if (similarity > best.similarity || (similarity === best.similarity && popularity > best.popularity)) {
+      best = { id: media.id, similarity, popularity };
+    }
   }
-  return best?.id ?? null;
+  return best.id;
 }
 
 /**

@@ -67,6 +67,9 @@ class RecommenderTest {
         assertEquals(2, Recommender.bestTitleMatch("Naruto", listOf(gaiden, exact)))
         assertEquals(3, Recommender.bestTitleMatch("El Comienzo Tras el Final", listOf(exact, synonym)))
         assertNull(Recommender.bestTitleMatch("Something else", listOf(gaiden, exact, synonym)))
+        val obscure = media(4, "Monster").copy(popularity = 452)
+        val famous = media(5, "MONSTER").copy(popularity = 110_498)
+        assertEquals(5, Recommender.bestTitleMatch("Monster", listOf(obscure, famous)))
     }
 
     @Test

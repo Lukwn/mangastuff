@@ -60,6 +60,13 @@ describe('title matching', () => {
     expect(bestTitleMatch('El Comienzo Tras el Final', [exact, synonym])).toBe(3);
     expect(bestTitleMatch('Something else', [naruto, exact, synonym])).toBeNull();
   });
+
+  it('takes the best known of those with the same title', () => {
+    const obscure = media(1, { synonyms: ['Monster'], popularity: 452 });
+    const famous = media(2, { synonyms: ['MONSTER'], popularity: 110_498 });
+    expect(bestTitleMatch('Monster', [obscure, famous])).toBe(2);
+    expect(bestTitleMatch('Monster', [famous, obscure])).toBe(2);
+  });
 });
 
 describe('rankRecommendations', () => {

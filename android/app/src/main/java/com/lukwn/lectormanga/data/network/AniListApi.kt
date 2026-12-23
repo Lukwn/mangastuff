@@ -196,7 +196,7 @@ class AniListApi(
         val parameters = titles.indices.joinToString { "\$q$it: String" }
         val searches = titles.indices.joinToString(" ") {
             "s$it: Page(page: 1, perPage: 5) { media(search: \$q$it, type: MANGA, format_in: [MANGA, ONE_SHOT]) " +
-                "{ id title { romaji english native } synonyms } }"
+                "{ id title { romaji english native } synonyms popularity } }"
         }
         val data = execute(
             "query MatchTitles($parameters) { $searches }",

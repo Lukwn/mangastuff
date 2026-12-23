@@ -137,10 +137,10 @@ object Recommender {
     /** The search result that really is [title], or null. */
     fun bestTitleMatch(title: String, candidates: List<DiscoverMedia>): Int? =
         candidates
-            .map { media -> media.id to (media.allTitles().maxOfOrNull { titleSimilarity(title, it) } ?: 0.0) }
+            .map { media -> media to (media.allTitles().maxOfOrNull { titleSimilarity(title, it) } ?: 0.0) }
             .filter { it.second >= MIN_TITLE_SIMILARITY }
-            .maxByOrNull { it.second }
-            ?.first
+            .maxWithOrNull(compareBy({ it.second }, { it.first.popularity ?: 0 }))
+            ?.first?.id
 
     /**
      * Adds up what readers recommend after each seed. Being recommended from several mangas
