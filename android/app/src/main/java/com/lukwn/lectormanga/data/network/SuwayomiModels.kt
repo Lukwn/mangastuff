@@ -81,7 +81,10 @@ data class MangaCard(
     /** The last one opened, even if it is half-read; of a manga never read, any with `lastReadAt` 0. */
     val lastReadChapter: ChapterRef? = null,
     val latestUploadedChapter: ChapterRef? = null,
-)
+) {
+    /** When something of it was read last, in seconds; 0 if never. */
+    fun lastReadAt(): Long = lastReadChapter?.lastReadAt?.toLongOrNull() ?: 0L
+}
 
 @Serializable
 data class SourceRef(

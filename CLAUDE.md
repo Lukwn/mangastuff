@@ -96,6 +96,8 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 
 **Unidades de los timestamps (verificado):** `inLibraryAt`, `lastFetchedAt`, `chaptersLastFetchedAt`, `lastReadAt` y `fetchedAt` van en **segundos** Unix; `uploadDate` va en **milisegundos**. Convertir siempre según el campo.
 
+**Última lectura de un manga:** `lastReadChapter` es el último abierto (de uno sin leer, cualquiera con `lastReadAt` 0); `latestReadChapter`, el más avanzado de los terminados. Para saber cuándo se leyó, siempre el primero (web: `lastReadAt` en `library-utils.ts`).
+
 ## Diseño de la web
 
 - **Idea: una revista de manga impresa.** Fondo negro liso (`#0b0b0b`), blanco y un solo color de acento (amarillo por defecto); titulares enormes en negra condensada, ilustraciones a sangre sin velos ni degradados y esquinas rectas. Nada de brillos de fondo, tramas de puntos, iconos decorativos ni etiquetas en mayúsculas encima de los títulos: era lo que hacía que pareciera una plantilla.
@@ -252,7 +254,6 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
   - Misma lógica que la web, cambiar las dos a la vez: `FindPanels.kt` ↔ `find-panels.ts`, `ClipArea.kt` ↔ `clip-area.ts`, `StageLayout.kt` ↔ `stage-layout.ts`, `WallLayout.kt` ↔ `wall-layout.ts`, `ChapterProgressTracker.visitLimit` ↔ `use-reader-progress.ts`.
   - Se corta del archivo de la página (`PageRegion`, solo la zona pedida), no de la pantalla: la página nunca se decodifica entera, salvo en los formatos que `BitmapRegionDecoder` no lee.
   - Cada lector descarga sus páginas en una carpeta propia (`ReaderPageSource`): «Leer desde aquí» puede abrir el mismo capítulo dos veces y uno no debe borrar las del otro. Las que queden se limpian al arrancar.
-- **Inicio** cuenta un manga como empezado por `lastReadChapter` (el último abierto), no por `latestReadChapter`, que solo mira los capítulos terminados.
 - **Red:** el token solo se envía al servidor configurado, nunca a otros hosts (portadas de AniList, GitHub). Sin URL por defecto; `http://` solo en *debug*. `login()` comprueba antes con `aboutServer` que la dirección es un Suwayomi (una URL mal escrita puede ser de otra persona) y las peticiones GraphQL no siguen redirecciones (`serverClient` / `authServerClient`).
 - Las queries van como texto en `data/network/`: tras cambiarlas o subir `SUWAYOMI_TAG`, ejecutar `pnpm check:android-graphql`.
 - **Publicar:** subir `versionCode` y `versionName`. Un push a `main` con una versión nueva **publica una Release pública**.

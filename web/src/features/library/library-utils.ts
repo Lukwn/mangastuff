@@ -66,9 +66,15 @@ export function hasCategoryName(
 
 const timestamp = (value: string | null | undefined) => (value ? Number(value) : 0);
 
+/**
+ * When something of the manga was read last, in seconds; 0 if never. `latestReadChapter` only looks
+ * at finished chapters, so a manga halfway through its first one would seem never read.
+ */
+export const lastReadAt = (manga: LibraryManga) => timestamp(manga.lastReadChapter?.lastReadAt);
+
 const SORT_KEYS: Record<LibrarySortBy, (manga: LibraryManga) => number | string> = {
   title: (manga) => normalizeForSearch(manga.title),
-  lastRead: (manga) => timestamp(manga.latestReadChapter?.lastReadAt),
+  lastRead: lastReadAt,
   latestUpload: (manga) => timestamp(manga.latestUploadedChapter?.uploadDate),
   dateAdded: (manga) => timestamp(manga.inLibraryAt),
   unread: (manga) => manga.unreadCount,

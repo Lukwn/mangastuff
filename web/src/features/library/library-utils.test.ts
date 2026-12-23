@@ -15,7 +15,7 @@ function manga(id: number, title: string, extra: { categories?: number[]; unread
     title,
     unreadCount: extra.unread ?? 0,
     categories: { nodes: (extra.categories ?? []).map((categoryId) => ({ id: categoryId })) },
-    latestReadChapter: extra.lastReadAt ? { lastReadAt: extra.lastReadAt } : null,
+    lastReadChapter: extra.lastReadAt ? { lastReadAt: extra.lastReadAt } : null,
   } as unknown as LibraryManga;
 }
 

@@ -233,7 +233,7 @@ fun MangaCard.toLibraryEntry() = LibraryEntry(
     id = id,
     title = title,
     inLibraryAt = inLibraryAt?.toLongOrNull() ?: 0L,
-    lastReadAt = latestReadChapter?.lastReadAt?.toLongOrNull() ?: 0L,
+    lastReadAt = lastReadAt(),
     lastChapterNumber = latestReadChapter?.chapterNumber ?: -1.0,
 )
 

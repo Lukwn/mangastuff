@@ -3,7 +3,7 @@ import type { LibraryManga } from '../library/library-utils';
 import { searchLibrary, splitMatch } from './search-utils';
 
 const manga = (title: string, lastReadAt = 0) =>
-  ({ title, latestReadChapter: lastReadAt ? { lastReadAt: String(lastReadAt) } : null }) as LibraryManga;
+  ({ title, lastReadChapter: lastReadAt ? { lastReadAt: String(lastReadAt) } : null }) as LibraryManga;
 const titles = (mangas: LibraryManga[]) => mangas.map((item) => item.title);
 
 describe('searchLibrary', () => {

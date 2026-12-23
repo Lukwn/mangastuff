@@ -5,7 +5,7 @@ import { TEXT_LINK } from '../../components/styles';
 import { isLight, useCoverTone } from '../../lib/cover-tone';
 import { textWidth } from '../../lib/title-size';
 import { markCover } from '../../lib/view-transition';
-import { type LibraryManga, type LibraryTab, categoryIdsOf } from '../library/library-utils';
+import { type LibraryManga, type LibraryTab, categoryIdsOf, lastReadAt } from '../library/library-utils';
 import { chapterNumber } from '../manga/chapter-label';
 
 /** Any more and the spines would be too thin to read. */
@@ -28,10 +28,9 @@ export function BookShelf({
   const [openId, setOpenId] = useState<number | null>(null);
 
   const all = useMemo(() => {
-    const read = (manga: LibraryManga) => Number(manga.latestReadChapter?.lastReadAt ?? 0);
     return mangas
       .filter((manga) => categoryId === null || categoryIdsOf(manga).includes(categoryId))
-      .sort((a, b) => read(b) - read(a) || Number(b.inLibraryAt) - Number(a.inLibraryAt));
+      .sort((a, b) => lastReadAt(b) - lastReadAt(a) || Number(b.inLibraryAt) - Number(a.inLibraryAt));
   }, [mangas, categoryId]);
   const books = all.slice(0, MAX_BOOKS);
   const open =

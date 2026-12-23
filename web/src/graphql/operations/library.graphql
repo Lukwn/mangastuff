@@ -41,6 +41,10 @@ query LibraryMangas {
         lastReadAt
         chapterNumber
       }
+      lastReadChapter {
+        id
+        lastReadAt
+      }
       latestUploadedChapter {
         id
         uploadDate

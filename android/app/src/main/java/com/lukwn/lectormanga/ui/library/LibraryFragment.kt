@@ -191,7 +191,7 @@ class LibraryFragment : Fragment() {
             "UNREAD" -> compareBy { it.unreadCount }
             "ADDED" -> compareBy { it.inLibraryAt?.toLongOrNull() ?: 0L }
             "LATEST_CHAPTER" -> compareBy { it.latestUploadedChapter?.uploadDate?.toLongOrNull() ?: 0L }
-            else -> compareBy { it.latestReadChapter?.lastReadAt?.toLongOrNull() ?: 0L }
+            else -> compareBy { it.lastReadAt() }
         }
         list = if (asc) list.sortedWith(comparator) else list.sortedWith(comparator.reversed())
 

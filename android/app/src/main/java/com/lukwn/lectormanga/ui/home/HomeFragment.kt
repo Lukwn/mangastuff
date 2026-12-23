@@ -510,8 +510,6 @@ class HomeFragment : Fragment() {
         )
     }
 
-    private fun MangaCard.lastReadAt(): Long = lastReadChapter?.lastReadAt?.toLongOrNull() ?: 0L
-
     private fun toUiCard(manga: MangaCard) = UiMangaCard(
         key = manga.id.toString(),
         title = manga.title,

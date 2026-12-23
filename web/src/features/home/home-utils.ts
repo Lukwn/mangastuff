@@ -1,4 +1,4 @@
-import { type LibraryManga, normalizeForSearch } from '../library/library-utils';
+import { type LibraryManga, lastReadAt, normalizeForSearch } from '../library/library-utils';
 import type { DiscoverMedia } from './anilist-client';
 import { ANILIST_ID_META, type LibraryEntry, decodeAniListId } from './recommender';
 
@@ -142,8 +142,8 @@ const toNumber = (value: string | null | undefined) => (value ? Number(value) : 
 /** Library mangas with reading progress and unread chapters, most recently read first. */
 export function continueReadingMangas(mangas: readonly LibraryManga[], limit = 12): LibraryManga[] {
   return mangas
-    .filter((manga) => toNumber(manga.latestReadChapter?.lastReadAt) > 0 && manga.firstUnreadChapter != null)
-    .sort((a, b) => toNumber(b.latestReadChapter?.lastReadAt) - toNumber(a.latestReadChapter?.lastReadAt))
+    .filter((manga) => lastReadAt(manga) > 0 && manga.firstUnreadChapter != null)
+    .sort((a, b) => lastReadAt(b) - lastReadAt(a))
     .slice(0, limit);
 }
 
@@ -168,7 +168,7 @@ export function toLibraryEntry(manga: LibraryManga): LibraryEntry {
     id: manga.id,
     title: manga.title,
     inLibraryAt: toNumber(manga.inLibraryAt),
-    lastReadAt: toNumber(manga.latestReadChapter?.lastReadAt),
+    lastReadAt: lastReadAt(manga),
     lastChapterNumber: manga.latestReadChapter?.chapterNumber ?? -1,
   };
 }

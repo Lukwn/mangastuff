@@ -1,4 +1,4 @@
-import { type LibraryManga, normalizeForSearch } from '../library/library-utils';
+import { type LibraryManga, lastReadAt, normalizeForSearch } from '../library/library-utils';
 
 const MAX_RESULTS = 12;
 /** Without a query: what was read last. */
@@ -6,10 +6,9 @@ const MAX_RECENT = 6;
 
 /** Library mangas with the query in their title, the ones that start with it first. */
 export function searchLibrary(mangas: readonly LibraryManga[], query: string): LibraryManga[] {
-  const lastRead = (manga: LibraryManga) => Number(manga.latestReadChapter?.lastReadAt ?? 0);
-  const byLastRead = [...mangas].sort((a, b) => lastRead(b) - lastRead(a));
+  const byLastRead = [...mangas].sort((a, b) => lastReadAt(b) - lastReadAt(a));
   const target = normalizeForSearch(query);
-  if (!target) return byLastRead.filter((manga) => lastRead(manga) > 0).slice(0, MAX_RECENT);
+  if (!target) return byLastRead.filter((manga) => lastReadAt(manga) > 0).slice(0, MAX_RECENT);
 
   // 0: starts the title, 1: starts a word, 2: anywhere.
   const rank = (title: string) => {
