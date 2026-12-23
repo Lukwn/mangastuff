@@ -101,20 +101,32 @@ export class ClipStore {
       .map(toClip);
   }
 
-  async add(userId: number, fields: ClipFields, image: { bytes: Buffer; format: ImageFormat }): Promise<Clip> {
+  /**
+   * With an `id` chosen by the client, adding again (a retry after a lost answer) writes nothing
+   * and gives back what is there, even if it has been deleted since.
+   */
+  async add(
+    userId: number,
+    fields: ClipFields,
+    image: { bytes: Buffer; format: ImageFormat },
+    id?: string,
+  ): Promise<{ clip: Clip; created: boolean }> {
     const user = await this.#user(userId);
     return this.#enqueue(user, async () => {
+      const existing = id === undefined ? undefined : user.records.get(id);
+      if (existing) return { clip: toClip(existing), created: false };
+
       let alive = 0;
       for (const record of user.records.values()) if (record.deletedAt === undefined) alive++;
       if (alive >= this.#maxClips) throw new HttpError(507, 'Limit of clips reached');
 
-      const record: ClipRecord = { ...fields, id: randomUUID(), createdAt: this.#now(), format: image.format };
+      const record: ClipRecord = { ...fields, id: id ?? randomUUID(), createdAt: this.#now(), format: image.format };
       await mkdir(this.#folder(userId), { recursive: true });
       // The image first: a json file must never point to a missing image.
       await writeAtomic(this.#imagePath(userId, record), image.bytes);
       await writeAtomic(this.#jsonPath(userId, record.id), JSON.stringify(record));
       user.records.set(record.id, record);
-      return toClip(record);
+      return { clip: toClip(record), created: true };
     });
   }
 

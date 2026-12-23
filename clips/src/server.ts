@@ -130,7 +130,14 @@ export function createClipServer(options: ServerOptions): { server: Server; stor
       const body = await readJson(req);
       const fields = parseClipFields(body);
       const image = parseImage((body as Record<string, unknown>).image);
-      sendJson(res, 201, await store.add(userId, fields, image));
+      const { id } = body as Record<string, unknown>;
+      // Checked before the id gets anywhere near a path.
+      if (id !== undefined && (typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+        throw new HttpError(400, 'Invalid id');
+      }
+      const { clip, created } = await store.add(userId, fields, image, id);
+      // 200 when the id was already there: nothing has been created.
+      sendJson(res, created ? 201 : 200, clip);
       return;
     }
 

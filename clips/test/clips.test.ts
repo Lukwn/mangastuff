@@ -164,7 +164,7 @@ afterEach(async () => {
 
 describe('clips', () => {
   test('full round trip, also after a restart', async () => {
-    const first = await create({ body: clipBody({ userId: 99, extra: 'ignored', id: 'mine', createdAt: 1 }) });
+    const first = await create({ body: clipBody({ userId: 99, extra: 'ignored', createdAt: 1 }) });
     clock += 1000;
     const second = await create({ body: clipBody({ image: WEBP.toString('base64') }) });
 
@@ -213,6 +213,44 @@ describe('clips', () => {
     assert.equal((await remove(clip.id, 'user-2')).status, 404);
     assert.equal((await restore(clip.id, 'user-2')).status, 404);
     assert.equal((await list()).length, 1);
+  });
+
+  test('posting an id again writes nothing, also for a deleted clip', async () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    const post = (extra: Record<string, unknown> = {}, token = 'user-1') =>
+      call('/api/clips', { method: 'POST', token, body: clipBody({ id, ...extra }) });
+    await restart({ maxClips: 1 });
+
+    const first = await post();
+    assert.equal(first.status, 201);
+    const clip = (await first.json()) as Clip;
+    assert.equal(clip.id, id);
+
+    // Even with the limit reached, and after a restart.
+    await restart({ maxClips: 1 });
+    clock += 1000;
+    const again = await post({ mangaTitle: 'Other', image: WEBP.toString('base64') });
+    assert.equal(again.status, 200);
+    assert.deepEqual(await again.json(), clip);
+    assert.deepEqual(await list(), [clip]);
+    assert.deepEqual((await readdir(join(dataDir, '1'))).sort(), [`${id}.json`, `${id}.png`]);
+
+    // Another user has a folder of its own.
+    assert.equal((await post({}, 'user-2')).status, 201);
+    assert.equal((await list('user-2')).length, 1);
+
+    await remove(id);
+    assert.equal((await post()).status, 200);
+    assert.deepEqual(await list(), []);
+  });
+
+  test('rejects an id that is not a lowercase UUID v4', async () => {
+    const ids = ['mine', '', null, 7, '../x', '11111111-2222-1333-8444-555555555555', 'AAAAAAAA-2222-4333-8444-555555555555'];
+    for (const id of ids) {
+      const response = await call('/api/clips', { method: 'POST', body: clipBody({ id }) });
+      assert.equal(response.status, 400, String(id));
+    }
+    assert.deepEqual(await list(), []);
   });
 
   test('the cookie is accepted for reading only', async () => {
