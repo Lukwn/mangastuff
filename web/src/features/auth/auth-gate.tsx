@@ -76,6 +76,10 @@ function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // The cache may be another account's. Now, while nothing is mounted: signing in shows the page
+  // at once, and clearing after that would cancel what it has just asked for.
+  useEffect(() => queryClient.clear(), [queryClient]);
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const user = username.trim();
@@ -84,8 +88,6 @@ function LoginScreen() {
     setSubmitting(true);
     try {
       await loginWithCredentials(user, password);
-      // Nothing is mounted behind this screen, and the cache may be another account's.
-      queryClient.clear();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.');
     } finally {
