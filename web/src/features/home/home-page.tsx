@@ -11,7 +11,7 @@ import { categoriesQueryOptions, libraryMangasQueryOptions } from '../library/li
 import { type LibraryManga, buildTabs } from '../library/library-utils';
 import type { DiscoverMedia, DiscoverOrigin, DiscoverSort, DiscoverStatus } from './anilist-client';
 import { BookShelf } from './book-shelf';
-import { ContinueHero } from './continue-hero';
+import { ContinueHero, ContinueHeroSkeleton } from './continue-hero';
 import { DiscoverPreviewDialog } from './discover-preview-dialog';
 import { DiscoverCard, DiscoverShelf } from './discover-shelf';
 import { HiddenMediaDialog } from './hidden-media-dialog';
@@ -145,6 +145,11 @@ export function HomePage() {
   return (
     <div className="space-y-20 sm:space-y-28">
       <h1 className="sr-only">Inicio</h1>
+      {mangas.isPending && (
+        <div>
+          <ContinueHeroSkeleton />
+        </div>
+      )}
       {libraryList.length > 0 && (
         <div>
           {latest && <ContinueHero key={latest.id} manga={latest} />}
@@ -176,187 +181,190 @@ export function HomePage() {
       {libraryList.length > 0 && <BookShelf mangas={libraryList} tabs={libraryTabs} featuredId={latest?.id} />}
       {mangas.isSuccess && <MonthPage library={libraryList} />}
 
-      <section aria-labelledby="discover-heading" className="space-y-10">
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-end gap-x-6 gap-y-6">
-            <h2 id="discover-heading" className="title mr-auto text-[5rem] sm:text-[7rem]">
-              Descubrir
-            </h2>
-            <div className="w-full sm:w-auto">
-              <Segmented label="Filtrar por origen" options={ORIGIN_OPTIONS} value={origin} onChange={setOrigin} />
+      {/* Not before the library: the front page would push it down. */}
+      {!mangas.isPending && (
+        <section aria-labelledby="discover-heading" className="space-y-10">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-6">
+              <h2 id="discover-heading" className="title mr-auto text-[5rem] sm:text-[7rem]">
+                Descubrir
+              </h2>
+              <div className="w-full sm:w-auto">
+                <Segmented label="Filtrar por origen" options={ORIGIN_OPTIONS} value={origin} onChange={setOrigin} />
+              </div>
             </div>
-          </div>
 
-          <div className="bleed no-scrollbar flex items-center gap-2 overflow-x-auto">
-            <div role="group" aria-label="Filtrar por estado" className="flex gap-2">
-              {STATUS_OPTIONS.map((option) => (
-                <FilterChip
-                  key={option.value}
-                  active={statusFilter === option.value}
-                  onClick={() => setStatusFilter(option.value)}
-                >
-                  {option.label}
-                </FilterChip>
-              ))}
-            </div>
-            <button
-              type="button"
-              aria-expanded={genresOpen}
-              onClick={() => setGenresOpen((open) => !open)}
-              className={chipClass(genreCount > 0)}
-            >
-              <Icon name="tune" className="size-4" />
-              Géneros y temas
-              {genreCount > 0 && ` (${genreCount})`}
-            </button>
-            {catalogMode && (
-              <button type="button" onClick={resetDiscover} className={buttonClass('ghost', 'sm')}>
-                Volver a carriles
-              </button>
-            )}
-          </div>
-
-          {(genresOpen || genreCount > 0) && (
-            <div className="space-y-4 bg-surface p-4">
-              <div role="group" aria-label="Filtrar por género" className="flex flex-wrap gap-2">
-                {DISCOVER_GENRES.map((genre) => (
+            <div className="bleed no-scrollbar flex items-center gap-2 overflow-x-auto">
+              <div role="group" aria-label="Filtrar por estado" className="flex gap-2">
+                {STATUS_OPTIONS.map((option) => (
                   <FilterChip
-                    key={genre}
-                    active={selectedGenres.includes(genre)}
-                    onClick={() => setSelectedGenres(toggle(genre))}
+                    key={option.value}
+                    active={statusFilter === option.value}
+                    onClick={() => setStatusFilter(option.value)}
                   >
-                    {genreLabel(genre)}
+                    {option.label}
                   </FilterChip>
                 ))}
               </div>
-              <div role="group" aria-label="Filtrar por tema" className="flex flex-wrap gap-2 border-t border-line pt-4">
-                {DISCOVER_TAGS.map(({ tag, label }) => (
-                  <FilterChip key={tag} active={selectedTags.includes(tag)} onClick={() => setSelectedTags(toggle(tag))}>
-                    {label}
-                  </FilterChip>
-                ))}
-              </div>
+              <button
+                type="button"
+                aria-expanded={genresOpen}
+                onClick={() => setGenresOpen((open) => !open)}
+                className={chipClass(genreCount > 0)}
+              >
+                <Icon name="tune" className="size-4" />
+                Géneros y temas
+                {genreCount > 0 && ` (${genreCount})`}
+              </button>
+              {catalogMode && (
+                <button type="button" onClick={resetDiscover} className={buttonClass('ghost', 'sm')}>
+                  Volver a carriles
+                </button>
+              )}
             </div>
-          )}
-        </div>
 
-        {catalogMode ? (
-          <DiscoverCatalog
-            origin={origin}
-            genres={selectedGenres}
-            tags={selectedTags}
-            status={statusFilter}
-            sort={activeSort}
-            libraryIndex={libraryIndex}
-            hidden={hidden}
-            onChangeSort={setCatalogSort}
-            onReset={resetDiscover}
-            onSelect={setSelected}
-          />
-        ) : discover.isPending ? (
-          <DiscoverSkeleton />
-        ) : discover.isError ? (
-          <ErrorBanner onRetry={() => void discover.refetch()}>
-            No se pudieron cargar las sugerencias: {discover.error.message}
-          </ErrorBanner>
-        ) : (
-          <div className="space-y-16 sm:space-y-20">
-            {featured && (
-              <FeaturedHero
-                media={featured}
-                libraryMatch={findInLibrary(featured, libraryIndex)}
-                onOpenPreview={() => setSelected(featured)}
-              />
+            {(genresOpen || genreCount > 0) && (
+              <div className="space-y-4 bg-surface p-4">
+                <div role="group" aria-label="Filtrar por género" className="flex flex-wrap gap-2">
+                  {DISCOVER_GENRES.map((genre) => (
+                    <FilterChip
+                      key={genre}
+                      active={selectedGenres.includes(genre)}
+                      onClick={() => setSelectedGenres(toggle(genre))}
+                    >
+                      {genreLabel(genre)}
+                    </FilterChip>
+                  ))}
+                </div>
+                <div role="group" aria-label="Filtrar por tema" className="flex flex-wrap gap-2 border-t border-line pt-4">
+                  {DISCOVER_TAGS.map(({ tag, label }) => (
+                    <FilterChip key={tag} active={selectedTags.includes(tag)} onClick={() => setSelectedTags(toggle(tag))}>
+                      {label}
+                    </FilterChip>
+                  ))}
+                </div>
+              </div>
             )}
+          </div>
 
-            {forYou.length >= MIN_FOR_YOU ? (
-              <DiscoverShelf
-                title="Para ti"
-                subtitle="Por lo que lees últimamente"
-                items={forYouMedia}
-                originFilter={origin}
-                libraryIndex={libraryIndex}
-                noteOf={(media) => reasons.get(media.id)}
-                onSelect={setSelected}
-              />
-            ) : (
-              !personal.isPending &&
-              topGenres.length > 0 && (
+          {catalogMode ? (
+            <DiscoverCatalog
+              origin={origin}
+              genres={selectedGenres}
+              tags={selectedTags}
+              status={statusFilter}
+              sort={activeSort}
+              libraryIndex={libraryIndex}
+              hidden={hidden}
+              onChangeSort={setCatalogSort}
+              onReset={resetDiscover}
+              onSelect={setSelected}
+            />
+          ) : discover.isPending ? (
+            <DiscoverSkeleton />
+          ) : discover.isError ? (
+            <ErrorBanner onRetry={() => void discover.refetch()}>
+              No se pudieron cargar las sugerencias: {discover.error.message}
+            </ErrorBanner>
+          ) : (
+            <div className="space-y-16 sm:space-y-20">
+              {featured && (
+                <FeaturedHero
+                  media={featured}
+                  libraryMatch={findInLibrary(featured, libraryIndex)}
+                  onOpenPreview={() => setSelected(featured)}
+                />
+              )}
+
+              {forYou.length >= MIN_FOR_YOU ? (
                 <DiscoverShelf
                   title="Para ti"
-                  subtitle={`Por los géneros de tu biblioteca: ${topGenres.map(genreLabel).join(' y ')}`}
-                  items={shelves.byGenre}
+                  subtitle="Por lo que lees últimamente"
+                  items={forYouMedia}
+                  originFilter={origin}
+                  libraryIndex={libraryIndex}
+                  noteOf={(media) => reasons.get(media.id)}
+                  onSelect={setSelected}
+                />
+              ) : (
+                !personal.isPending &&
+                topGenres.length > 0 && (
+                  <DiscoverShelf
+                    title="Para ti"
+                    subtitle={`Por los géneros de tu biblioteca: ${topGenres.map(genreLabel).join(' y ')}`}
+                    items={shelves.byGenre}
+                    originFilter={origin}
+                    libraryIndex={libraryIndex}
+                    onSelect={setSelected}
+                  />
+                )
+              )}
+
+              {personal.shelves.because.map((shelf) => (
+                <DiscoverShelf
+                  key={shelf.title}
+                  title={`Parecidos a ${shelf.title}`}
+                  lead
+                  items={shelf.items}
                   originFilter={origin}
                   libraryIndex={libraryIndex}
                   onSelect={setSelected}
                 />
-              )
-            )}
+              ))}
 
-            {personal.shelves.because.map((shelf) => (
               <DiscoverShelf
-                key={shelf.title}
-                title={`Parecidos a ${shelf.title}`}
-                lead
-                items={shelf.items}
+                title="En tendencia"
+                items={shelves.trending}
                 originFilter={origin}
                 libraryIndex={libraryIndex}
+                onSeeAll={() => setCatalogSort('TRENDING')}
                 onSelect={setSelected}
               />
-            ))}
 
-            <DiscoverShelf
-              title="En tendencia"
-              items={shelves.trending}
-              originFilter={origin}
-              libraryIndex={libraryIndex}
-              onSeeAll={() => setCatalogSort('TRENDING')}
-              onSelect={setSelected}
-            />
+              <DiscoverShelf
+                title="Nuevos estrenos"
+                items={shelves.newReleases}
+                originFilter={origin}
+                libraryIndex={libraryIndex}
+                onSeeAll={() => setCatalogSort('NEW')}
+                onSelect={setSelected}
+              />
 
-            <DiscoverShelf
-              title="Nuevos estrenos"
-              items={shelves.newReleases}
-              originFilter={origin}
-              libraryIndex={libraryIndex}
-              onSeeAll={() => setCatalogSort('NEW')}
-              onSelect={setSelected}
-            />
+              <DiscoverShelf
+                title="Populares en emisión"
+                items={shelves.popularReleasing}
+                originFilter={origin}
+                libraryIndex={libraryIndex}
+                onSeeAll={() => {
+                  setStatusFilter('RELEASING');
+                  setCatalogSort('POPULAR');
+                }}
+                onSelect={setSelected}
+              />
 
-            <DiscoverShelf
-              title="Populares en emisión"
-              items={shelves.popularReleasing}
-              originFilter={origin}
-              libraryIndex={libraryIndex}
-              onSeeAll={() => {
-                setStatusFilter('RELEASING');
-                setCatalogSort('POPULAR');
-              }}
-              onSelect={setSelected}
-            />
+              <DiscoverShelf
+                title="Mejor valorados"
+                items={shelves.topRated}
+                originFilter={origin}
+                libraryIndex={libraryIndex}
+                onSeeAll={() => setCatalogSort('SCORE')}
+                onSelect={setSelected}
+              />
+            </div>
+          )}
 
-            <DiscoverShelf
-              title="Mejor valorados"
-              items={shelves.topRated}
-              originFilter={origin}
-              libraryIndex={libraryIndex}
-              onSeeAll={() => setCatalogSort('SCORE')}
-              onSelect={setSelected}
-            />
-          </div>
-        )}
-
-        {hidden && hidden.size > 0 && (
-          <button
-            type="button"
-            onClick={() => setHiddenOpen(true)}
-            className={buttonClass('ghost', 'sm', '-ml-3')}
-          >
-            <Icon name="eyeOff" className="size-4" />
-            No me interesan ({hidden.size})
-          </button>
-        )}
-      </section>
+          {hidden && hidden.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setHiddenOpen(true)}
+              className={buttonClass('ghost', 'sm', '-ml-3')}
+            >
+              <Icon name="eyeOff" className="size-4" />
+              No me interesan ({hidden.size})
+            </button>
+          )}
+        </section>
+      )}
 
       {hiddenOpen && hidden && <HiddenMediaDialog hidden={hidden} onClose={() => setHiddenOpen(false)} />}
 

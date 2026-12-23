@@ -1,5 +1,5 @@
 import type { TypedDocumentString } from '../graphql/generated/graphql';
-import { isUnauthorizedGraphQLErrors, refreshAccessToken, useAuthStore } from './auth';
+import { isTokenStale, isUnauthorizedGraphQLErrors, refreshAccessToken, useAuthStore } from './auth';
 
 // Same origin everywhere: Vite proxies /api in dev, Caddy in production.
 const GRAPHQL_ENDPOINT = '/api/graphql';
@@ -86,13 +86,28 @@ function sendGraphQLRequest<TResult, TVariables>(
   });
 }
 
+/**
+ * Renews an expired access token before anything is sent with it, so that no screen has to
+ * wait for the session to be checked. Offline, the old one is what there is.
+ */
+async function renewedToken(signal: AbortSignal | undefined): Promise<string | null> {
+  signal?.throwIfAborted();
+  await refreshAccessToken();
+  const { accessToken, authRequired } = useAuthStore.getState();
+  if (authRequired) throw new HttpError(401, 'Unauthorized');
+  return accessToken;
+}
+
 /** Runs a codegen-typed operation against Suwayomi and returns its `data`. */
 export async function execute<TResult, TVariables>(
   document: TypedDocumentString<TResult, TVariables>,
   ...[variables, options]: ExecuteArgs<TVariables>
 ): Promise<TResult> {
   const { accessToken, refreshToken, setAuthRequired } = useAuthStore.getState();
-  let response = await sendGraphQLRequest(document, variables, options, accessToken);
+  const stale = accessToken !== null && refreshToken !== null && isTokenStale(accessToken, 15_000);
+  // Only awaited when stale: a `keepalive` request on pagehide has to leave at once.
+  const token = stale ? await renewedToken(options?.signal) : accessToken;
+  let response = await sendGraphQLRequest(document, variables, options, token);
   let body: GraphQLResponse<TResult> | null = null;
   let unauthorized = response.status === 401;
 
@@ -105,7 +120,7 @@ export async function execute<TResult, TVariables>(
     }
   }
 
-  if (unauthorized && refreshToken) {
+  if (unauthorized && useAuthStore.getState().refreshToken) {
     const freshToken = await refreshAccessToken();
     if (freshToken) {
       response = await sendGraphQLRequest(document, variables, options, freshToken);

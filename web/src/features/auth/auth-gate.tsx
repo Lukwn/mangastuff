@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
-import { ErrorText, LoadingText } from '../../components/feedback';
+import { ErrorText } from '../../components/feedback';
 import { buttonClass } from '../../components/styles';
 import {
   isTokenStale,
@@ -9,8 +9,6 @@ import {
   refreshAccessToken,
   useAuthStore,
 } from '../../lib/auth';
-import { useAccentStore } from '../../lib/accent';
-import { accentIcon } from '../../lib/accents';
 import { AuthField, AuthScreen } from './auth-screen';
 import { redeemPurpose } from './redeem-link';
 import { RedeemScreen } from './redeem-screen';
@@ -23,26 +21,14 @@ const REFRESH_SKEW_MS = 60_000;
  * RedeemScreen on the paths of invitation and password links.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const accent = useAccentStore((state) => state.accent);
   const accessToken = useAuthStore((state) => state.accessToken);
   const refreshToken = useAuthStore((state) => state.refreshToken);
   const authRequired = useAuthStore((state) => state.authRequired);
-  const [refreshing, setRefreshing] = useState(() => {
-    const state = useAuthStore.getState();
-    return Boolean(state.accessToken && state.refreshToken && isTokenStale(state.accessToken, 15_000));
-  });
-
-  // Refresh a stale token before mounting children so <img> requests carry a fresh cookie.
+  // Without waiting for the first query to do it; `execute` shares this same refresh.
   useEffect(() => {
-    if (!refreshing) return;
-    let cancelled = false;
-    void refreshAccessToken().finally(() => {
-      if (!cancelled) setRefreshing(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshing]);
+    const { accessToken, refreshToken } = useAuthStore.getState();
+    if (accessToken && refreshToken && isTokenStale(accessToken, 15_000)) void refreshAccessToken();
+  }, []);
 
   // Proactive refresh shortly before the access token expires.
   useEffect(() => {
@@ -78,15 +64,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (authRequired) {
     return <LoginScreen />;
-  }
-
-  if (refreshing) {
-    return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4">
-        <img src={accentIcon(accent)} alt="" className="size-14" />
-        <LoadingText>Comprobando sesión…</LoadingText>
-      </div>
-    );
   }
 
   return children;

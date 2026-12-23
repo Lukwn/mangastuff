@@ -25,7 +25,7 @@ export default defineConfig({
     tailwindcss(),
     accentIcons(manifest),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       // Icons + <link> tags generated from public/icon.svg (see pwa-assets.config.ts).
       pwaAssets: { config: true, overrideManifestIcons: true },
       manifest,

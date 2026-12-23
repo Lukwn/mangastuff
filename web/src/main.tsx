@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { registerSW } from 'virtual:pwa-register';
+import { startAppUpdates } from './app/app-update';
 import { router } from './app/router';
 import { AuthGate } from './features/auth/auth-gate';
 import { TomeOpening } from './features/reader/tome-opening';
@@ -11,7 +12,7 @@ import { queryClient } from './lib/query-client';
 import './lib/accent';
 import './index.css';
 
-registerSW({ immediate: true });
+startAppUpdates(registerSW);
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
