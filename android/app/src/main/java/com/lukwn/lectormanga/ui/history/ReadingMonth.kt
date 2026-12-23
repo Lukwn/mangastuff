@@ -19,13 +19,20 @@ sealed interface MonthCell {
     data class Panel(
         val day: Int,
         val manga: ChapterManga,
-        val counts: List<Int>,
-        /** Earlier panels of the same manga. */
+        val days: List<DayCount>,
+        /** Earlier panels of the same manga and width kind (one day or several). */
         val repeat: Int,
     ) : MonthCell
 }
 
 data class MonthTop(val manga: ChapterManga, val chapters: Int)
+
+data class DayCount(
+    /** Of the panel's manga. */
+    val chapters: Int,
+    /** The rest of the mangas read that day, most read first. */
+    val others: List<MonthTop> = emptyList(),
+)
 
 data class ReadingMonth(
     val cells: List<MonthCell>,
@@ -62,7 +69,6 @@ fun readingMonth(readings: List<ChapterWithManga>, month: YearMonth, today: Loca
     val offset = month.atDay(1).dayOfWeek.value - 1
     val cells = ArrayList<MonthCell>()
     if (offset > 0) cells += MonthCell.Blank(offset)
-    val drawn = HashMap<Int, Int>()
 
     for (day in 1..lastDay) {
         val mangas = byDay[day]?.values
@@ -70,17 +76,27 @@ fun readingMonth(readings: List<ChapterWithManga>, month: YearMonth, today: Loca
             cells += MonthCell.Quiet(day)
             continue
         }
-        val manga = mangas.maxBy { it.chapters }.manga
-        val count = mangas.sumOf { it.chapters }
+        // Stable: on a tie, the one read first stays ahead.
+        val ranked = mangas.sortedByDescending { it.chapters }
+        val manga = ranked.first().manga
+        val read = DayCount(ranked.first().chapters, ranked.drop(1).map { MonthTop(it.manga, it.chapters) })
         val previous = cells.lastOrNull()
         val monday = (offset + day - 1) % 7 == 0
         if (!monday && previous is MonthCell.Panel && previous.manga.id == manga.id) {
-            cells[cells.lastIndex] = previous.copy(counts = previous.counts + count)
+            cells[cells.lastIndex] = previous.copy(days = previous.days + read)
             continue
         }
-        val repeat = drawn[manga.id] ?: 0
-        drawn[manga.id] = repeat + 1
-        cells += MonthCell.Panel(day, manga, listOf(count), repeat)
+        cells += MonthCell.Panel(day, manga, listOf(read), repeat = 0)
+    }
+
+    // Numbered once built: a panel only turns wide when the next day joins it.
+    val drawn = HashMap<Pair<Int, Boolean>, Int>()
+    for ((i, cell) in cells.withIndex()) {
+        if (cell !is MonthCell.Panel) continue
+        val key = cell.manga.id to (cell.days.size > 1)
+        val repeat = drawn[key] ?: 0
+        drawn[key] = repeat + 1
+        cells[i] = cell.copy(repeat = repeat)
     }
 
     return ReadingMonth(

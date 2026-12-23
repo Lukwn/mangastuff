@@ -39,8 +39,10 @@ import com.lukwn.lectormanga.ui.reader.ReaderPageSource
 import com.lukwn.lectormanga.ui.reader.ReaderSettingsSheet
 import com.lukwn.lectormanga.ui.settings.SettingsFragment
 import com.lukwn.lectormanga.ui.widget.InkTitle
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -333,6 +335,29 @@ class ScreensTest {
         list.findViewById<View>(R.id.btn_previous_month).performClick()
         waitFor(activity) { list.findViewById<View>(R.id.month_total).visibility == View.GONE }
         assertTrue(list.findViewById<View>(R.id.btn_next_month).isEnabled)
+    }
+
+    @Test
+    @Config(sdk = [26, 34])
+    fun daysInARowDrawOneWidePanelAndCountTheOtherMangasApart() {
+        val tuesday = LocalDateTime.now().minusMonths(1).with(TemporalAdjusters.firstInMonth(DayOfWeek.TUESDAY))
+        read(1, tuesday)
+        read(2, tuesday.plusDays(1))
+        read(3, tuesday.plusDays(1))
+        suwayomi.mangas[2] = "Frieren"
+        suwayomi.chapters[4] = FakeSuwayomi.FakeChapter(
+            4, 2, "Cap. 4", isRead = true,
+            lastReadAtSeconds = tuesday.plusDays(1).atZone(ZoneId.systemDefault()).toEpochSecond(),
+        )
+        val activity = openHistory()
+        val list = activity.findViewById<RecyclerView>(R.id.rv_history)
+        waitFor(activity) { list.findViewById<View>(R.id.month_content)?.visibility == View.VISIBLE }
+
+        val text = list.findViewById<TextView>(R.id.month_day).text.toString()
+        assertTrue(text, text.endsWith(", 2 capítulos, y 1 de Frieren"))
+        val panels = list.findViewById<MonthView>(R.id.month_view)
+        assertEquals(1, panels.childCount)
+        panels.draw(Canvas(Bitmap.createBitmap(panels.width, panels.height, Bitmap.Config.ARGB_8888)))
     }
 
     @Test

@@ -92,12 +92,22 @@ class HistoryActivity : FragmentActivity() {
         monthHeader.btnPreviousMonth.setOnClickListener { goToMonth(-1) }
         monthHeader.btnNextMonth.setOnClickListener { goToMonth(1) }
         monthHeader.monthManga.setOnClickListener { selectedManga?.let(::openManga) }
-        monthHeader.monthView.onDaySelected = { day, manga, count ->
+        monthHeader.monthView.onDaySelected = { day, manga, read ->
             selectedManga = manga
             monthHeader.monthManga.text = manga.title
-            val date = shownMonth?.atDay(day)
-            monthHeader.monthDay.text =
-                resources.getQuantityString(R.plurals.month_day, count, date?.let(::dayName), count)
+            monthHeader.monthDay.text = dayText(shownMonth?.atDay(day), read)
+        }
+    }
+
+    /** What was read in a day, told from the panel's manga. */
+    private fun dayText(date: LocalDate?, read: DayCount): String {
+        val own = resources.getQuantityString(R.plurals.month_day, read.chapters, date?.let(::dayName), read.chapters)
+        val first = read.others.firstOrNull() ?: return own
+        val rest = read.others.sumOf { it.chapters }
+        return if (read.others.size == 1) {
+            getString(R.string.month_day_and_manga, own, rest, first.manga.title)
+        } else {
+            getString(R.string.month_day_and_mangas, own, rest, read.others.size)
         }
     }
 

@@ -14,8 +14,11 @@ import android.widget.ImageView
 import coil.load
 import coil.size.Scale
 import com.lukwn.lectormanga.R
+import com.lukwn.lectormanga.ui.common.coverTone
+import com.lukwn.lectormanga.ui.common.isLight
 import com.lukwn.lectormanga.ui.common.obi
 import com.lukwn.lectormanga.data.network.ChapterManga
+import com.lukwn.lectormanga.ui.history.DayCount
 import com.lukwn.lectormanga.ui.history.MonthCell
 import com.lukwn.lectormanga.ui.history.ReadingMonth
 import kotlin.math.roundToInt
@@ -29,7 +32,7 @@ class MonthView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : ViewGroup(context, attrs) {
 
-    var onDaySelected: ((day: Int, manga: ChapterManga, count: Int) -> Unit)? = null
+    var onDaySelected: ((day: Int, manga: ChapterManga, read: DayCount) -> Unit)? = null
 
     /** A stretch of one row that is not a panel; [day] is null outside the days of the month. */
     private class Still(val start: Int, val span: Int, val day: String?)
@@ -70,13 +73,24 @@ class MonthView @JvmOverloads constructor(
                 }
                 is MonthCell.Panel -> {
                     val panel = PanelView(context, cell, at, FOCUS[cell.repeat % FOCUS.size])
-                    val days = cell.counts.indices.joinToString { dayName(cell.day + it) }
+                    val days = cell.days.indices.joinToString { dayName(cell.day + it) }
                     panel.contentDescription = "$days: ${cell.manga.title}"
                     panel.setOnClickListener { select(panel, panel.tappedIndex()) }
                     panels += panel
                     addView(panel)
-                    coverUrl(cell.manga.thumbnailUrl)?.let { url -> panel.load(url) { scale(Scale.FILL) } }
-                    at += cell.counts.size
+                    coverUrl(cell.manga.thumbnailUrl)?.let { url ->
+                        panel.load(url) {
+                            scale(Scale.FILL)
+                            if (cell.days.size > 1) {
+                                // Its pixels are read, and only a column of it is seen.
+                                allowHardware(false)
+                                size(WIDE_COVER_WIDTH, WIDE_COVER_HEIGHT)
+                                // Not on set: the drawable is then a crossfade still showing nothing.
+                                listener(onSuccess = { _, result -> panel.tone = coverTone(result.drawable) })
+                            }
+                        }
+                    }
+                    at += cell.days.size
                 }
             }
         }
@@ -85,12 +99,12 @@ class MonthView @JvmOverloads constructor(
         requestLayout()
         invalidate()
         // The last day read is the one shown at first.
-        panels.lastOrNull()?.let { select(it, it.cell.counts.lastIndex) }
+        panels.lastOrNull()?.let { select(it, it.cell.days.lastIndex) }
     }
 
     private fun select(panel: PanelView, index: Int) {
         panels.forEach { it.selected = if (it === panel) index else -1 }
-        onDaySelected?.invoke(panel.cell.day + index, panel.cell.manga, panel.cell.counts[index])
+        onDaySelected?.invoke(panel.cell.day + index, panel.cell.manga, panel.cell.days[index])
     }
 
     private fun left(at: Int) = (at % 7 * (column + gap)).roundToInt()
@@ -106,8 +120,8 @@ class MonthView @JvmOverloads constructor(
         rowHeight = (column * if (narrow) 1.5f else 1f).roundToInt()
         number.textSize = sp(context, if (narrow) 24f else 40f)
         for (panel in panels) {
-            val span = panel.cell.counts.size
-            panel.textSize(number.textSize)
+            val span = panel.cell.days.size
+            panel.textSize(number.textSize, sp(context, if (narrow) 56f else 88f))
             panel.measure(
                 MeasureSpec.makeMeasureSpec(right(panel.start, span) - left(panel.start), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY),
@@ -150,13 +164,29 @@ class MonthView @JvmOverloads constructor(
 
         private val density = resources.displayMetrics.density
         private val gap = (3 * density).roundToInt()
-        private val days = Array(cell.counts.size) { (cell.day + it).toString() }
+        private val days = Array(cell.days.size) { (cell.day + it).toString() }
+        private val wide = days.size > 1
         private val accent = context.obi()
         private val block = Paint()
         private val number = dayPaint(context)
         private val bounds = Rect()
         private var digits = 0f
         private var touchedX = -1f
+        private val ground = context.getColor(R.color.bg_app)
+        private val white = context.getColor(R.color.text_primary)
+        private val letters = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            typeface = context.resources.getFont(R.font.title)
+            letterSpacing = -0.012f
+        }
+        private var maxTitle = 0f
+        private var title: TitleFit.Fit? = null
+
+        /** Colour of the cover's spine, once known. Only for wide panels. */
+        var tone: Int? = null
+            set(value) {
+                field = value
+                invalidate()
+            }
 
         /** Position of the highlighted day, or -1. */
         var selected = -1
@@ -172,7 +202,8 @@ class MonthView @JvmOverloads constructor(
             isFocusable = true
         }
 
-        fun textSize(size: Float) {
+        fun textSize(size: Float, titleSize: Float) {
+            maxTitle = titleSize
             number.textSize = size
             number.getTextBounds("0", 0, 1, bounds)
             digits = bounds.height().toFloat()
@@ -183,7 +214,7 @@ class MonthView @JvmOverloads constructor(
             val x = touchedX
             touchedX = -1f
             if (x < 0 || width == 0) return (selected + 1) % days.size
-            return (x / ((width + gap) / days.size.toFloat())).toInt().coerceIn(0, days.lastIndex)
+            return (x / step()).toInt().coerceIn(0, days.lastIndex)
         }
 
         @SuppressLint("ClickableViewAccessibility")
@@ -194,18 +225,41 @@ class MonthView @JvmOverloads constructor(
 
         override fun setImageDrawable(drawable: Drawable?) {
             super.setImageDrawable(drawable)
+            // The colour was that of the cover before.
+            if (wide) tone = null
             crop()
         }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
             crop()
+            if (wide) fitTitle()
+        }
+
+        /** Width of a day, gap included: where the number of the next one starts. */
+        private fun step() = (width + gap) / days.size.toFloat()
+
+        /** The title goes from the second day to the end, above the numbers. */
+        private fun fitTitle() {
+            val pad = PAD_DP * density
+            val room = width - step() - pad * 2
+            val tall = height - digits - pad * 4
+            title = if (room <= 0 || tall <= 0) {
+                null
+            } else {
+                letters.textSize = MEASURE_SIZE
+                TitleFit.fit(cell.manga.title, room, tall, maxTitle, TITLE_EXTRA) {
+                    letters.measureText(it) / MEASURE_SIZE
+                }.also { letters.textSize = it.size }
+            }
         }
 
         private fun crop() {
             val image = drawable ?: return
             if (image.intrinsicWidth <= 0 || image.intrinsicHeight <= 0 || width == 0) return
-            val scale = maxOf(width / image.intrinsicWidth.toFloat(), height / image.intrinsicHeight.toFloat())
+            // Stretched over several days it would be unrecognisable: it fills the first one.
+            val width = if (wide) step() else width.toFloat()
+            val scale = maxOf(width / image.intrinsicWidth, height / image.intrinsicHeight.toFloat())
             imageMatrix = imageMatrix.apply {
                 setScale(scale, scale)
                 postTranslate((width - image.intrinsicWidth * scale) / 2, (height - image.intrinsicHeight * scale) * focus)
@@ -213,9 +267,17 @@ class MonthView @JvmOverloads constructor(
         }
 
         override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
             val pad = PAD_DP * density
-            val step = (width + gap) / days.size.toFloat()
+            val step = step()
+            if (wide) {
+                canvas.save()
+                canvas.clipRect(0f, 0f, step, height.toFloat())
+                super.onDraw(canvas)
+                canvas.restore()
+                drawTitle(canvas, step, pad)
+            } else {
+                super.onDraw(canvas)
+            }
             val bottom = height.toFloat()
             for (i in days.indices) {
                 val x = i * step
@@ -226,6 +288,20 @@ class MonthView @JvmOverloads constructor(
                 canvas.drawText(days[i], x + pad, bottom - pad, number)
             }
         }
+
+        private fun drawTitle(canvas: Canvas, left: Float, pad: Float) {
+            val spine = tone
+            if (spine != null) {
+                block.color = spine
+                canvas.drawRect(left, 0f, width.toFloat(), height.toFloat(), block)
+            }
+            val fit = title ?: return
+            letters.color = if (spine != null && isLight(spine)) ground else white
+            for (i in fit.lines.indices) {
+                val baseline = pad + (i * TitleFit.LINE_HEIGHT + TITLE_ASCENT) * fit.size
+                canvas.drawText(fit.lines[i], left + pad, baseline, letters)
+            }
+        }
     }
 
     private companion object {
@@ -233,6 +309,14 @@ class MonthView @JvmOverloads constructor(
         const val NARROW_DP = 72
         const val PAD_DP = 5
         const val QUIET_ALPHA = 140
+        /** Enough for a cover one day wide on any screen. */
+        const val WIDE_COVER_WIDTH = 480
+        const val WIDE_COVER_HEIGHT = 720
+        /** Large, so that the measures are not rounded. */
+        const val MEASURE_SIZE = 200f
+        /** Where the first baseline of a title rests and, with room for descenders, what it adds. In em. */
+        const val TITLE_ASCENT = 0.85f
+        const val TITLE_EXTRA = TITLE_ASCENT + 0.25f - TitleFit.LINE_HEIGHT
         /** The part of the cover each new panel of the same manga shows. */
         val FOCUS = floatArrayOf(0.24f, 0.62f, 0.06f, 0.88f)
 

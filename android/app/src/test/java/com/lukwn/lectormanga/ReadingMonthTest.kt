@@ -2,7 +2,9 @@ package com.lukwn.lectormanga
 
 import com.lukwn.lectormanga.data.network.ChapterManga
 import com.lukwn.lectormanga.data.network.ChapterWithManga
+import com.lukwn.lectormanga.ui.history.DayCount
 import com.lukwn.lectormanga.ui.history.MonthCell
+import com.lukwn.lectormanga.ui.history.MonthTop
 import com.lukwn.lectormanga.ui.history.ReadingMonth
 import com.lukwn.lectormanga.ui.history.monthRange
 import com.lukwn.lectormanga.ui.history.readingMonth
@@ -30,7 +32,7 @@ class ReadingMonthTest {
 
     private fun outline(month: ReadingMonth) = month.cells.map { cell ->
         when (cell) {
-            is MonthCell.Panel -> "${cell.day}:${cell.manga.id}x${cell.counts.joinToString("+")}"
+            is MonthCell.Panel -> "${cell.day}:${cell.manga.id}x${cell.days.joinToString("+") { "${it.chapters}" }}"
             is MonthCell.Quiet -> "${cell.day}"
             is MonthCell.Blank -> "_${cell.span}"
         }
@@ -52,9 +54,18 @@ class ReadingMonthTest {
     }
 
     @Test
-    fun givesTheDayToTheMangaReadMostCountingThemAll() {
+    fun givesTheDayToTheMangaReadMostKeepingTheOthersApart() {
         val month = month(read(1, 7) + read(1, 9, 2), december.atDay(1))
-        assertEquals(listOf("_1", "1:9x3"), outline(month))
+        assertEquals(listOf("_1", "1:9x2"), outline(month))
+        val other = MonthTop(ChapterManga(7, "Manga 7"), 1)
+        assertEquals(listOf(DayCount(2, listOf(other))), (month.cells.last() as MonthCell.Panel).days)
+    }
+
+    @Test
+    fun numbersWideAndSinglePanelsApart() {
+        val readings = listOf(1, 2, 4, 8, 9, 11).flatMap { read(it, 7) }
+        val panels = month(readings, december.atDay(11)).cells.filterIsInstance<MonthCell.Panel>()
+        assertEquals(listOf(2 to 0, 1 to 0, 2 to 1, 1 to 1), panels.map { it.days.size to it.repeat })
     }
 
     @Test

@@ -9,7 +9,7 @@ class TitleFitTest {
     private val measure: (String) -> Float = { it.length * 0.4f }
 
     private fun fit(title: String, width: Float = 370f, maxHeight: Float = 216f, maxSize: Float = 136f) =
-        TitleFit.fit(title, width, maxHeight, maxSize, measure)
+        TitleFit.fit(title, width, maxHeight, maxSize, measure = measure)
 
     @Test
     fun aShortTitleStaysInOneLineAtItsLargest() {

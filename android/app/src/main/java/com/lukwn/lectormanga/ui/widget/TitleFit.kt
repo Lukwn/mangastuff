@@ -11,13 +11,20 @@ object TitleFit {
 
     class Fit(val size: Float, val lines: List<String>)
 
-    /** [measure] gives the width of a text in em. */
-    fun fit(title: String, width: Float, maxHeight: Float, maxSize: Float, measure: (String) -> Float): Fit {
+    /** [measure] gives the width of a text in em; [extraHeight] is what the block adds to its lines, in em. */
+    fun fit(
+        title: String,
+        width: Float,
+        maxHeight: Float,
+        maxSize: Float,
+        extraHeight: Float = 0f,
+        measure: (String) -> Float,
+    ): Fit {
         val words = title.trim().split(Regex("\\s+"))
         return (1..minOf(MAX_LINES, words.size)).map { count ->
             val lines = split(words, count, measure)
             val widest = lines.maxOf(measure) + END
-            Fit(minOf(maxSize, maxHeight / (count * LINE_HEIGHT), width / widest), lines)
+            Fit(minOf(maxSize, maxHeight / (count * LINE_HEIGHT + extraHeight), width / widest), lines)
         }.maxBy { it.size }
     }
 
