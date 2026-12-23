@@ -39,6 +39,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.clips.ClipsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.browse.SourceCatalogActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

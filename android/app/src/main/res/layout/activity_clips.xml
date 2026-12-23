@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout style="@style/TopBar">
+
+            <ImageButton
+                android:id="@+id/btn_back"
+                style="@style/IconButton"
+                android:contentDescription="@string/action_back"
+                android:src="@drawable/ic_back" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingBottom="28dp" />
+    </LinearLayout>
+
+    <include
+        android:id="@+id/viewer"
+        layout="@layout/part_clip_viewer"
+        android:visibility="gone" />
+
+    <com.lukwn.lectormanga.ui.widget.NoticeBar
+        android:id="@+id/notice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
+</FrameLayout>

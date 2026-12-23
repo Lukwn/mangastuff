@@ -5,6 +5,7 @@ import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -45,6 +46,8 @@ sealed interface HomeRow {
         val size: Size = Size.NORMAL,
         /** Tells apart two titles with the same text. */
         val id: String? = null,
+        /** A second link, before [action]. */
+        val secondary: Action? = null,
     ) : HomeRow {
         override val key = "title:${id ?: text}"
 
@@ -81,6 +84,7 @@ sealed interface HomeRow {
 
     sealed interface Action {
         data object History : Action
+        data object Clips : Action
         data object Filters : Action
         data object CloseBrowse : Action
         data object ShowHidden : Action
@@ -197,11 +201,17 @@ class HomeAdapter(
         fun bind(row: HomeRow.Title) {
             b.title.text = row.text
             b.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, row.size.sp)
-            b.action.visibility = if (row.action == null) View.GONE else View.VISIBLE
-            val action = row.action ?: return
-            b.action.setText(
+            showAction(b.actionSecondary, row.secondary)
+            showAction(b.action, row.action)
+        }
+
+        private fun showAction(button: Button, action: HomeRow.Action?) {
+            button.visibility = if (action == null) View.GONE else View.VISIBLE
+            if (action == null) return
+            button.setText(
                 when (action) {
                     HomeRow.Action.History -> R.string.history_title
+                    HomeRow.Action.Clips -> R.string.clips_title
                     HomeRow.Action.Filters -> R.string.home_filters
                     HomeRow.Action.CloseBrowse -> R.string.home_browse_close
                     HomeRow.Action.ShowHidden -> R.string.home_hidden_restore_action
@@ -209,7 +219,7 @@ class HomeAdapter(
                     is HomeRow.Action.SeeAll, is HomeRow.Action.OpenSource -> R.string.home_see_all
                 },
             )
-            b.action.setOnClickListener { onAction(action) }
+            button.setOnClickListener { onAction(action) }
         }
     }
 

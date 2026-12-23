@@ -35,6 +35,7 @@ import com.lukwn.lectormanga.ui.common.FormatUtils
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.coverColumns
 import com.lukwn.lectormanga.ui.common.toUiCard
+import com.lukwn.lectormanga.ui.clips.ClipsActivity
 import com.lukwn.lectormanga.ui.history.HistoryActivity
 import com.lukwn.lectormanga.ui.manga.MangaDetailActivity
 import com.lukwn.lectormanga.ui.reader.ReaderActivity
@@ -251,6 +252,7 @@ class HomeFragment : Fragment() {
     private fun runAction(action: HomeRow.Action) {
         when (action) {
             HomeRow.Action.History -> startActivity(Intent(requireContext(), HistoryActivity::class.java))
+            HomeRow.Action.Clips -> startActivity(ClipsActivity.createIntent(requireContext()))
             HomeRow.Action.Filters -> showFiltersDialog()
             HomeRow.Action.CloseBrowse -> closeBrowse()
             HomeRow.Action.ShowHidden -> showHiddenDialog()
@@ -315,7 +317,13 @@ class HomeFragment : Fragment() {
     private fun MutableList<HomeRow>.addLibrary(hero: HomeRow.Hero?) {
         // With everything read there is nothing to continue, but there is history.
         if (started().isNotEmpty()) {
-            add(HomeRow.Title(getString(R.string.home_continue_reading), HomeRow.Action.History))
+            add(
+                HomeRow.Title(
+                    getString(R.string.home_continue_reading),
+                    HomeRow.Action.History,
+                    secondary = HomeRow.Action.Clips,
+                ),
+            )
             val rest = halfRead().filter { it.id.toString() != hero?.card?.key }
             if (rest.isNotEmpty()) add(HomeRow.Shelf("continue", rest.map(::toUiCard), inLibrary = true))
         }

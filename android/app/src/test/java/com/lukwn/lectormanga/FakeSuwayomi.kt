@@ -248,6 +248,17 @@ class FakeSuwayomi {
                     )
                 }
             }
+            "Bookmarks" -> nodes("chapters", chapters.values.filter { it.isBookmarked }.map(::bookmarkJson))
+            "UpdateChapters" -> {
+                val patch = vars.getValue("patch").jsonObject
+                val changed = ids(vars).map { chapters.getValue(it) }
+                changed.forEach { chapter ->
+                    patch["isBookmarked"]?.let { chapter.isBookmarked = it.jsonPrimitive.boolean }
+                }
+                buildJsonObject {
+                    put("updateChapters", buildJsonObject { put("chapters", JsonArray(changed.map(::chapterJson))) })
+                }
+            }
             "TrackProgress" -> buildJsonObject { put("trackProgress", JsonNull) }
             "GlobalMetas" -> {
                 val prefix = vars.getValue("prefix").jsonPrimitive.content
@@ -300,6 +311,7 @@ class FakeSuwayomi {
             }
         }
         val clip = clips[path.split('/')[1]] ?: return MockResponse().setResponseCode(404)
+        if (path.endsWith("/image")) return MockResponse().setBody(Buffer().write(ByteArray(64) { 7 }))
         return if (path.endsWith("/restore")) {
             clip.deleted = false
             MockResponse().setBody(clipJson(clip).toString())
@@ -381,6 +393,17 @@ class FakeSuwayomi {
         put("id", ch.id)
         put("name", ch.name)
         put("fetchedAt", ch.fetchedAtSeconds.toString())
+        put("lastReadAt", ch.lastReadAtSeconds.toString())
+        put("manga", mangaJson(ch.mangaId))
+    }
+
+    private fun bookmarkJson(ch: FakeChapter) = buildJsonObject {
+        put("id", ch.id)
+        put("name", ch.name)
+        put("chapterNumber", ch.id.toDouble())
+        put("isRead", ch.isRead)
+        put("isBookmarked", ch.isBookmarked)
+        put("lastPageRead", ch.lastPageRead)
         put("lastReadAt", ch.lastReadAtSeconds.toString())
         put("manga", mangaJson(ch.mangaId))
     }

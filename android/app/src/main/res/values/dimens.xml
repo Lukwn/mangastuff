@@ -10,4 +10,6 @@
     <dimen name="ink_overlap">-64dp</dimen>
     <!-- match_parent; a fixed width on tablets. -->
     <dimen name="form_width">-1px</dimen>
+    <!-- The two headlines of the clippings screen. -->
+    <dimen name="clips_tab_size">42sp</dimen>
 </resources>

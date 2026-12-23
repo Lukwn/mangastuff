@@ -17,6 +17,12 @@
         android:maxLines="2" />
 
     <Button
+        android:id="@+id/action_secondary"
+        style="@style/Button.Text"
+        android:layout_height="36dp"
+        android:visibility="gone" />
+
+    <Button
         android:id="@+id/action"
         style="@style/Button.Text"
         android:layout_height="36dp" />
