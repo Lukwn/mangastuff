@@ -6,6 +6,7 @@ import { NOTICE_ACTION_CLASS, Notice } from '../../components/notice';
 import type { ChapterListItemFragment, MangaDetailFragment } from '../../graphql/generated/graphql';
 import { EndingWarmup } from '../ending/ending-warmup';
 import { isSeriesFinished } from '../ending/series-ending';
+import { copiesOf } from '../manga/chapter-copies';
 import { CascadeReader } from './cascade/cascade-reader';
 import { ChapterEndPanel } from './chapter-end-panel';
 import type { Point } from './clipping/clip-area';
@@ -107,6 +108,17 @@ export function ReaderSession({
     return () => window.clearTimeout(id);
   }, [modeToast]);
 
+  // Undefined until the chapter list arrives.
+  const unreadCopies = useMemo(
+    () =>
+      chapters.length === 0
+        ? undefined
+        : copiesOf(chapters, chapter)
+            .filter((copy) => !copy.isRead)
+            .map((copy) => copy.id),
+    [chapters, chapter],
+  );
+
   useReaderProgress({
     mangaId,
     chapterId: chapter.id,
@@ -115,6 +127,7 @@ export function ReaderSession({
     initialLastPageRead: chapter.lastPageRead,
     initiallyRead: chapter.isRead,
     visiting,
+    unreadCopies,
   });
 
   const queryClient = useQueryClient();

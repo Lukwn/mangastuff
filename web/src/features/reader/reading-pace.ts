@@ -12,12 +12,12 @@ const monthName = new Intl.DateTimeFormat('es-ES', { month: 'long' });
 export function finishDate(
   chapters: readonly Pick<ChapterListItemFragment, 'lastReadAt' | 'isRead'>[],
   now: Date,
+  left = chapters.filter((chapter) => !chapter.isRead).length,
 ): string | null {
   const nowS = now.getTime() / 1000;
   const recent = chapters
     .map((chapter) => Number(chapter.lastReadAt))
     .filter((readAt) => readAt > nowS - WINDOW_DAYS * DAY_S);
-  const left = chapters.filter((chapter) => !chapter.isRead).length;
   if (recent.length < MIN_CHAPTERS || left < 2) return null;
 
   const days = Math.max(MIN_DAYS, (nowS - Math.min(...recent)) / DAY_S);

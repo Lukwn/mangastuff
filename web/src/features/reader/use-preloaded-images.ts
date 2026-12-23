@@ -45,6 +45,22 @@ export function usePreloadedImages(
     preloader?.setWanted(wantedKey ? wantedKey.split('\n') : []);
   }, [preloader, wantedKey]);
 
+  // What failed for lack of network comes back with it.
+  useEffect(() => {
+    if (!preloader) return;
+    const onOnline = () => {
+      const urls = preloader.retryFailed();
+      if (urls.length === 0) return;
+      setStatus((previous) => {
+        const next = new Map(previous);
+        for (const url of urls) next.delete(url);
+        return next;
+      });
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [preloader]);
+
   const retry = useCallback(
     (url: string) => {
       setStatus((previous) => {

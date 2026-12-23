@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { buttonClass } from '../../components/styles';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
+import { unreadLeft } from '../manga/chapter-copies';
 import { chapterNumber, chapterTitle } from '../manga/chapter-label';
 import type { EndingLocationState } from './reader-location';
 import { finishDate } from './reading-pace';
@@ -26,8 +27,8 @@ interface ChapterEndPanelProps {
 export function ChapterEndPanel({ mangaId, chapter, next, chapters, rtl, paged, ending }: ChapterEndPanelProps) {
   const [now] = useState(() => new Date());
   // This one may not be saved as read yet.
-  const left = chapters.filter((item) => !item.isRead && item.id !== chapter.id).length;
-  const finish = finishDate(chapters, now);
+  const left = unreadLeft(chapters, chapter.id);
+  const finish = finishDate(chapters, now, left);
 
   return (
     <section data-reader-end="" aria-label="Fin del capítulo" className={paged ? '' : 'py-[14dvh]'}>

@@ -60,6 +60,14 @@ export class ImagePreloader {
     this.pump();
   }
 
+  /** Re-queues every failed image (they are all wanted) and returns their URLs. */
+  retryFailed(): string[] {
+    const failed = [...this.entries.values()].filter((entry) => entry.state === 'error');
+    for (const entry of failed) entry.state = 'queued';
+    this.pump();
+    return failed.map((entry) => entry.url);
+  }
+
   dispose(): void {
     this.disposed = true;
     for (const entry of [...this.entries.values()]) this.release(entry, false);

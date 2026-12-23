@@ -25,6 +25,14 @@ const PRELOAD_CONCURRENCY = 3;
 const CURRENT_PAGE_LINE = 0.45;
 const ANCHOR_TOLERANCE_PX = 1;
 
+/** What is at the current page line: a page (or the footer) and how far into it. */
+interface Anchor {
+  element: HTMLElement;
+  fraction: number;
+  /** Width of the page column it was taken at. */
+  width: number;
+}
+
 interface CascadeReaderProps {
   ref?: Ref<ReaderViewHandle>;
   pages: readonly string[];
@@ -121,6 +129,44 @@ export function CascadeReader({
 
   const { status, retry } = usePreloadedImages(wanted, PRELOAD_CONCURRENCY, applySize);
 
+  // Page heights follow the column width while the scroll stays in px, so turning a tablet
+  // would jump elsewhere. What is at the line is remembered before that, and put back.
+  const columnRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<Anchor | null>(null);
+
+  const restoreAnchor = useCallback(() => {
+    const anchor = anchorRef.current;
+    const column = columnRef.current;
+    if (!anchor || !column) return;
+    const rect = anchor.element.getBoundingClientRect();
+    const delta = rect.top + anchor.fraction * rect.height - window.innerHeight * CURRENT_PAGE_LINE;
+    anchor.width = column.clientWidth;
+    if (Math.abs(delta) > ANCHOR_TOLERANCE_PX) window.scrollBy(0, delta);
+  }, []);
+
+  const rememberAnchor = useCallback(() => {
+    const width = columnRef.current?.clientWidth ?? 0;
+    // The layout has already changed: the old anchor is still to be restored.
+    if (anchorRef.current && anchorRef.current.width !== width) return;
+    const elements = [...pageRefs.current.slice(0, pages.length), footerRef.current].filter(
+      (element) => element !== null && element !== undefined,
+    );
+    const line = window.innerHeight * CURRENT_PAGE_LINE;
+    // Last element starting above the line.
+    let low = 0;
+    let high = elements.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if ((elements[middle] as HTMLElement).getBoundingClientRect().top <= line) low = middle;
+      else high = middle - 1;
+    }
+    const element = elements[low];
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    if (rect.height > 0) anchorRef.current = { element, fraction: (line - rect.top) / rect.height, width };
+  }, [pages.length]);
+
   // Initial position: resume at the saved page (layout effect = before first paint).
   useLayoutEffect(() => {
     const target = pageRefs.current[initialIndex];
@@ -129,26 +175,50 @@ export function CascadeReader({
     } else {
       window.scrollTo(0, 0);
     }
-  }, [initialIndex]);
+    anchorRef.current = null;
+    rememberAnchor();
+  }, [initialIndex, rememberAnchor]);
 
-  // Keep the current page in view when a width setting changes every page height.
-  const isFirstLayout = useRef(true);
-  const currentPageRef = useRef(currentPage);
+  // Real page sizes move what is at the line without any scroll.
+  useLayoutEffect(() => {
+    rememberAnchor();
+  }, [sizes, rememberAnchor]);
+
   useEffect(() => {
-    currentPageRef.current = currentPage;
-  }, [currentPage]);
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        rememberAnchor();
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    // Runs between layout and paint. Height-only changes leave everything where it is.
+    const observer = new ResizeObserver(() => {
+      if (anchorRef.current && anchorRef.current.width !== columnRef.current?.clientWidth) restoreAnchor();
+    });
+    if (columnRef.current) observer.observe(columnRef.current);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [rememberAnchor, restoreAnchor]);
+
+  // A width setting changes every page height, not always the column's.
+  const isFirstLayout = useRef(true);
   useLayoutEffect(() => {
     if (isFirstLayout.current) {
       isFirstLayout.current = false;
       return;
     }
-    pageRefs.current[currentPageRef.current]?.scrollIntoView({ block: 'start' });
-  }, [widthMode, maxWidth]);
+    restoreAnchor();
+  }, [widthMode, maxWidth, restoreAnchor]);
 
   // Current page = the page crossing the CURRENT_PAGE_LINE of the viewport. The footer
   // counts as the last page: after a jump to the end (End key, scrollbar) the line lands
   // inside the end panel and the last page would otherwise never become current.
-  const footerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const lastIndex = pages.length - 1;
     const topMargin = -CURRENT_PAGE_LINE * 100;
@@ -200,7 +270,7 @@ export function CascadeReader({
 
   return (
     <div onClick={handleClick}>
-      <div className="mx-auto flex flex-col" style={{ maxWidth, gap: cascadeGap > 0 ? `${cascadeGap}px` : undefined }}>
+      <div ref={columnRef} className="mx-auto flex flex-col" style={{ maxWidth, gap: cascadeGap > 0 ? `${cascadeGap}px` : undefined }}>
         {pages.map((url, index) => (
           <CascadePage
             key={url}

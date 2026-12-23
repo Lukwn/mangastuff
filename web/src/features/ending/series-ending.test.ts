@@ -12,12 +12,13 @@ const at = (month: number, day: number, year = 2026, hour = 12) =>
   String(Math.floor(new Date(year, month - 1, day, hour).getTime() / 1000));
 
 let nextId = 1;
-function chapter(number: number, readAt: string | null = null, extra: { id?: number; sourceOrder?: number } = {}) {
+function chapter(number: number, readAt: string | null = null, extra: { id?: number; sourceOrder?: number; scanlator?: string } = {}) {
   const id = extra.id ?? nextId++;
   return {
     id,
     chapterNumber: number,
     sourceOrder: extra.sourceOrder ?? id,
+    scanlator: extra.scanlator ?? null,
     isRead: readAt !== null,
     lastReadAt: readAt ?? '0',
   };
@@ -62,6 +63,17 @@ describe('isSeriesFinished', () => {
     ];
     expect(isSeriesFinished(done, chapters)).toBe(true);
     expect(readCount(chapters, undefined)).toBe(2);
+  });
+
+  it('takes the last chapter as read when a copy of it is', () => {
+    const chapters = [
+      chapter(1, at(12, 1), { id: 1, scanlator: 'A' }),
+      chapter(2, null, { id: 2, scanlator: 'A' }),
+      chapter(2, null, { id: 3, scanlator: 'B' }),
+    ];
+    expect(isSeriesFinished(done, chapters)).toBe(false);
+    expect(isSeriesFinished(done, chapters, 2)).toBe(true);
+    expect(isSeriesFinished(done, [chapters[0]!, { ...chapters[1]!, isRead: true }, chapters[2]!])).toBe(true);
   });
 
   it('counts the ones without a number one by one', () => {

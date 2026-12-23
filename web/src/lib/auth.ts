@@ -113,6 +113,8 @@ export const useAuthStore = create<AuthState>()(
 /** What the browser keeps about one account's reading. */
 function forgetPersonalData(): void {
   localStorage.removeItem('lector.recommendations');
+  // Unsent progress (features/reader/pending-progress.ts): never to another account.
+  localStorage.removeItem('lector.pending-progress');
   forgetSharpestCovers();
 }
 

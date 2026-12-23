@@ -40,6 +40,18 @@ mutation UpdateChapterProgress($id: Int!, $lastPageRead: Int, $isRead: Boolean) 
   }
 }
 
+# Server state of the chapters whose progress could not be sent.
+query PendingProgressChapters($ids: [Int!]!) {
+  chapters(filter: { id: { in: $ids } }) {
+    nodes {
+      id
+      lastPageRead
+      isRead
+      lastReadAt
+    }
+  }
+}
+
 mutation UpdateChapters($ids: [Int!]!, $patch: UpdateChapterPatchInput!) {
   updateChapters(input: { ids: $ids, patch: $patch }) {
     chapters {

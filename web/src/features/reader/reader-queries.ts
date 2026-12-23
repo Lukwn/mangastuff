@@ -7,6 +7,7 @@ import {
 } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
+import { nextChapter, previousChapter } from '../manga/chapter-copies';
 
 export function chapterQueryOptions(chapterId: number) {
   return queryOptions({
@@ -52,16 +53,7 @@ export interface AdjacentChapters {
 /** Reading order is ascending `sourceOrder` (verified: chapter 1 has sourceOrder 1). */
 export function findAdjacentChapters(
   chapters: readonly ChapterListItemFragment[],
-  current: Pick<ChapterListItemFragment, 'sourceOrder'>,
+  current: Pick<ChapterListItemFragment, 'sourceOrder' | 'chapterNumber' | 'scanlator'>,
 ): AdjacentChapters {
-  let previous: ChapterListItemFragment | undefined;
-  let next: ChapterListItemFragment | undefined;
-  for (const chapter of chapters) {
-    if (chapter.sourceOrder < current.sourceOrder) {
-      if (!previous || chapter.sourceOrder > previous.sourceOrder) previous = chapter;
-    } else if (chapter.sourceOrder > current.sourceOrder) {
-      if (!next || chapter.sourceOrder < next.sourceOrder) next = chapter;
-    }
-  }
-  return { previous, next };
+  return { previous: previousChapter(chapters, current), next: nextChapter(chapters, current) };
 }

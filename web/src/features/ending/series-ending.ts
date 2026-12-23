@@ -1,7 +1,8 @@
 import type { ChapterListItemFragment, MangaStatus } from '../../graphql/generated/graphql';
 import { localDay, longDate } from '../history/history-utils';
+import { copiesOf } from '../manga/chapter-copies';
 
-type Chapter = Pick<ChapterListItemFragment, 'id' | 'chapterNumber' | 'sourceOrder' | 'isRead' | 'lastReadAt'>;
+type Chapter = Pick<ChapterListItemFragment, 'id' | 'chapterNumber' | 'sourceOrder' | 'scanlator' | 'isRead' | 'lastReadAt'>;
 
 // Android has the same in ui/ending/SeriesEnding.kt: change both together.
 /** Read share of the chapters from which having read the last one counts as having finished. */
@@ -45,7 +46,9 @@ export function isSeriesFinished(
     (highest, chapter) => (highest === null || chapter.sourceOrder > highest.sourceOrder ? chapter : highest),
     null,
   );
-  if (!last || (!last.isRead && last.id !== justRead)) return false;
+  if (!last) return false;
+  // Read by any group counts.
+  if (![last, ...copiesOf(chapters, last)].some((chapter) => chapter.isRead || chapter.id === justRead)) return false;
   const distinct = distinctChapters(chapters, justRead, new Date(0));
   return distinct.filter((chapter) => chapter.read).length >= distinct.length * MIN_READ_SHARE;
 }

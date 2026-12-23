@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { LoadingText } from '../../components/feedback';
 import { buttonClass } from '../../components/styles';
@@ -11,6 +11,7 @@ import {
   mangaChaptersQueryOptions,
 } from './reader-queries';
 import { mangaQueryOptions } from '../manga/manga-queries';
+import { applyPending, pendingEntry } from './pending-progress';
 import { isStartAtEndState, pageFromState } from './reader-location';
 import { ReaderSession } from './reader-session';
 
@@ -28,6 +29,12 @@ export function ReaderPage() {
 
   // For the closing page of a finished series: never blocks reading either.
   const mangaQuery = useQuery({ ...mangaQueryOptions(mangaId), enabled: validIds });
+
+  // Progress that never reached the server, read once per chapter opened: the reader must not
+  // move when it gets sent.
+  const [opened, setOpened] = useState(() => ({ chapterId, pending: pendingEntry(chapterId) }));
+  // Not `!==`: a wrong address gives NaN, which would be a new chapter forever.
+  if (!Object.is(opened.chapterId, chapterId)) setOpened({ chapterId, pending: pendingEntry(chapterId) });
 
   if (!validIds) {
     return <ReaderStatus mangaId={null}>Ruta de capítulo no válida.</ReaderStatus>;
@@ -61,7 +68,7 @@ export function ReaderPage() {
     );
   }
 
-  const chapter = chapterQuery.data;
+  const chapter = applyPending(chapterQuery.data, opened.pending);
   const adjacent = chaptersQuery.data
     ? findAdjacentChapters(chaptersQuery.data, chapter)
     : { previous: undefined, next: undefined };
