@@ -179,6 +179,7 @@ class SuwayomiApi(
                             categories { nodes { id } }
                             firstUnreadChapter { id name lastPageRead chapterNumber }
                             latestReadChapter { id name lastReadAt lastPageRead chapterNumber }
+                            lastReadChapter { id lastReadAt }
                             latestUploadedChapter { id uploadDate chapterNumber }
                         }
                     }

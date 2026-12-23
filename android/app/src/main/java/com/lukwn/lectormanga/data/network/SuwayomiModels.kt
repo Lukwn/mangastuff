@@ -76,7 +76,10 @@ data class MangaCard(
     val meta: List<MetaEntry> = emptyList(),
     val categories: CategoryNodes = CategoryNodes(),
     val firstUnreadChapter: ChapterRef? = null,
+    /** The furthest chapter read to the end. */
     val latestReadChapter: ChapterRef? = null,
+    /** The last one opened, even if it is half-read; of a manga never read, any with `lastReadAt` 0. */
+    val lastReadChapter: ChapterRef? = null,
     val latestUploadedChapter: ChapterRef? = null,
 )
 
