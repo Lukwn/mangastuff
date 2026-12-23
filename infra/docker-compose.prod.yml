@@ -1,4 +1,4 @@
-# Production stack for the Oracle VM (ARM64): Suwayomi + Byparr + Caddy (SPA + /api).
+# Production stack for the Oracle VM (ARM64): Suwayomi + Byparr + clips + Caddy (SPA + /api).
 #
 #   touch infra/.env                        # overrides only; image tags come from git
 #   docker compose -f infra/docker-compose.prod.yml up -d --build
@@ -33,6 +33,7 @@ services:
     restart: unless-stopped
     depends_on:
       - suwayomi
+      - clips
     environment:
       PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-}
       # Only checked at startup: with a public domain and no login, the container stops.
@@ -91,6 +92,38 @@ services:
       start_period: 180s
     logging: *default-logging
 
+  # Clippings cropped by the reader (clips/): Suwayomi cannot store images.
+  clips:
+    build:
+      context: ..
+      dockerfile: infra/clips.Dockerfile
+      args:
+        NODE_TAG: ${NODE_TAG:-26.15.1-trixie-slim}
+    image: lector-manga-clips:local
+    restart: unless-stopped
+    depends_on:
+      - suwayomi
+    environment:
+      # Who each request is from is asked to Suwayomi, which owns the accounts.
+      SUWAYOMI_URL: http://suwayomi:4567
+    volumes:
+      # One folder per user: a json file and an image for each clipping.
+      - clips-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4568/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # Only /data is writable, and it needs no privileges.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
   byparr:
     image: ghcr.io/thephaseless/byparr:${BYPARR_TAG:-2.0.1}
     restart: unless-stopped
@@ -102,5 +135,6 @@ services:
 
 volumes:
   suwayomi-data:
+  clips-data:
   caddy-data:
   caddy-config:

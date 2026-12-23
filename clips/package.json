@@ -1,0 +1,11 @@
+{
+  "name": "lector-manga-clips",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test",
+    "typecheck": "node ../web/node_modules/typescript/bin/tsc -p tsconfig.json"
+  }
+}

@@ -1,4 +1,4 @@
-# Build context for infra/web.Dockerfile is the repo root: send only what it needs.
+# Build context for infra/*.Dockerfile is the repo root: send only what it needs.
 **/node_modules
 **/dist
 **/dev-dist
@@ -6,6 +6,7 @@
 web/src/graphql/generated
 .git
 infra/data
+clips/data
 infra/.env
 **/.env
 scripts

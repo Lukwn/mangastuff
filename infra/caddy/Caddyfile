@@ -5,8 +5,28 @@
 	order rate_limit before reverse_proxy
 }
 
+# Clippings (clips/). Kept apart from the rest of /api: the login matchers below keep the
+# whole body in memory, and these uploads are a few MB.
+(clips) {
+	@websocket header Upgrade *
+	respond @websocket 403
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy clips:4568
+}
+
 (app) {
 	encode zstd gzip
+
+	# Two blocks with one path each: Caddy orders them before /api/* because they are
+	# longer, and /api/clips-anything-else still goes to Suwayomi.
+	handle /api/clips {
+		import clips
+	}
+	handle /api/clips/* {
+		import clips
+	}
 
 	# Suwayomi: GraphQL (+ websocket subscriptions) and the image URLs it returns.
 	# No timeouts on purpose: scraping a slow source or solving Cloudflare can take long.

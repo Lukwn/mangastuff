@@ -7,12 +7,14 @@ tablet / móvil ── tailnet ──► tailscale serve (HTTPS *.ts.net, en la 
                                    │
                                    ▼ http://127.0.0.1:8080
                               Caddy (contenedor web)
+                              ├─ /api/clips ─► clips :4568 (recortes)
                               ├─ /api/*  ─► Suwayomi :4567 ─► Byparr (Cloudflare)
                               └─ resto   ─► SPA (dist/ compilado en la imagen)
 ```
 
 - **Por defecto, nada queda expuesto a internet.** Los puertos se publican solo en `127.0.0.1` de la VM. La única entrada es `tailscale serve`, accesible solo desde tu tailnet, y no hay usuario ni contraseña: la barrera es el tailnet.
 - **El acceso sin VPN es opcional** ([más abajo](#alternativa-opcional-acceso-sin-vpn-duckdns--https--login)) y entonces la app exige usuario y contraseña.
+- El servicio `clips` guarda los recortes de viñetas que haces en el lector, porque Suwayomi no puede guardar imágenes. No publica ningún puerto y pregunta a Suwayomi de quién es cada petición, así que cada cuenta solo ve los suyos.
 - La SPA se compila **dentro de Docker** (`infra/web.Dockerfile`), así que en la VM no hace falta Node.
 - Todas las imágenes publican `linux/arm64`. Si cambias alguna, compruébalo antes con `docker manifest inspect`.
 
@@ -177,13 +179,15 @@ docker compose -f infra/docker-compose.prod.yml up -d --build
 docker image prune -f
 ```
 
-`up -d --build` solo recrea lo que ha cambiado. Una versión nueva de Suwayomi llega con el código (con el esquema ya regenerado), así que no hay que tocar nada en la VM.
+`up -d --build` solo recrea lo que ha cambiado; los servicios nuevos, como `clips`, los crea él solo, con su volumen. Una versión nueva de Suwayomi llega con el código (con el esquema ya regenerado), así que no hay que tocar nada en la VM.
 
 **De Suwayomi v2.4.2373 a v2.4.2539 o posterior (cuentas de usuario):** la base de datos se convierte al arrancar y la versión anterior ya no puede abrirla. Haz antes una copia completa con `infra/scripts/backup.sh --full`. La biblioteca y el progreso pasan a la cuenta de administración, y hay que volver a iniciar sesión una vez en cada dispositivo. Para volver atrás, recupera el código anterior (`git checkout <commit>`), restaura esa copia ([más abajo](#9-copias-de-seguridad)) y ejecuta `up -d --build`.
 
 ## 9. Copias de seguridad
 
 Suwayomi hace él solo una copia diaria (a las 00:00, conservando 14 días) de la biblioteca, categorías, progreso y ajustes en su volumen (`backups/*.tachibk`, un archivo por cuenta). El script `infra/scripts/backup.sh` las saca del volumen al disco de la VM y, con `--full`, archiva además el volumen (base de datos, extensiones y ajustes), parando Suwayomi unos segundos para que la base de datos quede consistente.
+
+Los **recortes** se copian en cada ejecución, con o sin `--full`, a `clips/` dentro del destino (una carpeta por cuenta: un `.json` y una imagen por recorte), sin parar nada. Esa copia solo crece: no se borra nada de ella, tampoco por antigüedad.
 
 Los capítulos descargados en el servidor **no** entran en `--full`: ocupan gigas en cada copia y se pueden volver a descargar. Para incluirlos, añade `--with-downloads`. Si restauras una copia sin ellos, los capítulos seguirán marcados como descargados pero sin archivo: bórralos y vuelve a descargarlos desde la ficha.
 
@@ -221,12 +225,21 @@ docker run --rm --entrypoint tar -v lector-manga-prod_suwayomi-data:/data -v /va
 docker compose -f infra/docker-compose.prod.yml start suwayomi
 ```
 
+- Los recortes se restauran copiando los archivos de vuelta a su volumen, con el usuario `node` como propietario (si la VM es nueva, ejecuta antes `up -d --build`, que crea el volumen):
+
+```bash
+docker compose -f infra/docker-compose.prod.yml stop clips
+docker run --rm --user root --entrypoint sh -v lector-manga-prod_clips-data:/data -v /var/backups/lector-manga/clips:/b:ro \
+  lector-manga-clips:local -c 'cp -r /b/. /data/ && chown -R node:node /data'
+docker compose -f infra/docker-compose.prod.yml start clips
+```
+
 ## 10. Mantenimiento
 
 ```bash
 # Estado y logs
 docker compose -f infra/docker-compose.prod.yml ps
-docker compose -f infra/docker-compose.prod.yml logs -f suwayomi   # o web, byparr
+docker compose -f infra/docker-compose.prod.yml logs -f suwayomi   # o web, clips, byparr
 # Reiniciar un servicio
 docker compose -f infra/docker-compose.prod.yml restart suwayomi
 ```

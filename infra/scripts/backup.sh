@@ -1,11 +1,14 @@
 #!/usr/bin/env sh
-# Copies Suwayomi's backups out of its Docker volume, onto the VM's disk.
+# Copies Suwayomi's backups and the clippings out of their Docker volumes, onto the VM's disk.
 #
 #   infra/scripts/backup.sh [--full [--with-downloads]] [DEST]
 #
 # - Default: copies the automatic daily backups Suwayomi writes to its data volume
 #   (backups/*.tachibk: library, categories, read progress, settings; kept 14 days by
 #   Suwayomi) into DEST. Cheap, no downtime.
+# - Always: mirrors the clippings (images cropped in the reader, one folder per user) into
+#   DEST/clips/, if the clips container exists. Incremental: images never change, nothing
+#   is removed from the mirror and KEEP_DAYS does not apply to it. No downtime.
 # - --full: also archives the data volume (database, installed extensions, settings) into
 #   DEST/full-<date>.tar.gz. Stops Suwayomi for the copy so the database file is
 #   consistent (usually a few seconds), then starts it again.
@@ -50,6 +53,18 @@ else
   echo "$(date -Is) tachibk: no backups directory yet in $DATA_DIR/backups (skipping)"
 fi
 
+# A failure here does not stop the rest, but the script ends with an error.
+STATUS=0
+CLIPS_CONTAINER=$($COMPOSE ps -aq clips) || CLIPS_CONTAINER=
+if [ -z "$CLIPS_CONTAINER" ]; then
+  echo "$(date -Is) clips: no clips container (skipping)"
+elif mkdir -p "$DEST/clips" && $COMPOSE cp "clips:/data/." "$DEST/clips/"; then
+  echo "$(date -Is) clips: $(find "$DEST/clips" -type f -name '*.json' | wc -l) clipping(s) in $DEST/clips"
+else
+  echo "$(date -Is) clips: copy failed" >&2
+  STATUS=1
+fi
+
 if [ "$FULL" = true ]; then
   VOLUME=$(docker volume ls -q \
     --filter label=com.docker.compose.project=lector-manga-prod \
@@ -68,3 +83,4 @@ if [ "$FULL" = true ]; then
 fi
 
 find "$DEST" -type f \( -name '*.tachibk' -o -name 'full-*.tar.gz' \) -mtime +"$KEEP_DAYS" -print -delete
+exit "$STATUS"

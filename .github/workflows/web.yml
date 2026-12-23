@@ -7,6 +7,8 @@ on:
       - 'web/**'
       - 'infra/web.Dockerfile'
       - 'infra/caddy/**'
+      - 'clips/**'
+      - 'infra/clips.Dockerfile'
       # Its GraphQL operations are validated against web/src/graphql/schema.graphql.
       - 'android/app/src/main/java/com/lukwn/lectormanga/data/network/**'
       - '.github/workflows/web.yml'
@@ -35,6 +37,12 @@ jobs:
       - run: pnpm test
       - run: pnpm check:android-graphql
       - run: pnpm build
+      # No dependencies of its own: it borrows web's TypeScript and Node types.
+      - name: Test and typecheck the clippings service
+        working-directory: clips
+        run: |
+          node --test
+          ../web/node_modules/.bin/tsc -p tsconfig.json
 
   image:
     runs-on: ubuntu-latest
@@ -42,8 +50,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the production image
         run: docker build -f infra/web.Dockerfile -t lector-manga-web:ci .
+      - name: Build the clippings image
+        run: docker build -f infra/clips.Dockerfile -t lector-manga-clips:ci .
       - name: Validate the Caddyfile
-        run: docker run --rm lector-manga-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+        # Without a public domain, compose passes the variable empty.
+        run: docker run --rm -e PUBLIC_DOMAIN= lector-manga-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: A public domain without login must not start
         run: |
           if docker run --rm -e PUBLIC_DOMAIN=example.test lector-manga-web:ci caddy version; then

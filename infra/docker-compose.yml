@@ -1,9 +1,9 @@
-# Development stack: Suwayomi-Server + Byparr (Cloudflare solver).
+# Development stack: Suwayomi-Server + Byparr (Cloudflare solver) + clips.
 #
 #   cp infra/.env.example infra/.env
 #   docker compose -f infra/docker-compose.yml up -d
 #
-# arm64: both images are multi-arch (checked 2026-12-21: linux/amd64 + linux/arm64),
+# arm64: the images are multi-arch (checked 2026-12-21: linux/amd64 + linux/arm64),
 # so there is no `platform:` pin; Docker pulls the right variant on the Oracle VM.
 # To smoke-test the arm64 variant locally (slow, QEMU emulation on Docker Desktop):
 #   DOCKER_DEFAULT_PLATFORM=linux/arm64 docker compose -f infra/docker-compose.yml up -d
@@ -60,6 +60,41 @@ services:
       start_period: 180s
     logging: *default-logging
 
+  # Clippings cropped by the reader (clips/): Suwayomi cannot store images.
+  clips:
+    build:
+      context: ..
+      dockerfile: infra/clips.Dockerfile
+      args:
+        NODE_TAG: ${NODE_TAG:-26.15.1-trixie-slim}
+    image: lector-manga-clips:local
+    container_name: lector-clips
+    restart: unless-stopped
+    depends_on:
+      - suwayomi
+    ports:
+      - "127.0.0.1:${CLIPS_PORT:-4568}:4568"
+    environment:
+      # Who each request is from is asked to Suwayomi, which owns the accounts.
+      SUWAYOMI_URL: http://suwayomi:4567
+    volumes:
+      # One folder per user: a json file and an image for each clipping.
+      - clips-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4568/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # Only /data is writable, and it needs no privileges.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
   byparr:
     image: ghcr.io/thephaseless/byparr:${BYPARR_TAG:-2.0.1}
     container_name: lector-byparr
@@ -79,3 +114,4 @@ services:
 
 volumes:
   suwayomi-data:
+  clips-data:
