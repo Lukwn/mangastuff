@@ -2,16 +2,24 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
 import { createAuthenticator } from './auth.ts';
 import type { AuthOptions } from './auth.ts';
+import { CoverStore, MAX_COVER_BYTES } from './covers.ts';
+import type { CoverStoreOptions } from './covers.ts';
 import { HttpError } from './errors.ts';
 import { ClipStore, UUID_PATTERN } from './store.ts';
 import type { StoreOptions } from './store.ts';
-import { MAX_BODY_BYTES, parseClipFields, parseImage } from './validate.ts';
+import { isObject, MAX_BODY_BYTES, parseClipFields, parseImage } from './validate.ts';
+import { createVolumeSource } from './volumes.ts';
+import type { VolumeSourceOptions } from './volumes.ts';
 
 const COOKIE_NAME = 'suwayomi-server-token';
 // Past this, an oversized upload is cut off instead of being read to answer 413.
 const MAX_DRAINED_BYTES = 4 * MAX_BODY_BYTES;
+const MAX_TITLES = 5;
+const MAX_TITLE_LENGTH = 300;
 
-export type ServerOptions = AuthOptions & StoreOptions;
+export type ServerOptions = AuthOptions &
+  StoreOptions &
+  CoverStoreOptions & { volumes?: VolumeSourceOptions };
 
 function send(res: ServerResponse, status: number, headers: OutgoingHttpHeaders, body?: Buffer | string): void {
   res.writeHead(status, {
@@ -28,6 +36,20 @@ function sendJson(res: ServerResponse, status: number, value: unknown, headers: 
     status,
     { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
     JSON.stringify(value),
+  );
+}
+
+/** For images that never change under their URL. */
+function sendImage(res: ServerResponse, { bytes, contentType }: { bytes: Buffer; contentType: string }): void {
+  send(
+    res,
+    200,
+    {
+      'Content-Type': contentType,
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    },
+    bytes,
   );
 }
 
@@ -99,9 +121,35 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+/** Checked before the id gets anywhere near a path. */
+function optionalId(body: unknown): string | undefined {
+  const id = isObject(body) ? body.id : undefined;
+  if (id !== undefined && (typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+    throw new HttpError(400, 'Invalid id');
+  }
+  return id;
+}
+
+function volumeQuery(query: URLSearchParams): { anilistId: number; titles: string[] } {
+  const anilist = query.get('anilist') ?? '';
+  const anilistId = Number(anilist);
+  if (!/^[1-9]\d*$/.test(anilist) || !Number.isSafeInteger(anilistId)) throw new HttpError(400, 'Invalid anilist');
+  const titles = query.getAll('title').map((title) => title.trim());
+  if (
+    titles.length === 0 ||
+    titles.length > MAX_TITLES ||
+    titles.some((title) => title === '' || title.length > MAX_TITLE_LENGTH)
+  ) {
+    throw new HttpError(400, 'Invalid title');
+  }
+  return { anilistId, titles };
+}
+
 export function createClipServer(options: ServerOptions): { server: Server; store: ClipStore } {
   const authenticate = createAuthenticator(options);
   const store = new ClipStore(options);
+  const covers = new CoverStore(options);
+  const volumes = createVolumeSource({ now: options.now, ...options.volumes });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // The raw path: no normalisation of dot segments or escapes.
@@ -130,14 +178,52 @@ export function createClipServer(options: ServerOptions): { server: Server; stor
       const body = await readJson(req);
       const fields = parseClipFields(body);
       const image = parseImage((body as Record<string, unknown>).image);
-      const { id } = body as Record<string, unknown>;
-      // Checked before the id gets anywhere near a path.
-      if (id !== undefined && (typeof id !== 'string' || !UUID_PATTERN.test(id))) {
-        throw new HttpError(400, 'Invalid id');
-      }
-      const { clip, created } = await store.add(userId, fields, image, id);
+      const { clip, created } = await store.add(userId, fields, image, optionalId(body));
       // 200 when the id was already there: nothing has been created.
       sendJson(res, created ? 201 : 200, clip);
+      return;
+    }
+
+    // These go before the routes of a clipping, whose ids would match them too.
+    if (path === '/api/clips/covers') {
+      if (!allow('POST')) return;
+      const userId = await user();
+      requireJson(req);
+      const body = await readJson(req);
+      if (!isObject(body)) throw new HttpError(400, 'Expected a JSON object');
+      const image = parseImage(body.image, MAX_COVER_BYTES);
+      const { id, created } = await covers.add(userId, image, optionalId(body));
+      sendJson(res, created ? 201 : 200, { id, imageUrl: `/api/clips/covers/${id}` });
+      return;
+    }
+
+    const cover = /^\/api\/clips\/covers\/([^/]+)$/.exec(path);
+    if (cover) {
+      if (!allow('GET')) return;
+      const userId = await user();
+      const id = cover[1] ?? '';
+      if (!UUID_PATTERN.test(id)) throw new HttpError(404, 'Not found');
+      sendImage(res, await covers.image(userId, id));
+      return;
+    }
+
+    // Only for signed in users, so that this is not an open proxy.
+    if (path === '/api/clips/volumes') {
+      if (!allow('GET')) return;
+      await user();
+      const { anilistId, titles } = volumeQuery(new URLSearchParams(req.url?.slice(path.length + 1)));
+      sendJson(res, 200, { volumes: await volumes.find(anilistId, titles) });
+      return;
+    }
+
+    const volumeImage = /^\/api\/clips\/volumes\/([^/]+)\/([^/]+)$/.exec(path);
+    if (volumeImage) {
+      if (!allow('GET')) return;
+      await user();
+      const size = new URLSearchParams(req.url?.slice(path.length + 1)).get('size');
+      if (size !== null && size !== '256' && size !== '512') throw new HttpError(400, 'Invalid size');
+      const [, mangaDexId = '', file = ''] = volumeImage;
+      sendImage(res, await volumes.image(mangaDexId, file, size === null ? null : size === '256' ? 256 : 512));
       return;
     }
 
@@ -151,17 +237,7 @@ export function createClipServer(options: ServerOptions): { server: Server; stor
     if (!UUID_PATTERN.test(id)) throw new HttpError(404, 'Not found');
 
     if (action === '/image') {
-      const { bytes, contentType } = await store.image(userId, id);
-      send(
-        res,
-        200,
-        {
-          'Content-Type': contentType,
-          'Cache-Control': 'private, max-age=31536000, immutable',
-          'Content-Security-Policy': "default-src 'none'; sandbox",
-        },
-        bytes,
-      );
+      sendImage(res, await store.image(userId, id));
     } else if (action === '/restore') {
       sendJson(res, 200, await store.restore(userId, id));
     } else {

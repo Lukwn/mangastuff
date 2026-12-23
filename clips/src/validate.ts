@@ -94,13 +94,13 @@ export function detectFormat(bytes: Buffer): ImageFormat | null {
   return null;
 }
 
-export function parseImage(value: unknown): { bytes: Buffer; format: ImageFormat } {
+export function parseImage(value: unknown, maxBytes = MAX_IMAGE_BYTES): { bytes: Buffer; format: ImageFormat } {
   if (typeof value !== 'string' || value === '') throw new HttpError(400, 'Invalid image');
-  if (value.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) throw new HttpError(413, 'Image too large');
+  if (value.length > Math.ceil(maxBytes / 3) * 4) throw new HttpError(413, 'Image too large');
   const bytes = Buffer.from(value, 'base64');
   // Node skips whatever it does not understand: only the canonical encoding round-trips.
   if (bytes.toString('base64') !== value) throw new HttpError(400, 'Invalid base64');
-  if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'Image too large');
+  if (bytes.length > maxBytes) throw new HttpError(413, 'Image too large');
   const format = detectFormat(bytes);
   if (!format) throw new HttpError(400, 'Unsupported image type');
   return { bytes, format };

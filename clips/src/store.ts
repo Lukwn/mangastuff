@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HttpError } from './errors.ts';
+import { CONTENT_TYPES, isMissing, writeAtomic } from './files.ts';
 import { isObject, parseClipFields } from './validate.ts';
 import type { ClipFields, ImageFormat } from './validate.ts';
 
@@ -13,8 +14,6 @@ export const PURGE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_CLIPS = 5000;
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-const CONTENT_TYPES: Record<ImageFormat, string> = { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' };
 
 /** What is saved in <id>.json. */
 interface ClipRecord extends ClipFields {
@@ -62,22 +61,6 @@ function parseRecord(json: string, id: string): ClipRecord {
   const record: ClipRecord = { ...parseClipFields(value), id, createdAt, format };
   if (deletedAt !== undefined) record.deletedAt = deletedAt;
   return record;
-}
-
-/** Readers see either the old file or the new one, never a half written one. */
-async function writeAtomic(path: string, data: string | Buffer): Promise<void> {
-  const temporary = `${path}.${randomUUID()}.tmp`;
-  try {
-    await writeFile(temporary, data, { flush: true });
-    await rename(temporary, path);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
-}
-
-function isMissing(error: unknown): boolean {
-  return isObject(error) && error.code === 'ENOENT';
 }
 
 /** One folder per user, <id>.json + <id>.<format> per clipping, indexed in memory. */

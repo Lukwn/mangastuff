@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import type { Server } from 'node:http';
@@ -11,10 +10,7 @@ import { createClipServer } from '../src/server.ts';
 import type { ServerOptions } from '../src/server.ts';
 import type { Clip, ClipStore } from '../src/store.ts';
 import { PURGE_AFTER_MS } from '../src/store.ts';
-
-const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('png body')]);
-const JPEG = Buffer.from('ffd8ffe000104a464946', 'hex');
-const WEBP = Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1');
+import { close, JPEG, listen, PNG, WEBP } from './helpers.ts';
 
 const clipBody = (extra: Record<string, unknown> = {}) => ({
   mangaId: 12,
@@ -29,19 +25,6 @@ const clipBody = (extra: Record<string, unknown> = {}) => ({
   image: PNG.toString('base64'),
   ...extra,
 });
-
-function listen(server: Server): Promise<string> {
-  return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`));
-  });
-}
-
-async function close(server: Server): Promise<void> {
-  if (!server.listening) return;
-  server.close();
-  server.closeAllConnections();
-  await once(server, 'close');
-}
 
 // --- Fake Suwayomi: the token "user-<n>" is user n. ---
 let suwayomiUrl = '';

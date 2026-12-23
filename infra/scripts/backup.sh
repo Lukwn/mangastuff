@@ -6,9 +6,10 @@
 # - Default: copies the automatic daily backups Suwayomi writes to its data volume
 #   (backups/*.tachibk: library, categories, read progress, settings; kept 14 days by
 #   Suwayomi) into DEST. Cheap, no downtime.
-# - Always: mirrors the clippings (images cropped in the reader, one folder per user) into
-#   DEST/clips/, if the clips container exists. Incremental: images never change, nothing
-#   is removed from the mirror and KEEP_DAYS does not apply to it. No downtime.
+# - Always: mirrors the clippings (images cropped in the reader, one folder per user) and the
+#   own covers (in each user's covers/) into DEST/clips/, if the clips container exists.
+#   Incremental: images never change, nothing is removed from the mirror and KEEP_DAYS does
+#   not apply to it. No downtime.
 # - --full: also archives the data volume (database, installed extensions, settings) into
 #   DEST/full-<date>.tar.gz. Stops Suwayomi for the copy so the database file is
 #   consistent (usually a few seconds), then starts it again.
