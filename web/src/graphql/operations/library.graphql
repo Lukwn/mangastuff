@@ -36,6 +36,10 @@ query LibraryMangas {
       }
       firstUnreadChapter {
         id
+        name
+        chapterNumber
+        lastPageRead
+        pageCount
         fetchedAt
       }
       latestReadChapter {

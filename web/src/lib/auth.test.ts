@@ -19,6 +19,7 @@ describe('signing in', () => {
   it('forgets personal data only when another account comes in', async () => {
     localStorage.setItem('lector.recommendations', 'mine');
     localStorage.setItem('lector.sharp-covers', '[[1,"/a.jpg"]]');
+    localStorage.setItem('lector.front-banner', '{"mangaId":1,"banner":null}');
     await signIn('1');
     useAuthStore.getState().clearAuth();
     await signIn('1');
@@ -28,6 +29,7 @@ describe('signing in', () => {
     await signIn('2');
     expect(localStorage.getItem('lector.recommendations')).toBeNull();
     expect(localStorage.getItem('lector.sharp-covers')).toBeNull();
+    expect(localStorage.getItem('lector.front-banner')).toBeNull();
     expect(useAuthStore.getState().userId).toBe(2);
   });
 

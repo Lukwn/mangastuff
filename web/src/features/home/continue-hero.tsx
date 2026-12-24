@@ -2,41 +2,81 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { InkTitle } from '../../components/ink-title';
-import { OneInk } from '../../components/one-ink';
 import { buttonClass } from '../../components/styles';
 import { crossOriginOf } from '../../lib/cross-origin';
+import { readFrontBanner } from '../../lib/front-banner';
 import { useSharpestCover } from '../../lib/sharpest-cover';
+import { useMediaQuery } from '../../lib/use-media-query';
 import { markCover } from '../../lib/view-transition';
 import type { LibraryManga } from '../library/library-utils';
-import { chapterReference } from '../manga/chapter-label';
+import { chapterNumber, chapterReference } from '../manga/chapter-label';
 import { mangaChaptersQueryOptions } from '../manga/manga-queries';
 import { useOpenTome } from '../reader/open-tome';
-import { useMangaArt } from './manga-art';
+import { useFrontBanner } from './use-front-banner';
 
-// Shared with the skeleton, which must take exactly the same room.
-const SECTION =
-  'relative -mt-(--page-top) flex flex-col pb-10 md:h-[clamp(36rem,calc(100svh-7rem),50rem)] md:justify-end md:pb-14';
-const ART =
-  '-ms-(--edge-start) -me-(--edge-end) block h-[min(27rem,56svh)] overflow-hidden md:absolute md:inset-y-0 md:right-0 md:ms-0 md:h-auto md:w-[44vw]';
-const TITLE = 'relative -mt-16 block w-full md:mt-0 md:w-[calc(100%+var(--edge-end)-44vw)]';
-const DETAILS = 'relative mt-2 md:w-[46%] md:max-w-170';
-const BAR = 'h-1 md:h-1.25';
-const ACTIONS = 'mt-6 flex flex-col gap-4 md:mt-9 md:flex-row md:items-center md:gap-7';
+/** From here up the front page has its wide layouts; phones keep the cover on top. */
+const WIDE = '(min-width: 48rem)';
+
+// Two layouts: the wide illustration as a banner, or the whole cover (the only one on phones).
+// The skeleton shares them, as it must take exactly the same room.
+const COVER_TEXT = 'md:w-[calc(100%+var(--edge-end)-var(--ch)*2/3-var(--gutter))]';
+const BLEED = '-ms-(--edge-start) -me-(--edge-end)';
+
+const COVER_LAYOUT = {
+  // --ch is the height of the page and of the 2:3 cover, which the text has to leave free.
+  section:
+    'relative -mt-(--page-top) flex flex-col pb-10 md:h-(--ch) md:justify-end md:pb-14 md:[--ch:min(clamp(36rem,calc(100svh-7rem),50rem),72vw)]',
+  art: `${BLEED} block h-[min(27rem,56svh)] overflow-hidden md:absolute md:inset-y-0 md:right-0 md:ms-0 md:h-auto md:w-[calc(var(--ch)*2/3)]`,
+  title: `relative -mt-16 w-full md:mt-0 ${COVER_TEXT}`,
+  plainTitle: 'block',
+  // The number goes above the title, and beside it where there is width to spare.
+  numberedTitle:
+    'block md:grid md:grid-cols-1 min-[106.25rem]:grid-cols-[minmax(0,1fr)_auto] min-[106.25rem]:items-baseline-last min-[106.25rem]:gap-x-12',
+  heading:
+    '[--title-h:15rem] [--title-max:8.5rem] md:[--title-h:min(24rem,calc(var(--ch)-26rem))] md:[--title-max:min(24rem,40svh)] min-[106.25rem]:[--title-h:min(33rem,calc(var(--ch)-21.5rem))] min-[106.25rem]:[--title-max:min(29rem,48svh)]',
+  number:
+    'max-md:hidden md:order-first md:text-[min(8.5rem,16svh,13vw)] md:leading-[0.8] min-[106.25rem]:order-none min-[106.25rem]:text-[22rem] min-[106.25rem]:leading-[0.88]',
+  details: `relative mt-2 ${COVER_TEXT}`,
+  bar: 'h-1 md:mt-[min(3.25rem,4.4svh)] md:h-1.25',
+  actions: 'mt-6 flex flex-col gap-4 md:mt-[min(2.25rem,3.4svh)] md:flex-row md:items-center md:gap-7',
+};
+
+const BANNER_LAYOUT: typeof COVER_LAYOUT = {
+  section: 'relative -mt-(--page-top) flex flex-col pt-(--stick-top)',
+  art: `${BLEED} block aspect-[1900/400] max-h-[60svh] overflow-hidden`,
+  // First on screen, though it comes after the art in the page.
+  title: 'relative order-first py-[min(2.5rem,3svh)]',
+  plainTitle: 'block',
+  numberedTitle: 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline-last gap-x-12',
+  heading: '[--title-h:clamp(9rem,15vw,22rem)] [--title-max:clamp(8rem,13.5vw,21rem)]',
+  number: 'text-[clamp(8rem,12.5vw,19rem)]',
+  details: 'relative',
+  bar: `${BLEED} h-1.5`,
+  actions: 'flex items-center gap-7 pt-[1.6rem] pb-[1.9rem]',
+};
+
 const APPEAR = 'transition-opacity duration-300 starting:opacity-0';
 
 /** Holds the room of the front page while the library loads. */
 export function ContinueHeroSkeleton() {
+  const wide = useMediaQuery(WIDE);
+  // The last front page tells which layout is most likely to come.
+  const banner = wide && readFrontBanner()?.banner !== null;
+  const layout = banner ? BANNER_LAYOUT : COVER_LAYOUT;
+
   return (
-    <section aria-busy="true" className={SECTION}>
+    <section aria-busy="true" className={layout.section}>
       <p className="sr-only">Cargando tu biblioteca…</p>
-      <div className={ART}>
+      <div className={layout.art}>
         <div className="h-full bg-raised" />
       </div>
-      {/* As tall as the largest title gets on a phone. */}
-      <div className={`${TITLE} h-60`} />
-      <div className={DETAILS}>
-        <div className={BAR} />
-        <div className={ACTIONS}>
+      <div className={layout.title}>
+        {/* A title of one line at its largest on a banner; the largest it gets on a phone otherwise. */}
+        <div className={banner ? 'h-[calc(clamp(8rem,13.5vw,21rem)*1.2)]' : 'h-60'} />
+      </div>
+      <div className={layout.details}>
+        <div className={layout.bar} />
+        <div className={layout.actions}>
           <div className="h-14" />
           <p className="invisible max-md:order-first">&nbsp;</p>
         </div>
@@ -47,24 +87,34 @@ export function ContinueHeroSkeleton() {
 
 /** Front page: the manga read last, one click away from its next page. */
 export function ContinueHero({ manga }: { manga: LibraryManga }) {
-  const art = useMangaArt(manga);
+  const wide = useMediaQuery(WIDE);
+  const { banner: found, art, onError } = useFrontBanner(manga);
   const cover = useSharpestCover(manga, art?.coverImage.extraLarge);
   // Same list the reader and the manga page use: it also gets them ready.
   const chapters = useQuery(mangaChaptersQueryOptions(manga.id));
-  const next = chapters.data?.find((chapter) => chapter.id === manga.firstUnreadChapter?.id);
+  const next =
+    chapters.data?.find((chapter) => chapter.id === manga.firstUnreadChapter?.id) ?? manga.firstUnreadChapter;
   const total = chapters.data?.length ?? 0;
   const readShare = total > 0 ? ((total - manga.unreadCount) / total) * 100 : 0;
   const openTome = useOpenTome(manga);
 
-  // The cover fades in once it has arrived; one already in cache is there from the start.
+  const banner = wide ? found : null;
+  // The illustration fades in once it has arrived; one already in cache is there from the start.
+  const source = banner ?? cover.src;
   const [loadedSrc, setLoadedSrc] = useState<string>();
   const showIfComplete = useCallback(
     (image: HTMLImageElement | null) => {
-      if (image?.complete) setLoadedSrc(cover.src);
+      if (image?.complete) setLoadedSrc(source);
     },
-    [cover.src],
+    [source],
   );
 
+  if (wide && found === undefined) return <ContinueHeroSkeleton />;
+
+  const layout = banner ? BANNER_LAYOUT : COVER_LAYOUT;
+  const number = wide && next ? chapterNumber(next) : null;
+  const reference = next ? `Seguir por ${chapterReference(next)}` : 'Seguir';
+  const fade = `transition-opacity duration-300 ${loadedSrc === source ? 'opacity-100' : 'opacity-0'}`;
   const page =
     next && next.lastPageRead > 0
       ? `Página ${next.lastPageRead + 1}${next.pageCount > 0 ? ` de ${next.pageCount}` : ''}. `
@@ -72,57 +122,78 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
   const left = manga.unreadCount === 1 ? 'Es el último que te queda.' : `Te quedan ${manga.unreadCount} capítulos.`;
 
   return (
-    <section aria-label="Seguir con la última lectura" className={SECTION}>
-      {/* First, so that the cover and the title go over it. */}
-      <OneInk
-        cover={cover.src}
-        position="50% 42%"
-        className="absolute top-0 left-0 -ms-(--edge-start) h-[62%] w-[56vw] max-md:hidden"
-      />
+    <section aria-label="Seguir con la última lectura" className={layout.section}>
+      {/* First, so that the title goes over the cover. */}
       <Link
         to={`/manga/${manga.id}`}
-        onClick={markCover}
-        viewTransition
+        // The manga page starts from its cover, which would travel over this same banner.
+        onClick={banner ? undefined : markCover}
+        viewTransition={!banner}
         aria-label={`Ficha de ${manga.title}`}
-        className={ART}
+        className={layout.art}
       >
-        <div data-cover="" data-tome="" className="h-full bg-raised">
-          {cover.src && (
+        {/* The tome opens from a cover, never from the banner. */}
+        <div data-cover={banner ? undefined : ''} data-tome={banner ? undefined : ''} className="h-full bg-raised">
+          {banner ? (
             <img
               ref={showIfComplete}
-              crossOrigin={crossOriginOf(cover.src)}
-              src={cover.src}
-              onLoad={() => setLoadedSrc(cover.src)}
-              onError={() => {
-                setLoadedSrc(cover.src);
-                cover.onError();
-              }}
-              alt={`Portada de ${manga.title}`}
-              className={`h-full w-full object-cover object-[50%_22%] transition-opacity duration-300 ${
-                loadedSrc === cover.src ? 'opacity-100' : 'opacity-0'
-              }`}
+              src={banner}
+              onLoad={() => setLoadedSrc(banner)}
+              onError={onError}
+              alt=""
+              className={`h-full w-full object-cover ${fade}`}
             />
+          ) : (
+            cover.src && (
+              <img
+                ref={showIfComplete}
+                crossOrigin={crossOriginOf(cover.src)}
+                src={cover.src}
+                onLoad={() => setLoadedSrc(cover.src)}
+                onError={() => {
+                  setLoadedSrc(cover.src);
+                  cover.onError();
+                }}
+                alt={`Portada de ${manga.title}`}
+                className={`h-full w-full object-cover object-[50%_22%] ${fade}`}
+              />
+            )
           )}
         </div>
       </Link>
 
-      <Link to={`/manga/${manga.id}`} tabIndex={-1} className={`${TITLE} ${APPEAR}`}>
-        <InkTitle as="h2" className="[--title-h:15rem] [--title-max:8.5rem] md:[--title-h:min(24rem,44svh)] md:[--title-max:min(19rem,34svh)]">
+      <Link
+        to={`/manga/${manga.id}`}
+        tabIndex={-1}
+        className={`${layout.title} ${number === null ? layout.plainTitle : layout.numberedTitle} ${APPEAR}`}
+      >
+        <InkTitle as="h2" className={layout.heading}>
           {manga.title}
         </InkTitle>
+        {number !== null && (
+          <span className={`title text-obi ${layout.number}`}>
+            <span className="sr-only">Capítulo </span>
+            {number}
+          </span>
+        )}
       </Link>
 
-      <div className={`${DETAILS} ${APPEAR}`}>
-        <div className={`${BAR} bg-edge`} role="img" aria-label={`Leído el ${Math.round(readShare)} %`}>
+      <div className={`${layout.details} ${APPEAR}`}>
+        <div className={`${layout.bar} bg-edge`} role="img" aria-label={`Leído el ${Math.round(readShare)} %`}>
           <div className="h-full bg-obi" style={{ width: `${readShare}%` }} />
         </div>
-        <div className={ACTIONS}>
+        <div className={layout.actions}>
           <Link
             to={`/manga/${manga.id}/chapter/${manga.firstUnreadChapter?.id}`}
-            onClick={next && ((event) => openTome(event, next))}
+            // Without a cover on the page, the tome has to be told which one it is.
+            onClick={
+              next
+                ? (event) => openTome(event, next, banner && cover.src ? { cover: cover.src, art: null } : undefined)
+                : undefined
+            }
             className={buttonClass('primary', 'lg')}
           >
-            <span className="truncate">{next ? `Seguir por ${chapterReference(next)}` : 'Seguir'}</span>
+            <span className="truncate">{number !== null ? 'Seguir leyendo' : reference}</span>
           </Link>
           <p className="text-soft max-md:order-first">
             {page}
