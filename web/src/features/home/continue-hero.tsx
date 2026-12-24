@@ -153,7 +153,10 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
           {strip ? (
             volumes && <FrontVolumesStrip volumes={volumes} onError={onError} currentRef={litRef} />
           ) : banner ? (
+            // The keys keep them apart: one element going from the cover to the banner would ask
+            // for the banner with the `crossOrigin` of the cover, and be refused.
             <img
+              key="banner"
               ref={showIfComplete}
               src={banner}
               onLoad={() => setLoadedSrc(banner)}
@@ -164,6 +167,7 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
           ) : (
             cover.src && (
               <img
+                key="cover"
                 ref={showIfComplete}
                 crossOrigin={crossOriginOf(cover.src)}
                 src={cover.src}
