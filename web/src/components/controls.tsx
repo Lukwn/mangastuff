@@ -175,7 +175,7 @@ export function Disclosure({
     <details
       open={open}
       onToggle={onToggle && ((event) => onToggle(event.currentTarget.open))}
-      className="group/fold bg-surface"
+      className="group/fold panel"
     >
       <summary className="flex min-h-12 list-none items-center gap-2.5 px-4 text-sm font-semibold select-none hover:text-white">
         <span className="min-w-0 flex-1 truncate">{title}</span>

@@ -70,8 +70,8 @@ function Downloads() {
   const queueError = start.error ?? stop.error ?? clear.error ?? dequeue.error;
 
   return (
-    <div className="space-y-10">
-      <section aria-label="Cola de descargas" className="space-y-5">
+    <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader
           title="Descargas"
           count={queue.length > 0 ? queue.length : undefined}
@@ -101,73 +101,76 @@ function Downloads() {
         />
 
         {queueError && <ErrorBanner>Error en la cola de descargas: {queueError.message}</ErrorBanner>}
+      </div>
 
-        {status.isPending ? (
-          <LoadingText>Cargando cola de descargas…</LoadingText>
-        ) : status.isError ? (
-          <ErrorBanner onRetry={() => void status.refetch()}>
-            No se pudo cargar la cola de descargas: {status.error.message}
-          </ErrorBanner>
-        ) : queue.length === 0 ? (
-          <div className="bg-surface">
-            <EmptyState
-              icon="download"
-              title="La cola de descargas está vacía"
-              detail="Entra en la ficha de un manga para guardar capítulos sueltos o lotes completos en el servidor."
-            />
-          </div>
-        ) : (
-          <ul className="space-y-1 bg-surface p-2">
-            {queue.map((item) => (
-              <QueueRow
-                key={item.chapter.id}
-                item={item}
-                busy={dequeue.isPending}
-                onRemove={() => dequeue.mutate([item.chapter.id])}
+      <div className="space-y-10 lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start lg:gap-x-16 lg:space-y-0">
+        <div className="min-w-0 space-y-10">
+          <section aria-label="Cola de descargas" className="space-y-5">
+            {status.isPending ? (
+              <LoadingText>Cargando cola de descargas…</LoadingText>
+            ) : status.isError ? (
+              <ErrorBanner onRetry={() => void status.refetch()}>
+                No se pudo cargar la cola de descargas: {status.error.message}
+              </ErrorBanner>
+            ) : queue.length === 0 ? (
+              <EmptyState
+                title="La cola de descargas está vacía"
+                detail="Entra en la ficha de un manga para guardar capítulos sueltos o lotes completos en el servidor."
               />
-            ))}
-          </ul>
-        )}
-      </section>
+            ) : (
+              <ul className="space-y-1 panel p-2">
+                {queue.map((item) => (
+                  <QueueRow
+                    key={item.chapter.id}
+                    item={item}
+                    busy={dequeue.isPending}
+                    onRemove={() => dequeue.mutate([item.chapter.id])}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <section aria-labelledby="downloaded-mangas-heading" className="space-y-4">
-        <SectionTitle
-          id="downloaded-mangas-heading"
-          subtitle={
-            totalDownloadedChapters > 0 &&
-            `${totalDownloadedChapters} ${totalDownloadedChapters === 1 ? 'capítulo' : 'capítulos'}`
-          }
-        >
-          Guardado en el servidor
-        </SectionTitle>
-        {library.isPending ? (
-          <LoadingText>Cargando biblioteca…</LoadingText>
-        ) : downloadedMangas.length === 0 ? (
-          <p className="text-sm text-muted">Todavía no hay capítulos descargados.</p>
-        ) : (
-          <div className={COVER_GRID}>
-            {downloadedMangas.map((manga) => (
-              <MangaCard key={manga.id} manga={manga} />
-            ))}
-          </div>
-        )}
-      </section>
+          <section aria-labelledby="downloaded-mangas-heading" className="space-y-4">
+            <SectionTitle
+              id="downloaded-mangas-heading"
+              subtitle={
+                totalDownloadedChapters > 0 &&
+                `${totalDownloadedChapters} ${totalDownloadedChapters === 1 ? 'capítulo' : 'capítulos'}`
+              }
+            >
+              Guardado en el servidor
+            </SectionTitle>
+            {library.isPending ? (
+              <LoadingText>Cargando biblioteca…</LoadingText>
+            ) : downloadedMangas.length === 0 ? (
+              <p className="text-sm text-muted">Todavía no hay capítulos descargados.</p>
+            ) : (
+              <div className={COVER_GRID}>
+                {downloadedMangas.map((manga) => (
+                  <MangaCard key={manga.id} manga={manga} />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
 
-      <section aria-labelledby="download-settings-heading" className="max-w-3xl space-y-4">
-        <SectionTitle id="download-settings-heading">Ajustes de descarga</SectionTitle>
-        {settings.isPending ? (
-          <LoadingText>Cargando ajustes…</LoadingText>
-        ) : settings.isError ? (
-          <ErrorBanner onRetry={() => void settings.refetch()}>
-            No se pudieron cargar los ajustes de descarga: {settings.error.message}
-          </ErrorBanner>
-        ) : (
-          <DownloadSettingsCard
-            key={`${settings.data.settings.downloadAsCbz}-${settings.data.userSettings.autoDownloadNewChapters}`}
-            initial={settings.data}
-          />
-        )}
-      </section>
+        <section aria-labelledby="download-settings-heading" className="space-y-4">
+          <SectionTitle id="download-settings-heading">Ajustes de descarga</SectionTitle>
+          {settings.isPending ? (
+            <LoadingText>Cargando ajustes…</LoadingText>
+          ) : settings.isError ? (
+            <ErrorBanner onRetry={() => void settings.refetch()}>
+              No se pudieron cargar los ajustes de descarga: {settings.error.message}
+            </ErrorBanner>
+          ) : (
+            <DownloadSettingsCard
+              key={`${settings.data.settings.downloadAsCbz}-${settings.data.userSettings.autoDownloadNewChapters}`}
+              initial={settings.data}
+            />
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -249,7 +252,7 @@ function DownloadSettingsCard({ initial }: { initial: DownloadSettings }) {
   };
 
   return (
-    <div className="space-y-5 bg-surface p-5">
+    <div className="space-y-5 panel p-5">
       {canManageSettings && (
         <SwitchRow
           label="Guardar en formato .cbz"

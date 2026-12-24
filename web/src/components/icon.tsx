@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 
 const PATHS = {
   home: <path d="M3.5 10.5 12 3.5l8.5 7M5.5 9v10.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9M9.5 20.5v-6h5v6" />,
-  library: <path d="M4 4h4v16H4zM8 6h4v14H8zM13.2 6.6l3.7-1 3.9 14-3.8 1z" />,
   compass: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -15,11 +14,7 @@ const PATHS = {
       <path d="m20 20-4.3-4.3" />
     </>
   ),
-  puzzle: (
-    <path d="M9.5 5.5a2 2 0 1 1 4 0V7h4a1 1 0 0 1 1 1v3.5H17a2 2 0 1 0 0 4h1.5V19a1 1 0 0 1-1 1H14v-1.5a2 2 0 1 0-4 0V20H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h3.5z" />
-  ),
   download: <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14" />,
-  history: <path d="M4.5 5v4h4M4.9 14.5A7.8 7.8 0 1 0 5 9M12 8v4.3l2.8 1.7" />,
   tracking: <path d="M4 6.5 5.5 8 8 5M4 12.8l1.5 1.5L8 11.3M4 19l1.5 1.5L8 17.5M12 6.5h8M12 12.7h8M12 19h8" />,
   user: (
     <>
@@ -65,7 +60,6 @@ const PATHS = {
   ),
   swap: <path d="M4.5 8.50h14m-4-4 4 4-4 4M19.5 15.50h-14m4-4-4 4 4 4" />,
   alert: <path d="M12 4.5 3.5 19.50h17zM12 10.50v4M12 17v.01" />,
-  book: <path d="M12 7C10 5.5 7 5 3.5 5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2V5C17 5 14 5.5 12 7zm0 0v13" />,
   logout: <path d="M14 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8M10.5 12h9.50m-3.5-3.50L20 12l-3.5 3.5" />,
   cut: <path d="M7 2.5V17h14.5M2.5 7H17v14.5" />,
   filter: <path d="M4 6.50h16M7 12h10M10 17.50h4" />,

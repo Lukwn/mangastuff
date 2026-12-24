@@ -33,29 +33,31 @@ export function HistoryPage() {
   const days = useMemo(() => groupHistory(history.data?.pages.flatMap((page) => page.nodes) ?? []), [history.data]);
 
   return (
-    <section className="max-w-4xl space-y-7">
+    <section className="space-y-7">
       <PageHeader title="Historial" />
 
       {history.isPending ? (
         <LoadingText>Cargando…</LoadingText>
       ) : history.isError && days.length === 0 ? (
-        <EmptyState icon="alert" title="No se pudo cargar el historial" detail={history.error.message}>
+        <EmptyState title="No se pudo cargar el historial" detail={history.error.message}>
           <button type="button" onClick={() => void history.refetch()} className={buttonClass()}>
             Reintentar
           </button>
         </EmptyState>
       ) : days.length === 0 ? (
-        <EmptyState icon="history" title="Aquí aparecerá lo que vayas leyendo" />
+        <EmptyState title="Aquí aparecerá lo que vayas leyendo" />
       ) : (
         <>
           {days.map(({ day, entries }) => (
-            <section key={day} aria-label={dayLabel(day, now)} className="space-y-2">
-              <h2
-                className="title sticky top-(--stick-top) z-10 -ms-(--edge-start) bg-ground ps-(--edge-start) pt-1 pb-3 text-[2.25rem] first-letter:uppercase"
-              >
+            <section
+              key={day}
+              aria-label={dayLabel(day, now)}
+              className="space-y-2 lg:grid lg:grid-cols-[minmax(12rem,26%)_minmax(0,1fr)] lg:gap-x-8 lg:space-y-0 lg:border-t-2 lg:border-fg lg:pt-6"
+            >
+              <h2 className="title sticky top-(--stick-top) z-10 -ms-(--edge-start) bg-ground ps-(--edge-start) pt-1 pb-3 text-[2.25rem] first-letter:uppercase lg:self-start lg:text-[4rem]">
                 {dayLabel(day, now)}
               </h2>
-              <ul className="-mx-2">
+              <ul className="-mx-2 lg:mx-0">
                 {entries.map((entry) => (
                   <HistoryRow key={entry.chapter.id} entry={entry} />
                 ))}
@@ -81,7 +83,7 @@ export function HistoryPage() {
 function HistoryRow({ entry }: { entry: HistoryEntry }) {
   const { chapter } = entry;
   return (
-    <li className="group flex items-center gap-4 px-2 py-2 transition-colors [contain-intrinsic-size:auto_6rem] [content-visibility:auto] hover:bg-surface">
+    <li className="group flex items-center gap-4 border-b border-line px-2 py-2 transition-colors [contain-intrinsic-size:auto_6rem] [content-visibility:auto] hover:bg-surface">
       <Link to={`/manga/${chapter.manga.id}`} aria-hidden="true" tabIndex={-1} className="w-13 shrink-0">
         <MangaCover title={chapter.manga.title} thumbnailUrl={coverOf(chapter.manga)} />
       </Link>

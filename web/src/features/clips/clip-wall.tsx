@@ -69,14 +69,13 @@ export function ClipWall({ query }: { query: UseQueryResult<Clip[]> }) {
       {query.isPending ? (
         <LoadingText>Cargando recortes…</LoadingText>
       ) : query.isError && clips.length === 0 ? (
-        <EmptyState icon="alert" title="No se pudieron cargar los recortes" detail={query.error.message}>
+        <EmptyState title="No se pudieron cargar los recortes" detail={query.error.message}>
           <button type="button" onClick={() => void query.refetch()} className={buttonClass()}>
             Reintentar
           </button>
         </EmptyState>
       ) : clips.length === 0 ? (
         <EmptyState
-          icon="cut"
           title="Aún no hay recortes"
           detail="Mientras lees, mantén pulsada una viñeta para recortarla."
         />

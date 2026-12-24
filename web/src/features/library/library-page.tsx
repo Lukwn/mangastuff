@@ -211,7 +211,7 @@ export function LibraryPage() {
       )}
 
       {failed ? (
-        <EmptyState icon="alert" title="No se pudo cargar la biblioteca" detail={failed.message}>
+        <EmptyState title="No se pudo cargar la biblioteca" detail={failed.message}>
           <button
             type="button"
             onClick={() => {
@@ -226,14 +226,13 @@ export function LibraryPage() {
       ) : !mangas.data || !categories.data ? (
         <CoverGridSkeleton label="Cargando biblioteca" />
       ) : mangas.data.length === 0 ? (
-        <EmptyState icon="library" title="Tu biblioteca está vacía" detail="Busca un manga en tus fuentes y añádelo.">
+        <EmptyState title="Tu biblioteca está vacía" detail="Busca un manga en tus fuentes y añádelo.">
           <Link to="/browse" className={buttonClass('primary')}>
             Explorar fuentes
           </Link>
         </EmptyState>
       ) : visible.length === 0 ? (
         <EmptyState
-          icon={filtering ? 'search' : 'folder'}
           title={filtering ? 'Ningún manga coincide con el filtro' : 'No hay mangas en esta categoría'}
         >
           {filtering && (

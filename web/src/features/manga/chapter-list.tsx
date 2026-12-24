@@ -227,7 +227,7 @@ export function ChapterList({ manga, chapters, nextChapterId }: ChapterListProps
       )}
 
       {canDownload && downloadMenuOpen && (
-        <div className="flex flex-wrap items-center gap-2 bg-surface p-3">
+        <div className="flex flex-wrap items-center gap-2 panel p-3">
           {unreadToDownload.length > 0 && (
             <>
               <ActionButton disabled={enqueue.isPending} onClick={() => enqueueIds(unreadToDownload)}>
@@ -296,7 +296,6 @@ export function ChapterList({ manga, chapters, nextChapterId }: ChapterListProps
           />
         ) : visible.length === 0 ? (
           <EmptyState
-            icon={chapterQuery.trim() ? 'search' : 'book'}
             title={
               chapters.length === 0
                 ? 'Este manga no tiene capítulos'

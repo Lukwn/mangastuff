@@ -15,7 +15,7 @@ export function TrackersPage() {
   const failed: unknown = (location.state as { trackerError?: unknown } | null)?.trackerError;
 
   return (
-    <section className="max-w-3xl space-y-7">
+    <section className="space-y-7">
       <PageHeader title="Seguimiento">
         Conecta tu cuenta y, en la ficha de cada manga, pulsa «Seguimiento» para enlazarlo. Cuando termines un capítulo,
         aquí o en la app de Android, se apunta en tu lista.
@@ -30,7 +30,7 @@ export function TrackersPage() {
           No se pudieron cargar las webs: {trackers.error.message}
         </ErrorBanner>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="grid grid-cols-1 items-start gap-2.5 lg:grid-cols-2 2xl:grid-cols-3">
           {trackers.data.map((tracker) => (
             <TrackerRow key={tracker.id} tracker={tracker} />
           ))}
@@ -47,7 +47,7 @@ function TrackerRow({ tracker }: { tracker: TrackerItemFragment }) {
   const ready = isTrackerReady(tracker);
 
   return (
-    <li className="space-y-4 bg-surface p-4" data-testid="tracker-row">
+    <li className="space-y-4 panel p-4" data-testid="tracker-row">
       <div className="flex items-center gap-4">
         <img src={tracker.icon} alt="" className="size-11 shrink-0 bg-raised" />
         <div className="min-w-0 flex-1">

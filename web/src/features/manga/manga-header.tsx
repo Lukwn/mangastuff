@@ -2,13 +2,14 @@ import { Fragment, type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { ErrorText, Spinner } from '../../components/feedback';
 import { InkTitle } from '../../components/ink-title';
+import { OneInk } from '../../components/one-ink';
 import { TEXT_LINK, buttonClass } from '../../components/styles';
 import type { MangaDetailFragment, MangaStatus } from '../../graphql/generated/graphql';
-import { ownCover } from '../../lib/own-cover';
+import { coverOf, ownCover } from '../../lib/own-cover';
 import { useSharpestCover } from '../../lib/sharpest-cover';
 import { COVER_TRANSITION } from '../../lib/view-transition';
 import { CastDialog } from '../cast/cast-dialog';
-import { useMangaArt } from '../home/manga-art';
+import { useMangaArtState } from '../home/manga-art';
 import { useOpenTome } from '../reader/open-tome';
 import { TrackingDialog } from '../tracking/tracking-dialog';
 import { BatchDialog } from './batch-dialog';
@@ -41,10 +42,11 @@ interface MangaHeaderProps {
 }
 
 export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh, finished }: MangaHeaderProps) {
-  const art = useMangaArt(manga);
+  const { art, settled } = useMangaArtState(manga);
   const cover = useSharpestCover(manga, art?.coverImage.extraLarge);
   // Whoever chose a cover wants to see it: no banner over it.
-  const banner = ownCover(manga.meta) ? null : art?.bannerImage;
+  const own = ownCover(manga.meta);
+  const banner = own ? null : art?.bannerImage;
   const openTome = useOpenTome(manga);
   const [bannerLoaded, setBannerLoaded] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -94,6 +96,14 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
     <header className="relative -mt-(--page-top)">
       {/* The cover is there from the start; the banner, wider, goes over it if there is one. */}
       <div className="-ms-(--edge-start) -me-(--edge-end) relative h-[min(24rem,50svh)] overflow-hidden md:h-[clamp(20rem,50svh,34rem)]">
+        {!banner && (settled || own !== null) && (
+          <OneInk
+            cover={coverOf(manga)}
+            position="50% 27%"
+            zoom={1.25}
+            className="absolute inset-y-0 left-0 w-[56vw] max-md:hidden"
+          />
+        )}
         <div
           data-tome=""
           className="absolute inset-y-0 right-0 w-full md:w-[44vw]"

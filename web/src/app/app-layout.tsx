@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { PageArtContext } from '../components/page-art';
 import { AccountDialog } from '../features/auth/account-dialog';
 import { useDownloadStatus } from '../features/downloads/download-queries';
+import { libraryMangasQueryOptions } from '../features/library/library-queries';
+import { pageCover } from '../features/library/library-utils';
 import { SearchOverlay } from '../features/search/search-overlay';
 import { useTypeToSearch } from '../features/search/use-type-to-search';
 import { AboutServerDocument } from '../graphql/generated/graphql';
@@ -57,7 +60,14 @@ export function AppLayout() {
   const inOthers = others.some((item) => pathname.startsWith(item.to));
   const inDownloads = pathname.startsWith(DOWNLOADS.to);
   /** These start with an illustration: the bar only takes a corner of it. */
-  const overArt = pathname === '/' || pathname.startsWith('/manga/');
+  const startsWithArt = pathname === '/' || pathname.startsWith('/manga/');
+  // The other pages borrow a cover from the library for their illustration.
+  const library = useQuery({ ...libraryMangasQueryOptions(), enabled: !startsWithArt });
+  const cover = useMemo(() => pageCover(library.data), [library.data]);
+  const pending = !startsWithArt && library.isPending;
+  /** A strip of art, of a page that does not start with one, is showing behind the bar. */
+  const [overStrip, setOverStrip] = useState(false);
+  const pageArt = useMemo(() => ({ cover, pending, setOverArt: setOverStrip }), [cover, pending]);
 
   return (
     <div className="min-h-dvh">
@@ -67,7 +77,7 @@ export function AppLayout() {
           computer, along the bottom edge on a phone. */}
       <nav
         aria-label="Navegación principal"
-        className={`fixed inset-x-0 bottom-0 z-20 grid h-[calc(3.75rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-line bg-ground px-2 pb-[env(safe-area-inset-bottom)] sm:top-0 sm:bottom-auto sm:flex sm:h-(--stick-top) sm:gap-7 sm:border-0 sm:ps-(--edge-start) sm:pe-7 sm:pt-[env(safe-area-inset-top)] sm:pb-0 ${overArt ? 'sm:right-auto' : ''}`}
+        className={`fixed inset-x-0 bottom-0 z-20 grid h-[calc(3.75rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-line bg-ground px-2 pb-[env(safe-area-inset-bottom)] sm:top-0 sm:bottom-auto sm:flex sm:h-(--stick-top) sm:gap-7 sm:border-0 sm:ps-(--edge-start) sm:pe-7 sm:pt-[env(safe-area-inset-top)] sm:pb-0 ${startsWithArt || overStrip ? 'sm:right-auto' : ''}`}
       >
         {MAIN_ITEMS.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => itemClass(isActive)}>
@@ -92,7 +102,9 @@ export function AppLayout() {
       </nav>
 
       <main className="ps-(--edge-start) pe-(--edge-end) pt-(--page-top) pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-24">
-        <Outlet />
+        <PageArtContext value={pageArt}>
+          <Outlet />
+        </PageArtContext>
       </main>
 
       {search !== null && <SearchOverlay initial={search} onClose={() => setSearch(null)} />}

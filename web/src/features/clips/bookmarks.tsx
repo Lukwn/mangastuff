@@ -30,7 +30,7 @@ export function Bookmarks({ query }: { query: UseQueryResult<Bookmark[]> }) {
   if (query.isPending) return <LoadingText>Cargando marcadores…</LoadingText>;
   if (query.isError && groups.length === 0) {
     return (
-      <EmptyState icon="alert" title="No se pudieron cargar los marcadores" detail={query.error.message}>
+      <EmptyState title="No se pudieron cargar los marcadores" detail={query.error.message}>
         <button type="button" onClick={() => void query.refetch()} className={buttonClass()}>
           Reintentar
         </button>
@@ -40,7 +40,6 @@ export function Bookmarks({ query }: { query: UseQueryResult<Bookmark[]> }) {
   if (groups.length === 0) {
     return (
       <EmptyState
-        icon="bookmark"
         title="Aún no hay marcadores"
         detail="Marca un capítulo desde la ficha del manga para tenerlo siempre a mano aquí."
       />

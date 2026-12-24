@@ -12,11 +12,13 @@ export function RouteError() {
 
   return (
     <div className="flex min-h-dvh flex-col justify-center">
-      <EmptyState icon="alert" title="Algo ha fallado" detail={message}>
-        <Link to="/" className={buttonClass('primary')}>
-          Volver al inicio
-        </Link>
-      </EmptyState>
+      <div className="mx-auto w-full max-w-2xl px-(--gutter)">
+        <EmptyState title="Algo ha fallado" detail={message}>
+          <Link to="/" className={buttonClass('primary')}>
+            Volver al inicio
+          </Link>
+        </EmptyState>
+      </div>
     </div>
   );
 }

@@ -28,7 +28,7 @@ export const ExtensionRow = memo(function ExtensionRow({ extension, storeBadge }
     <li
       data-testid="extension-row"
       data-pkg={extension.pkgName}
-      className="bg-surface [contain-intrinsic-size:auto_4.25rem] [content-visibility:auto]"
+      className="panel [contain-intrinsic-size:auto_4.25rem] [content-visibility:auto]"
     >
       <div className="flex items-center gap-3.5 p-3">
         <SourceIcon name={extension.name} iconUrl={extension.iconUrl} size="size-11" />

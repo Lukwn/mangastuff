@@ -164,7 +164,6 @@ export function HomePage() {
 
       {mangas.isSuccess && libraryList.length === 0 && (
         <EmptyState
-          icon="library"
           title="Tu biblioteca está vacía"
           detail={
             canInstall
@@ -229,7 +228,7 @@ export function HomePage() {
             </div>
 
             {(genresOpen || genreCount > 0) && (
-              <div className="space-y-4 bg-surface p-4">
+              <div className="space-y-4 panel p-4">
                 <div role="group" aria-label="Filtrar por género" className="flex flex-wrap gap-2">
                   {DISCOVER_GENRES.map((genre) => (
                     <FilterChip
@@ -471,7 +470,7 @@ function DiscoverCatalog({
           No se pudo cargar el catálogo: {catalog.error.message}
         </ErrorBanner>
       ) : items.length === 0 ? (
-        <EmptyState icon="search" title="Ningún manga coincide con estos filtros" />
+        <EmptyState title="Ningún manga coincide con estos filtros" />
       ) : (
         <>
           <div className={COVER_GRID}>

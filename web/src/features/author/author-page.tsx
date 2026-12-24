@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
-import { CoverGridSkeleton, EmptyState, ErrorBanner } from '../../components/feedback';
+import { ArtPage } from '../../components/art-page';
+import { CoverGridSkeleton, ErrorBanner } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { InkTitle } from '../../components/ink-title';
+import { OneInk } from '../../components/one-ink';
 import { SectionTitle } from '../../components/page-header';
 import { COVER_GRID, buttonClass, chipClass } from '../../components/styles';
 import { coverOf } from '../../lib/own-cover';
@@ -35,7 +37,7 @@ function progressNote(manga: LibraryManga): string {
 export function AuthorPage() {
   const mangaId = Number(useParams().mangaId);
   if (!Number.isInteger(mangaId)) {
-    return <EmptyState icon="alert" title="Ruta de manga no válida" />;
+    return <ArtPage title="Ruta de manga no válida" />;
   }
   return <Author key={mangaId} mangaId={mangaId} />;
 }
@@ -88,6 +90,8 @@ function Author({ mangaId }: { mangaId: number }) {
   const banner = works?.find((work) => work.media.bannerImage)?.media.bannerImage;
   const top = works?.[0]?.media.coverImage;
   const cover = top ? (top.extraLarge ?? top.large) : !loading && manga.data ? coverOf(manga.data) : null;
+  // `mine` starts with the one read last.
+  const inked = mine[0] ?? manga.data;
 
   const searchLink = searchName && (
     <Link to={`/browse/search?q=${encodeURIComponent(searchName)}`} className={buttonClass()}>
@@ -103,9 +107,19 @@ function Author({ mangaId }: { mangaId: number }) {
           {banner ? (
             <img src={banner} alt="" className="h-full w-full object-cover object-[50%_25%]" />
           ) : (
-            <div className={`absolute inset-y-0 right-0 w-full md:w-[44vw] ${loading ? 'skeleton' : ''}`}>
-              {cover && <img src={cover} alt="" className="h-full w-full object-cover object-[50%_22%]" />}
-            </div>
+            <>
+              {!loading && inked && (
+                <OneInk
+                  cover={coverOf(inked)}
+                  position="50% 27%"
+                  zoom={1.25}
+                  className="absolute inset-y-0 left-0 w-[56vw] max-md:hidden"
+                />
+              )}
+              <div className={`absolute inset-y-0 right-0 w-full md:w-[44vw] ${loading ? 'skeleton' : ''}`}>
+                {cover && <img src={cover} alt="" className="h-full w-full object-cover object-[50%_22%]" />}
+              </div>
+            </>
           )}
         </div>
         <Link

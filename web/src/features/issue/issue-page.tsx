@@ -45,24 +45,25 @@ export function IssuePage() {
       {isPending ? (
         <LoadingText>Cargando…</LoadingText>
       ) : (
-        <EmptyState
-          icon={isError ? 'alert' : 'library'}
-          title={isError ? 'No se pudo cargar el número' : 'Todavía no hay número'}
-          detail={
-            isError
-              ? undefined
-              : 'Sale los domingos, cuando al menos dos de las series que llevas al día tienen capítulo nuevo.'
-          }
-        >
-          {isError && (
-            <button type="button" onClick={refetch} className={buttonClass('primary')}>
-              Reintentar
-            </button>
-          )}
-          <Link to="/" className={buttonClass(isError ? 'secondary' : 'primary')}>
-            Volver al inicio
-          </Link>
-        </EmptyState>
+        <div className="mx-auto w-full max-w-2xl px-(--gutter)">
+          <EmptyState
+            title={isError ? 'No se pudo cargar el número' : 'Todavía no hay número'}
+            detail={
+              isError
+                ? undefined
+                : 'Sale los domingos, cuando al menos dos de las series que llevas al día tienen capítulo nuevo.'
+            }
+          >
+            {isError && (
+              <button type="button" onClick={refetch} className={buttonClass('primary')}>
+                Reintentar
+              </button>
+            )}
+            <Link to="/" className={buttonClass(isError ? 'secondary' : 'primary')}>
+              Volver al inicio
+            </Link>
+          </EmptyState>
+        </div>
       )}
     </main>
   );

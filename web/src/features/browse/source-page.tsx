@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Segmented, type SegmentOption } from '../../components/controls';
+import { ArtPage } from '../../components/art-page';
 import { CoverGridSkeleton, EmptyState, LoadMore } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { BackLink } from '../../components/page-header';
@@ -89,11 +90,11 @@ function SourceCatalog({ sourceId }: { sourceId: string }) {
 
   if (sources.isSuccess && !source) {
     return (
-      <EmptyState icon="puzzle" title="Esta fuente no está instalada">
+      <ArtPage title="Esta fuente no está instalada">
         <Link to="/browse" className={buttonClass()}>
           Volver a Explorar
         </Link>
-      </EmptyState>
+      </ArtPage>
     );
   }
 
@@ -173,7 +174,7 @@ function SourceCatalog({ sourceId }: { sourceId: string }) {
       )}
 
       {catalog.isError && mangas.length === 0 ? (
-        <EmptyState icon="alert" title="La fuente no respondió" detail={catalog.error.message}>
+        <EmptyState title="La fuente no respondió" detail={catalog.error.message}>
           <button type="button" onClick={() => void catalog.refetch()} className={buttonClass()}>
             Reintentar
           </button>
@@ -181,7 +182,7 @@ function SourceCatalog({ sourceId }: { sourceId: string }) {
       ) : catalog.isPending ? (
         <CoverGridSkeleton label="Cargando catálogo" />
       ) : mangas.length === 0 ? (
-        <EmptyState icon="search" title="Sin resultados" />
+        <EmptyState title="Sin resultados" />
       ) : (
         <>
           <div className={COVER_GRID}>

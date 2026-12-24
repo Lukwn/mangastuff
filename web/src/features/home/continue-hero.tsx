@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { InkTitle } from '../../components/ink-title';
+import { OneInk } from '../../components/one-ink';
 import { buttonClass } from '../../components/styles';
+import { coverOf } from '../../lib/own-cover';
 import { useSharpestCover } from '../../lib/sharpest-cover';
 import { markCover } from '../../lib/view-transition';
 import type { LibraryManga } from '../library/library-utils';
@@ -71,6 +73,13 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
 
   return (
     <section aria-label="Seguir con la última lectura" className={SECTION}>
+      {/* First, so that the cover and the title go over it. */}
+      <OneInk
+        cover={coverOf(manga)}
+        position="46% 43%"
+        zoom={1.9}
+        className="absolute top-0 left-0 -ms-(--edge-start) h-[62%] w-[56vw] max-md:hidden"
+      />
       <Link
         to={`/manga/${manga.id}`}
         onClick={markCover}

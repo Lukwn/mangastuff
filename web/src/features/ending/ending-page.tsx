@@ -46,21 +46,23 @@ export function EndingPage() {
   if (!valid || (error && (!manga.data || !chapters.data))) {
     return (
       <main className="min-h-dvh">
-        <EmptyState icon="alert" title="No se pudo cargar el manga" detail={error?.message}>
-          <button
-            type="button"
-            onClick={() => {
-              void manga.refetch();
-              void chapters.refetch();
-            }}
-            className={buttonClass('primary')}
-          >
-            Reintentar
-          </button>
-          <Link to="/library" className={buttonClass()}>
-            Volver a la biblioteca
-          </Link>
-        </EmptyState>
+        <div className="mx-auto w-full max-w-2xl px-(--gutter) py-20">
+          <EmptyState title="No se pudo cargar el manga" detail={error?.message}>
+            <button
+              type="button"
+              onClick={() => {
+                void manga.refetch();
+                void chapters.refetch();
+              }}
+              className={buttonClass('primary')}
+            >
+              Reintentar
+            </button>
+            <Link to="/library" className={buttonClass()}>
+              Volver a la biblioteca
+            </Link>
+          </EmptyState>
+        </div>
       </main>
     );
   }

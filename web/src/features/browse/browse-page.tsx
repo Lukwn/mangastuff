@@ -103,11 +103,10 @@ export function BrowsePage() {
             </SourceGroup>
           ))}
           {groups.length === 0 && normalizedFilter !== '' && (
-            <EmptyState icon="search" title={`Ninguna fuente coincide con «${nameFilter}»`} />
+            <EmptyState title={`Ninguna fuente coincide con «${nameFilter}»`} />
           )}
           {allSources.length <= 1 && (
             <EmptyState
-              icon="puzzle"
               title="Solo está la fuente local"
               detail={
                 canInstall
@@ -149,7 +148,7 @@ function SourceRow({
   return (
     <li
       data-testid="source-row"
-      className="flex items-center gap-1 bg-surface pr-2 transition-colors hover:bg-raised"
+      className="flex items-center gap-1 panel pr-2 transition-colors hover:bg-raised"
     >
       <Link to={`/browse/source/${source.id}`} className="flex min-w-0 flex-1 items-center gap-3.5 p-3">
         <SourceIcon name={source.displayName} iconUrl={source.iconUrl} size="size-11" />

@@ -6,6 +6,7 @@ import {
   type LibraryManga,
   type LibraryView,
   normalizeForSearch,
+  pageCover,
   selectMangas,
 } from './library-utils';
 
@@ -71,5 +72,34 @@ describe('names', () => {
     expect(hasCategoryName(categories, 'ACCION')).toBe(true);
     expect(hasCategoryName(categories, 'accion', 1)).toBe(false);
     expect(hasCategoryName(categories, '  ')).toBe(false);
+  });
+});
+
+describe('pageCover', () => {
+  const covered = (id: number, extra: { lastReadAt?: string; inLibraryAt?: string; thumbnailUrl?: string | null } = {}) =>
+    ({
+      ...manga(id, `M${id}`, extra),
+      meta: [],
+      thumbnailUrl: extra.thumbnailUrl === undefined ? `/cover-${id}` : extra.thumbnailUrl,
+      inLibraryAt: extra.inLibraryAt ?? '0',
+    }) as LibraryManga;
+
+  it('takes the manga read last that has a cover', () => {
+    const mangas = [
+      covered(1, { lastReadAt: '100', inLibraryAt: '900' }),
+      covered(2, { lastReadAt: '200' }),
+      covered(3, { lastReadAt: '300', thumbnailUrl: null }),
+    ];
+    expect(pageCover(mangas)).toBe('/cover-2');
+  });
+
+  it('takes the one added last when nothing has been read', () => {
+    expect(pageCover([covered(1, { inLibraryAt: '100' }), covered(2, { inLibraryAt: '200' })])).toBe('/cover-2');
+  });
+
+  it('has none without covers', () => {
+    expect(pageCover([])).toBeNull();
+    expect(pageCover(undefined)).toBeNull();
+    expect(pageCover([covered(1, { thumbnailUrl: null })])).toBeNull();
   });
 });

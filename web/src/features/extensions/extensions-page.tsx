@@ -104,7 +104,6 @@ function Extensions() {
         </ErrorBanner>
       ) : extensions.data.length === 0 ? (
         <EmptyState
-          icon="puzzle"
           title={
             hasStores
               ? fetchingIndex
@@ -138,7 +137,7 @@ function Extensions() {
           </div>
 
           {updateAll.isError && <ErrorBanner>No se pudieron actualizar: {updateAll.error.message}</ErrorBanner>}
-          {sections.length === 0 && <EmptyState icon="search" title="Sin resultados" />}
+          {sections.length === 0 && <EmptyState title="Sin resultados" />}
           {sections.map((section) => (
             <section key={section.id} aria-labelledby={`ext-${section.id}`} className="space-y-3">
               <SectionTitle

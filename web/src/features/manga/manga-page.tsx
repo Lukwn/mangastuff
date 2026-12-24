@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router';
+import { ArtPage } from '../../components/art-page';
 import { EmptyState, ErrorBanner, LoadingText } from '../../components/feedback';
 import { buttonClass } from '../../components/styles';
 import { COVER_TRANSITION } from '../../lib/view-transition';
@@ -15,7 +16,7 @@ export function MangaPage() {
   const params = useParams();
   const mangaId = Number(params.mangaId);
   if (!Number.isInteger(mangaId)) {
-    return <EmptyState icon="alert" title="Ruta de manga no válida" />;
+    return <ArtPage title="Ruta de manga no válida" />;
   }
   // Keyed: the one-shot automatic fetch belongs to one manga.
   return <MangaDetails key={mangaId} mangaId={mangaId} />;
@@ -44,7 +45,7 @@ function MangaDetails({ mangaId }: { mangaId: number }) {
 
   if (manga.error) {
     return (
-      <EmptyState icon="alert" title="No se pudo cargar el manga" detail={manga.error.message}>
+      <EmptyState title="No se pudo cargar el manga" detail={manga.error.message}>
         <button type="button" onClick={() => void manga.refetch()} className={buttonClass('primary')}>
           Reintentar
         </button>

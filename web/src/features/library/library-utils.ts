@@ -1,4 +1,5 @@
 import type { CategoriesQuery, LibraryMangasQuery } from '../../graphql/generated/graphql';
+import { coverOf } from '../../lib/own-cover';
 
 export type LibraryManga = LibraryMangasQuery['mangas']['nodes'][number];
 export type LibraryCategory = CategoriesQuery['categories']['nodes'][number];
@@ -71,6 +72,17 @@ const timestamp = (value: string | null | undefined) => (value ? Number(value) :
  * at finished chapters, so a manga halfway through its first one would seem never read.
  */
 export const lastReadAt = (manga: LibraryManga) => timestamp(manga.lastReadChapter?.lastReadAt);
+
+/**
+ * Cover that dresses the pages without an illustration of their own: of the manga read last or, with
+ * nothing read, of the one added last.
+ */
+export function pageCover(mangas: readonly LibraryManga[] = []): string | null {
+  const [first] = mangas
+    .filter((manga) => coverOf(manga) !== null)
+    .sort((a, b) => lastReadAt(b) - lastReadAt(a) || timestamp(b.inLibraryAt) - timestamp(a.inLibraryAt));
+  return first ? coverOf(first) : null;
+}
 
 const SORT_KEYS: Record<LibrarySortBy, (manga: LibraryManga) => number | string> = {
   title: (manga) => normalizeForSearch(manga.title),

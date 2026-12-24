@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Icon, type IconName } from './icon';
+import { Icon } from './icon';
 import { COVER_GRID, SHELF_ITEM, buttonClass } from './styles';
 
 /** Something failed but the rest of the page is still there. */
@@ -28,23 +28,20 @@ export function ErrorText({ children }: { children: ReactNode }) {
 
 /** Takes the place of the content: nothing here, or nothing could be loaded. */
 export function EmptyState({
-  icon,
   title,
   detail,
   children,
 }: {
-  icon: IconName;
   title: string;
   detail?: ReactNode;
   /** What can be done about it. */
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center px-4 py-16 text-center">
-      <Icon name={icon} className="mb-5 size-8 text-faint" />
-      <p className="title text-5xl text-balance">{title}</p>
-      {detail && <p className="mt-3 max-w-md text-sm text-balance text-muted">{detail}</p>}
-      {children && <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div>}
+    <div className="panel px-6 py-8 sm:px-9 sm:py-10">
+      <p className="title text-4xl text-balance sm:text-5xl">{title}</p>
+      {detail && <p className="mt-3 max-w-md text-sm text-muted">{detail}</p>}
+      {children && <div className="mt-5 flex flex-wrap gap-2">{children}</div>}
     </div>
   );
 }

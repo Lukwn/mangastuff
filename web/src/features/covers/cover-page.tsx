@@ -121,11 +121,13 @@ export function CoverPage() {
       {manga.data ? (
         <CoverPicker key={mangaId} manga={manga.data} onDone={close} />
       ) : manga.isError || !Number.isInteger(mangaId) ? (
-        <EmptyState icon="alert" title="No se pudo cargar el manga" detail={manga.error?.message}>
-          <button type="button" onClick={() => void manga.refetch()} className={buttonClass('primary')}>
-            Reintentar
-          </button>
-        </EmptyState>
+        <div className="mx-auto w-full max-w-2xl">
+          <EmptyState title="No se pudo cargar el manga" detail={manga.error?.message}>
+            <button type="button" onClick={() => void manga.refetch()} className={buttonClass('primary')}>
+              Reintentar
+            </button>
+          </EmptyState>
+        </div>
       ) : (
         <LoadingText>Cargando…</LoadingText>
       )}

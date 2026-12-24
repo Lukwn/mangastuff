@@ -169,7 +169,6 @@ export function GlobalSearchPage() {
         </ErrorBanner>
       ) : searched.length === 0 ? (
         <EmptyState
-          icon="puzzle"
           title="No hay fuentes disponibles con los filtros actuales"
           detail={
             canInstall
