@@ -114,19 +114,12 @@ class AniListApi(
         @Serializable
         data class Page(val media: List<DiscoverMedia> = emptyList())
         @Serializable
-        data class Data(
-            val trending: Page? = null,
-            val newReleases: Page? = null,
-            val popularReleasing: Page? = null,
-            val topRated: Page? = null,
-        )
+        data class Data(val trending: Page? = null, val newReleases: Page? = null)
 
         val data = execute(DISCOVER_HOME_QUERY, variables, Data.serializer())
         DiscoverHomeData(
             trending = data.trending?.media.orEmpty(),
             newReleases = data.newReleases?.media.orEmpty(),
-            popularReleasing = data.popularReleasing?.media.orEmpty(),
-            topRated = data.topRated?.media.orEmpty(),
         )
     }
 
@@ -137,6 +130,7 @@ class AniListApi(
         tags: List<String>,
         status: String, // ALL, RELEASING, FINISHED
         sort: String, // TRENDING, POPULAR, SCORE, NEW
+        withStaff: Boolean = false,
     ): DiscoverPageResult = withContext(Dispatchers.IO) {
         val sortList = when (sort) {
             "POPULAR" -> listOf("POPULARITY_DESC")
@@ -170,7 +164,7 @@ class AniListApi(
         @Serializable
         data class Data(val browse: BrowsePage? = null)
 
-        val data = execute(DISCOVER_BROWSE_QUERY, variables, Data.serializer())
+        val data = execute(browseQuery(withStaff), variables, Data.serializer())
         DiscoverPageResult(
             items = data.browse?.media.orEmpty(),
             hasNextPage = data.browse?.pageInfo?.hasNextPage == true,
@@ -373,10 +367,15 @@ class AniListApi(
             format
             genres
             chapters
+            volumes
             startDate { year month }
             siteUrl
             description(asHtml: false)
         """
+
+        /** Only where an author is shown. */
+        private const val STAFF_FIELDS =
+            "staff(sort: [RELEVANCE, ID], perPage: 4) { edges { role node { id name { full } } } }"
 
         private const val MANGA_STAFF_QUERY = """
             query MangaStaff(${'$'}id: Int!) {
@@ -405,22 +404,16 @@ class AniListApi(
                 ${'$'}country: CountryCode
                 ${'$'}minStartDate: FuzzyDateInt
             ) {
-                trending: Page(page: 1, perPage: 16) {
+                trending: Page(page: 1, perPage: 30) {
                     media(type: MANGA, format_in: [MANGA, ONE_SHOT], countryOfOrigin: ${'$'}country, isAdult: false, sort: [TRENDING_DESC, POPULARITY_DESC]) { $MEDIA_FIELDS }
                 }
-                newReleases: Page(page: 1, perPage: 16) {
+                newReleases: Page(page: 1, perPage: 30) {
                     media(type: MANGA, format_in: [MANGA, ONE_SHOT], countryOfOrigin: ${'$'}country, isAdult: false, status_in: [RELEASING, FINISHED], startDate_greater: ${'$'}minStartDate, sort: [POPULARITY_DESC]) { $MEDIA_FIELDS }
-                }
-                popularReleasing: Page(page: 1, perPage: 16) {
-                    media(type: MANGA, format_in: [MANGA, ONE_SHOT], countryOfOrigin: ${'$'}country, isAdult: false, status: RELEASING, sort: [POPULARITY_DESC]) { $MEDIA_FIELDS }
-                }
-                topRated: Page(page: 1, perPage: 16) {
-                    media(type: MANGA, format_in: [MANGA, ONE_SHOT], countryOfOrigin: ${'$'}country, isAdult: false, sort: [SCORE_DESC, POPULARITY_DESC]) { $MEDIA_FIELDS }
                 }
             }
         """
 
-        private const val DISCOVER_BROWSE_QUERY = """
+        private fun browseQuery(withStaff: Boolean) = """
             query DiscoverBrowse(
                 ${'$'}page: Int!
                 ${'$'}country: CountryCode
@@ -446,7 +439,7 @@ class AniListApi(
                         startDate_greater: ${'$'}minStartDate
                         isAdult: false
                         sort: ${'$'}sort
-                    ) { $MEDIA_FIELDS }
+                    ) { $MEDIA_FIELDS ${if (withStaff) STAFF_FIELDS else ""} }
                 }
             }
         """
@@ -503,7 +496,7 @@ class AniListApi(
         private const val MEDIA_BY_ID_QUERY = """
             query MediaById(${'$'}ids: [Int]) {
                 page: Page(page: 1, perPage: 50) {
-                    media(id_in: ${'$'}ids, type: MANGA, isAdult: false) { $MEDIA_FIELDS }
+                    media(id_in: ${'$'}ids, type: MANGA, isAdult: false) { $MEDIA_FIELDS $STAFF_FIELDS }
                 }
             }
         """

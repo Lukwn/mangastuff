@@ -117,6 +117,32 @@
         <item name="android:paddingEnd">12dp</item>
     </style>
 
+    <!-- On a page of colour or white: solid ink, or only its rule. -->
+    <style name="Button.Ink">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_button_dark</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Button.Outline">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_button_outline</item>
+        <item name="android:textColor">@color/bg_app</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- A big way into the catalogue, under a rule. -->
+    <style name="DiscoverLink" parent="Title">
+        <item name="android:minHeight">64dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textSize">32sp</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:drawableEnd">@drawable/ic_arrow_forward</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
     <!-- A link. -->
     <style name="Button.Text">
         <item name="android:background">@drawable/bg_button_text</item>

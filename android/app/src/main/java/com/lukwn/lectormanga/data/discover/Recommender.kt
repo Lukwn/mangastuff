@@ -39,7 +39,8 @@ data class RankedRecommendation(
 
 data class RecommendedItem(val media: DiscoverMedia, val reasons: List<String>)
 
-data class BecauseShelf(val title: String, val items: List<DiscoverMedia>)
+/** [mediaId] is the AniList entry of the library manga that leads to [items]. */
+data class BecauseShelf(val title: String, val mediaId: Int, val items: List<DiscoverMedia>)
 
 data class PersonalShelves(
     val forYou: List<RecommendedItem> = emptyList(),
@@ -76,10 +77,10 @@ object Recommender {
     /** Below this, it is safer to say the manga is not on AniList than to recommend from another one. */
     private const val MIN_TITLE_SIMILARITY = 0.85
 
-    private const val FOR_YOU_SIZE = 16
+    private const val FOR_YOU_SIZE = 7
     private const val BECAUSE_SHELVES = 2
-    private const val BECAUSE_SIZE = 12
-    private const val MIN_BECAUSE_SIZE = 4
+    private const val BECAUSE_SIZE = 6
+    private const val MIN_BECAUSE_SIZE = 3
 
     private val bracketed = Regex("""[(\[{][^)\]}]*[)\]}]""")
     private val spaces = Regex("""\s+""")
@@ -195,7 +196,7 @@ object Recommender {
                 .map { it.media }
             if (items.size < MIN_BECAUSE_SIZE) continue
             items.forEach { used += it.id }
-            because += BecauseShelf(seed.title, items)
+            because += BecauseShelf(seed.title, seed.mediaId, items)
         }
         return PersonalShelves(forYou, because)
     }
@@ -249,6 +250,8 @@ class LibraryIndex(mangas: List<MangaCard>, nowSeconds: Long) {
     operator fun contains(mediaId: Int): Boolean = mediaId in mediaIds
 
     operator fun contains(media: DiscoverMedia): Boolean = matching(media) != null
+
+    fun matching(mediaId: Int): MangaCard? = mediaIds[mediaId]
 
     fun matching(media: DiscoverMedia): MangaCard? =
         mediaIds[media.id] ?: media.allTitles().firstNotNullOfOrNull { titles[FormatUtils.normalizeForSearch(it)] }

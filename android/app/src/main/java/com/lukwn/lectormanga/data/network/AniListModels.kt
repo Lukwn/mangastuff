@@ -36,6 +36,9 @@ data class DiscoverMedia(
     val format: String? = null,
     val genres: List<String> = emptyList(),
     val chapters: Int? = null,
+    val volumes: Int? = null,
+    /** Only requested for what «Para ti» may show. */
+    val staff: MediaStaff? = null,
     val startDate: AniListDate? = null,
     val siteUrl: String? = null,
     val description: String? = null,
@@ -63,8 +66,6 @@ data class DiscoverMedia(
 data class DiscoverHomeData(
     val trending: List<DiscoverMedia>,
     val newReleases: List<DiscoverMedia>,
-    val popularReleasing: List<DiscoverMedia>,
-    val topRated: List<DiscoverMedia>,
 )
 
 data class DiscoverPageResult(
@@ -77,6 +78,9 @@ data class StaffName(val full: String? = null, val native: String? = null)
 
 @Serializable
 data class StaffRef(val id: Int, val name: StaffName = StaffName())
+
+@Serializable
+data class MediaStaff(val edges: List<StaffEdge> = emptyList())
 
 /** Someone who worked on a manga, and as what. */
 @Serializable

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    android:paddingTop="44dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingHorizontal="6dp"
+        android:orientation="vertical">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/edge" />
+
+        <TextView
+            android:id="@+id/link_airing"
+            style="@style/DiscoverLink"
+            android:text="@string/home_airing" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/edge" />
+        <TextView
+            android:id="@+id/link_genre"
+            style="@style/DiscoverLink"
+            android:text="@string/home_by_genre" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/edge" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="28dp"
+        android:paddingHorizontal="6dp"
+        android:orientation="vertical">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/edge" />
+
+        <TextView
+            android:id="@+id/link_score"
+            style="@style/DiscoverLink"
+            android:text="@string/home_top_rated" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/edge" />
+        <TextView
+            android:id="@+id/link_new"
+            style="@style/DiscoverLink"
+            android:text="@string/home_all_releases" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/edge" />
+    </LinearLayout>
+</LinearLayout>

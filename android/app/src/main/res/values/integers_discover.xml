@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Covers per row in «Más para ti» and in «Recién estrenados». -->
+    <integer name="discover_columns">3</integer>
+    <integer name="discover_new_columns">2</integer>
+    <!-- Columns of the list of «Popular». -->
+    <integer name="rank_columns">1</integer>
+    <!-- LinearLayout orientation of the two «Si te gusta»: 0 side by side, 1 one above the other. -->
+    <integer name="because_orientation">1</integer>
+</resources>

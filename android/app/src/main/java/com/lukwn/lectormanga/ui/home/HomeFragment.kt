@@ -1,6 +1,7 @@
 package com.lukwn.lectormanga.ui.home
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -24,10 +25,18 @@ import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.covers.cover
 import com.lukwn.lectormanga.data.covers.ownCoverId
 import com.lukwn.lectormanga.data.db.LocalMangaSummary
+import com.lukwn.lectormanga.data.discover.DiscoverPage
 import com.lukwn.lectormanga.data.discover.DiscoverGenres
 import com.lukwn.lectormanga.data.discover.LibraryIndex
+import com.lukwn.lectormanga.data.discover.PersonalShelves
+import com.lukwn.lectormanga.data.discover.RecommendedItem
 import com.lukwn.lectormanga.data.discover.RecommendationRepository
 import com.lukwn.lectormanga.data.discover.Recommender
+import com.lukwn.lectormanga.data.discover.authorsLabel
+import com.lukwn.lectormanga.data.discover.genresLabel
+import com.lukwn.lectormanga.data.discover.layoutDiscover
+import com.lukwn.lectormanga.data.discover.leadReason
+import com.lukwn.lectormanga.data.discover.volumesLabel
 import com.lukwn.lectormanga.data.library.IssueRepository
 import com.lukwn.lectormanga.data.library.isGathering
 import com.lukwn.lectormanga.data.library.seriesLeft
@@ -41,9 +50,11 @@ import com.lukwn.lectormanga.ui.clips.ClipsActivity
 import com.lukwn.lectormanga.ui.common.ChapterLabel
 import com.lukwn.lectormanga.ui.common.Dialogs
 import com.lukwn.lectormanga.ui.common.FormatUtils
+import com.lukwn.lectormanga.ui.common.TEXT_CONTRAST
 import com.lukwn.lectormanga.ui.common.UiMangaCard
 import com.lukwn.lectormanga.ui.common.coverColumns
 import com.lukwn.lectormanga.ui.common.kept
+import com.lukwn.lectormanga.ui.common.paperOf
 import com.lukwn.lectormanga.ui.common.toUiCard
 import com.lukwn.lectormanga.ui.history.HistoryActivity
 import com.lukwn.lectormanga.ui.issue.IssueActivity
@@ -99,6 +110,9 @@ class HomeFragment : Fragment() {
     /** Fallback of «Para ti» for a library with too little to go on. */
     private var genreShelf by kept(::model, HomeModel::genreShelf)
 
+    /** Leaving a catalogue goes back to «Descubrir», where it was opened, not to the top. */
+    private var toDiscover = false
+
     private val leaveBrowse = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closeBrowse()
     }
@@ -118,6 +132,7 @@ class HomeFragment : Fragment() {
                 startActivity(ReaderActivity.createIntent(requireContext(), id, hero.card.title, hero.chapterId))
             },
             onIssue = { startActivity(IssueActivity.createIntent(requireContext())) },
+            onLookUp = ::lookUp,
             onOpen = ::openCard,
             onAction = ::runAction,
         )
@@ -166,7 +181,7 @@ class HomeFragment : Fragment() {
     /** After a rotation: the same rows at once, so the list finds its place, and no request repeated. */
     private fun showRetained() {
         // Asked for but not answered before the rotation.
-        if (genreShelf?.items?.isEmpty() == true) genreShelf = null
+        if (genreShelf != null && genreShelf?.items == null) genreShelf = null
         offline = offline || container.prefs.offlineMode
         leaveBrowse.isEnabled = isBrowsing()
         render()
@@ -245,10 +260,12 @@ class HomeFragment : Fragment() {
 
     private fun loadGenreShelf(origin: String, genres: List<String>) {
         // Set before asking, so that rendering again does not repeat the request.
-        genreShelf = HomeModel.GenreShelf(origin, genres, emptyList())
+        genreShelf = HomeModel.GenreShelf(origin, genres, null)
         viewLifecycleOwner.lifecycleScope.launch {
             val items = runCatching {
-                container.aniListApi.fetchDiscoverBrowse(1, origin, genres, emptyList(), "ALL", "SCORE").items
+                container.aniListApi
+                    .fetchDiscoverBrowse(1, origin, genres, emptyList(), "ALL", "SCORE", withStaff = true)
+                    .items
             }.getOrNull().orEmpty()
             ensureActive()
             if (origin != selectedOrigin) return@launch
@@ -269,6 +286,7 @@ class HomeFragment : Fragment() {
     }
 
     private fun closeBrowse() {
+        toDiscover = isBrowsing()
         browseSort = null
         selectedStatus = "ALL"
         selectedGenres = emptySet()
@@ -334,7 +352,10 @@ class HomeFragment : Fragment() {
             HomeRow.Action.Retry -> if (isBrowsing()) loadBrowsePage(if (browseItems.isEmpty()) 1 else browsePage + 1) else loadShelves()
             is HomeRow.Action.SeeAll -> {
                 browseSort = action.sort
+                selectedStatus = action.status
                 loadDiscover()
+                // The link may be far down; the catalogue starts at its top.
+                binding.recycler.scrollToPosition(0)
             }
             // Only the search results have it.
             is HomeRow.Action.OpenSource, is HomeRow.Action.Search -> Unit
@@ -362,14 +383,16 @@ class HomeFragment : Fragment() {
                     addShelves()
                 }
                 discoverError?.let { add(HomeRow.Message(it, HomeRow.Action.Retry)) }
-                if (discoverLoading) add(HomeRow.Loading)
+                // The shelves hold their place with a skeleton.
+                if (discoverLoading && isBrowsing()) add(HomeRow.Loading)
             },
         ) {
             // The list keeps in place what was on screen, so what arrives above would not be seen. With
             // an offset because scrollToPosition may leave a row this tall aligned to the bottom.
-            if (atTop && _binding != null) {
-                (binding.recycler.layoutManager as GridLayoutManager).scrollToPositionWithOffset(0, 0)
-            }
+            if (_binding == null || !(atTop || toDiscover)) return@submitList
+            val place = if (toDiscover) adapter.currentList.indexOfFirst { it is HomeRow.Origins } - 1 else 0
+            if (!discoverLoading) toDiscover = false
+            (binding.recycler.layoutManager as GridLayoutManager).scrollToPositionWithOffset(maxOf(0, place), 0)
         }
     }
 
@@ -421,65 +444,141 @@ class HomeFragment : Fragment() {
         }
     }
 
+    /** «Descubrir» appears at once: until everything it needs is here, only its place. */
     private fun MutableList<HomeRow>.addShelves() {
+        val data = personal
+        val home = discover
+        val noLibrary = offline || container.prefs.offlineMode
+        if ((data == null && !noLibrary) || (home == null && discoverError == null)) {
+            if (discoverError == null) add(HomeRow.LeadSkeleton)
+            return
+        }
         val hidden = container.recommendations.hidden.value
-        personal?.let { data ->
-            val shelves = container.recommendations.shelves(data, library, hidden, selectedOrigin)
-            if (shelves.forYou.size >= MIN_FOR_YOU) {
-                addShelf(
-                    getString(R.string.home_for_you),
-                    shelves.forYou.map { it.media },
-                    subtitles = shelves.forYou.associate { it.media.id to Recommender.reasonLabel(it.reasons) },
-                )
-            } else {
-                addGenreShelf(hidden)
+        val shelves = data?.let { container.recommendations.shelves(it, library, hidden, selectedOrigin) }
+            ?: PersonalShelves()
+        var forYou = shelves.forYou
+        var genreLabels = emptyList<String>()
+        if (forYou.size < MIN_FOR_YOU) {
+            // AniList requires every genre given, so more than two leaves almost nothing.
+            val genres = DiscoverGenres.top(library, 2)
+            forYou = emptyList()
+            if (genres.isNotEmpty()) {
+                val shelf = genreShelf
+                if (shelf == null || shelf.origin != selectedOrigin) {
+                    loadGenreShelf(selectedOrigin, genres)
+                    add(HomeRow.LeadSkeleton)
+                    return
+                }
+                val items = shelf.items
+                if (items == null) {
+                    add(HomeRow.LeadSkeleton)
+                    return
+                }
+                forYou = items.map { RecommendedItem(it, emptyList()) }
+                genreLabels = shelf.genres.map { DiscoverGenres.label(it) }
             }
-            shelves.because.forEach { addShelf(getString(R.string.home_because, it.title), it.items) }
         }
-        discover?.let { data ->
-            fun visible(items: List<DiscoverMedia>) = items.filter { it.id !in hidden }
-            addShelf(getString(R.string.home_trending), visible(data.trending), "TRENDING")
-            addShelf(getString(R.string.home_new_releases), visible(data.newReleases), "NEW")
-            addShelf(getString(R.string.home_popular_releasing), visible(data.popularReleasing), "POPULAR")
-            addShelf(getString(R.string.home_top_rated), visible(data.topRated), "SCORE")
-        }
+        val index = LibraryIndex(library, System.currentTimeMillis() / 1000L)
+        val page = layoutDiscover(
+            forYou = forYou,
+            because = shelves.because,
+            trending = home?.trending.orEmpty(),
+            newReleases = home?.newReleases.orEmpty(),
+            isKnown = { it in index || it.id in hidden },
+        )
+        addPage(page, genreLabels, index)
+        add(HomeRow.Links)
         if (hidden.isNotEmpty()) {
             add(HomeRow.Title(getString(R.string.home_hidden_count, hidden.size), HomeRow.Action.ShowHidden))
         }
     }
 
-    private fun MutableList<HomeRow>.addGenreShelf(hidden: Map<Int, String>) {
-        val shelf = genreShelf
-        if (shelf == null || shelf.origin != selectedOrigin) {
-            // AniList requires every genre given, so more than two leaves almost nothing.
-            val genres = DiscoverGenres.top(library, 2)
-            if (genres.isNotEmpty()) loadGenreShelf(selectedOrigin, genres)
-            return
+    private fun MutableList<HomeRow>.addPage(page: DiscoverPage, genreLabels: List<String>, index: LibraryIndex) {
+        page.lead?.let { add(leadRow(it, genreLabels)) }
+        val columns = resources.getInteger(R.integer.discover_columns)
+        if (page.more.isNotEmpty()) {
+            add(HomeRow.Title(getString(R.string.home_more_for_you)))
+            val cards = page.more.map { card(it.media, Recommender.reasonLabel(it.reasons).ifEmpty { null }) }
+            add(HomeRow.Covers("covers:more", cards, columns))
         }
-        val index = LibraryIndex(library, System.currentTimeMillis() / 1000L)
-        addShelf(
-            getString(R.string.home_for_you_genres, shelf.genres.joinToString(" y ") { DiscoverGenres.label(it) }),
-            shelf.items.filter { it !in index && it.id !in hidden },
+        if (page.because.isNotEmpty()) {
+            val blocks = page.because.map { shelf ->
+                // Its id may not be saved yet the first time: then, by its title.
+                val manga = index.matching(shelf.mediaId)
+                    ?: library.firstOrNull { Recommender.cleanTitle(it.title) == shelf.title }
+                HomeRow.Because(
+                    title = getString(R.string.home_because, shelf.title),
+                    manga = manga?.let(::toUiCard),
+                    cards = shelf.items.map { card(it, volumesLabel(it)) },
+                )
+            }
+            add(HomeRow.Spread(blocks))
+        }
+        addRanking(page.popular)
+        if (page.newReleases.isNotEmpty()) {
+            add(HomeRow.Title(getString(R.string.home_recent), size = HomeRow.Title.Size.LARGE))
+            val cards = page.newReleases.map { card(it, genresLabel(it, 2, selectedOrigin)) }
+            add(HomeRow.Covers("covers:new", cards, resources.getInteger(R.integer.discover_new_columns)))
+        }
+    }
+
+    private fun MutableList<HomeRow>.addRanking(popular: List<DiscoverMedia>) {
+        val first = popular.firstOrNull() ?: return
+        add(HomeRow.RankTop(card(first, genresLabel(first, 2, selectedOrigin))))
+        val entries = popular.drop(1).mapIndexed { i, media ->
+            HomeRow.Ranked(i + 2, card(media, genresLabel(media, 2, selectedOrigin)))
+        }
+        // Down the first column and then down the second.
+        val columns = resources.getInteger(R.integer.rank_columns)
+        val height = (entries.size + columns - 1) / columns
+        for (row in 0 until height) {
+            add(HomeRow.RankRow(entries[row], entries.getOrNull(row + height).takeIf { columns > 1 }, columns))
+        }
+        add(HomeRow.RankMore)
+    }
+
+    private fun leadRow(item: RecommendedItem, genreLabels: List<String>): HomeRow.Lead {
+        val media = item.media
+        val colour = media.coverImage.color?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+            ?: requireContext().getColor(R.color.text_soft)
+        val facts = buildList {
+            authorsLabel(media)?.let { add(HomeRow.Fact(R.string.home_fact_author, it)) }
+            volumesLabel(media)?.let { label ->
+                val counted = media.status == "FINISHED" && (media.volumes ?: 0) > 0
+                add(HomeRow.Fact(if (counted) R.string.home_fact_volumes else R.string.home_fact_status, label))
+            }
+            genresLabel(media, 3, selectedOrigin)?.let { add(HomeRow.Fact(R.string.home_fact_genre, it)) }
+            media.averageScore?.let {
+                add(HomeRow.Fact(R.string.home_fact_score, getString(R.string.home_fact_score_value, it)))
+            }
+        }
+        return HomeRow.Lead(
+            card = card(media).copy(coverUrl = media.coverImage.extraLarge ?: media.coverImage.large),
+            bannerUrl = media.bannerImage?.takeIf { it.isNotBlank() },
+            paper = paperOf(colour, TEXT_CONTRAST),
+            reason = leadReason(item.reasons, genreLabels),
+            facts = facts,
         )
     }
 
-    private fun MutableList<HomeRow>.addShelf(
-        title: String,
-        items: List<DiscoverMedia>,
-        sort: String? = null,
-        subtitles: Map<Int, String> = emptyMap(),
-    ) {
-        if (items.isEmpty()) return
-        items.forEach { shownMedia[it.id.toString()] = it }
-        add(HomeRow.Title(title, sort?.let { HomeRow.Action.SeeAll(it) }))
-        add(HomeRow.Shelf(title, items.map { it.toUiCard(subtitles[it.id]) }, inLibrary = false))
+    /** A cover of «Descubrir», with no labels stuck on it, that can be opened. */
+    private fun card(media: DiscoverMedia, subtitle: String? = null): UiMangaCard {
+        shownMedia[media.id.toString()] = media
+        return media.toUiCard(subtitle).copy(secondaryBadge = null)
+    }
+
+    private fun lookUp(card: UiMangaCard) {
+        val media = shownMedia[card.key] ?: return
+        startActivity(
+            GlobalSearchActivity.createIntent(requireContext(), media.displayTitle(), altTitles = media.altTitles()),
+        )
     }
 
     private fun MutableList<HomeRow>.addBrowse() {
         val title = when (browseSort) {
             "TRENDING" -> R.string.home_trending
             "NEW" -> R.string.home_new_releases
-            "POPULAR" -> R.string.home_popular_releasing
+            "POPULAR" -> if (selectedStatus == "RELEASING") R.string.home_airing else R.string.home_results
             "SCORE" -> R.string.home_top_rated
             else -> R.string.home_results
         }
@@ -537,6 +636,7 @@ class HomeFragment : Fragment() {
                 selectedGenres = genres.checkedKeys()
                 selectedTags = tags.checkedKeys()
                 loadDiscover()
+                if (isBrowsing()) binding.recycler.scrollToPosition(0)
             }
             .setNeutralButton("Limpiar") { _, _ -> closeBrowse() }
             .setNegativeButton(R.string.action_cancel, null)
@@ -626,7 +726,8 @@ class HomeFragment : Fragment() {
 
 /** What Home has shown, so a rotation neither asks for it again nor loses the place. */
 internal class HomeModel : ViewModel() {
-    class GenreShelf(val origin: String, val genres: List<String>, val items: List<DiscoverMedia>)
+    /** Null [items] while they are asked for. */
+    class GenreShelf(val origin: String, val genres: List<String>, val items: List<DiscoverMedia>?)
 
     var status = "ALL"
     var genres: Set<String> = emptySet()

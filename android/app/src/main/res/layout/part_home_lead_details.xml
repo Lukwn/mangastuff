@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/lead_details"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/gutter">
+
+    <TextView
+        android:id="@+id/lead_reason"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:textColor="@color/bg_app"
+        android:textSize="18sp" />
+
+    <LinearLayout
+        android:id="@+id/lead_facts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/lead_open"
+            style="@style/Button.Ink"
+            android:text="@string/home_details" />
+
+        <Button
+            android:id="@+id/lead_search"
+            style="@style/Button.Outline"
+            android:layout_marginStart="8dp"
+            android:text="@string/home_look_up" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,7 +1,12 @@
 package com.lukwn.lectormanga
 
+import com.lukwn.lectormanga.ui.common.INK_CONTRAST
+import com.lukwn.lectormanga.ui.common.TEXT_CONTRAST
+import com.lukwn.lectormanga.ui.common.contrast
 import com.lukwn.lectormanga.ui.common.isLight
+import com.lukwn.lectormanga.ui.common.paperOf
 import com.lukwn.lectormanga.ui.common.pickTone
+import com.lukwn.lectormanga.ui.common.printExposure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,5 +33,35 @@ class CoverToneTest {
     fun tellsApartWhatNeedsDarkLetters() {
         assertTrue(isLight(rgb(255, 210, 31)))
         assertFalse(isLight(rgb(120, 20, 20)))
+    }
+
+    private val ground = rgb(11, 11, 11)
+
+    @Test
+    fun lightensADarkToneKeepingItsHue() {
+        val paper = paperOf(rgb(10, 48, 145))
+        assertTrue((paper and 0xFF) > 145)
+        assertTrue((paper and 0xFF) > maxOf(paper shr 16 and 0xFF, paper shr 8 and 0xFF))
+        assertTrue(contrast(paper, ground) >= INK_CONTRAST)
+    }
+
+    @Test
+    fun lightensANearBlackOneAndAsMuchAsSmallTextNeeds() {
+        for (tone in listOf(rgb(3, 3, 3), rgb(0, 0, 0), rgb(10, 48, 145), rgb(200, 58, 40))) {
+            assertTrue(contrast(paperOf(tone), ground) >= INK_CONTRAST)
+            assertTrue(contrast(paperOf(tone, TEXT_CONTRAST), ground) >= TEXT_CONTRAST)
+        }
+    }
+
+    @Test
+    fun leavesALightOneAsItIs() {
+        assertEquals(rgb(255, 210, 31), paperOf(rgb(255, 210, 31), TEXT_CONTRAST))
+    }
+
+    @Test
+    fun exposesDarkCoversMoreWithinLimits() {
+        assertEquals(1.6f, printExposure(pixels(10 to rgb(10, 10, 10))))
+        assertEquals(1f, printExposure(pixels(10 to rgb(250, 250, 250))))
+        assertEquals(1.5f, printExposure(pixels(10 to rgb(102, 102, 102))))
     }
 }

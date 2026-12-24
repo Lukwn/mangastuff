@@ -12,5 +12,16 @@
         <!-- The letters are as large as they fit, up to this size and this height of the block. -->
         <attr name="titleMaxSize" format="dimension" />
         <attr name="titleMaxHeight" format="dimension" />
+        <!-- Dark letters and no blocks, on a page of colour. -->
+        <attr name="titleFlat" format="boolean" />
+    </declare-styleable>
+
+    <!-- Height over width of RatioImageView and OneInkView. -->
+    <declare-styleable name="Ratio">
+        <attr name="ratio" format="float" />
+    </declare-styleable>
+
+    <declare-styleable name="CoverGrid">
+        <attr name="columns" format="integer" />
     </declare-styleable>
 </resources>

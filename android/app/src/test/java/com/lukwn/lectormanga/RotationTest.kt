@@ -19,6 +19,8 @@ import com.lukwn.lectormanga.ui.RootActivity
 import com.lukwn.lectormanga.ui.browse.GlobalSearchActivity
 import com.lukwn.lectormanga.ui.browse.SourceCatalogActivity
 import com.lukwn.lectormanga.ui.history.HistoryActivity
+import com.lukwn.lectormanga.ui.home.HomeAdapter
+import com.lukwn.lectormanga.ui.home.HomeRow
 import com.lukwn.lectormanga.ui.widget.FlowGroup
 import com.lukwn.lectormanga.ui.widget.NavBar
 import java.io.File
@@ -63,9 +65,9 @@ class RotationTest {
     }
 
     private fun fakeAniList() {
-        val shelves = listOf("trending", "newReleases", "popularReleasing", "topRated").withIndex()
+        val shelves = listOf("trending", "newReleases").withIndex()
             .joinToString(",") { (shelf, name) ->
-                val media = (1..6).joinToString(",") { """{"id":${shelf * 10 + it},"title":{"romaji":"$name $it"}}""" }
+                val media = (1..30).joinToString(",") { """{"id":${shelf * 100 + it},"title":{"romaji":"$name $it"}}""" }
                 """"$name":{"media":[$media]}"""
             }
         aniList.dispatcher = object : Dispatcher() {
@@ -162,8 +164,8 @@ class RotationTest {
             suwayomi.firstUnread[id] = id
         }
         val root = openTab(R.id.nav_home)
-        // Search, the two titles of Descubrir and four shelves with theirs.
-        waitFor { root.list().rows() >= 11 }
+        // The links close «Descubrir».
+        waitFor { (root.list().adapter as HomeAdapter).currentList.any { it is HomeRow.Links } }
         settle()
         val rows = root.list().rows()
         val place = root.list().scrollTo(rows - 3)

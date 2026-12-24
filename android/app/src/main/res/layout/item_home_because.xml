@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="32dp">
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_marginHorizontal="6dp"
+        android:background="@color/text_primary" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="6dp">
+
+        <com.lukwn.lectormanga.ui.widget.OneInkView
+            android:id="@+id/because_ink"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="0.44"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackground"
+            app:ratio="1.5" />
+
+        <TextView
+            android:id="@+id/because_title"
+            style="@style/Title"
+            android:layout_width="0dp"
+            android:layout_weight="0.56"
+            android:maxLines="5"
+            android:ellipsize="end"
+            android:paddingStart="12dp"
+            android:textSize="36sp" />
+    </LinearLayout>
+
+    <com.lukwn.lectormanga.ui.widget.CoverGrid
+        android:id="@+id/because_grid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:columns="3" />
+</LinearLayout>

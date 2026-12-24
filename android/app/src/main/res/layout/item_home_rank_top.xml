@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Popular» is a white page made of rows: this one, the pairs of the list and its foot. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/bleed"
+    android:layout_marginTop="36dp"
+    android:layout_marginEnd="@dimen/bleed"
+    android:background="@color/paper"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/gutter"
+    android:paddingTop="28dp">
+
+    <TextView
+        style="@style/Title"
+        android:text="@string/home_popular"
+        android:textColor="@color/bg_app"
+        android:textSize="56sp" />
+
+    <LinearLayout
+        android:id="@+id/rank_first"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:foreground="@drawable/ripple_paper"
+        android:gravity="bottom"
+        android:orientation="horizontal">
+
+        <com.lukwn.lectormanga.ui.widget.RatioImageView
+            android:id="@+id/rank_cover"
+            android:layout_width="@dimen/rank_cover"
+            android:layout_height="wrap_content"
+            android:background="@color/text_soft"
+            android:importantForAccessibility="no"
+            app:ratio="1.5" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:fontFamily="@font/title"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:text="1"
+            android:textColor="@color/bg_app"
+            android:textSize="@dimen/rank_number" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/rank_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:importantForAccessibility="no"
+        android:textColor="@color/bg_app"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:paddingBottom="12dp"
+        android:text="@string/home_popular_blurb"
+        android:textColor="@color/bg_app"
+        android:textSize="15sp" />
+</LinearLayout>

@@ -22,6 +22,10 @@
     <color name="obi_blue">#5AB4FF</color>
     <color name="obi_teal">#2FE0C8</color>
     <color name="obi_green">#93E24B</color>
+    <!-- A page of white, and the gray that still reads on it. -->
+    <color name="paper">#FAFAFA</color>
+    <color name="ink_soft">#444444</color>
+    <color name="ripple_ink">#33000000</color>
     <color name="success">#6FDCA4</color>
     <color name="danger">#FF8F8A</color>
     <color name="ripple">#24FFFFFF</color>

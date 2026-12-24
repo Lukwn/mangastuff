@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/bleed"
+    android:layout_marginTop="12dp"
+    android:layout_marginEnd="@dimen/bleed"
+    android:orientation="vertical">
+
+    <com.lukwn.lectormanga.ui.widget.RatioImageView
+        android:id="@+id/lead_cover"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/bg_elevated"
+        app:ratio="1.3333" />
+
+    <LinearLayout
+        android:id="@+id/lead_block"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="16dp"
+        android:paddingBottom="22dp">
+
+        <include layout="@layout/part_home_lead_title" />
+
+        <include layout="@layout/part_home_lead_details" />
+    </LinearLayout>
+</LinearLayout>

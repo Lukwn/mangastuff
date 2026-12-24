@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="discover_columns">6</integer>
+    <integer name="discover_new_columns">6</integer>
+    <integer name="rank_columns">2</integer>
+    <dimen name="lead_title_max">104sp</dimen>
+    <dimen name="rank_cover">220dp</dimen>
+    <dimen name="rank_number">220sp</dimen>
+</resources>

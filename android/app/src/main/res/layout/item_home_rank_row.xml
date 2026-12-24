@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/bleed"
+    android:layout_marginEnd="@dimen/bleed"
+    android:background="@color/paper"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/gutter">
+
+    <include
+        android:id="@+id/entry_start"
+        layout="@layout/part_home_rank_entry" />
+
+    <include
+        android:id="@+id/entry_end"
+        layout="@layout/part_home_rank_entry"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_weight="1" />
+</LinearLayout>

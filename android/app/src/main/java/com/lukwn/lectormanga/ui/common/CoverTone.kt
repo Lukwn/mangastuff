@@ -3,6 +3,7 @@ package com.lukwn.lectormanga.ui.common
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -46,6 +47,63 @@ fun pickTone(pixels: IntArray): Int {
 /** Whether dark letters read better than light ones on it. */
 fun isLight(tone: Int): Boolean =
     0.3 * (tone shr 16 and 0xFF) + 0.59 * (tone shr 8 and 0xFF) + 0.11 * (tone and 0xFF) > 135
+
+/** Least contrast with the page colour that black ink needs to be seen on a paper. */
+const val INK_CONTRAST = 3.5
+
+/** What small black text needs. */
+const val TEXT_CONTRAST = 4.5
+
+/** #0b0b0b, the colour of the page. */
+private val GROUND = opaque(11, 11, 11)
+
+/** Same hue as the tone, but light enough for black ink to stand out from it. */
+fun paperOf(tone: Int, minContrast: Double = INK_CONTRAST): Int {
+    fun standsOut(colour: Int) = contrast(colour, GROUND) >= minContrast
+    if (standsOut(tone)) return tone or (0xFF shl 24)
+    val channels = intArrayOf(tone shr 16 and 0xFF, tone shr 8 and 0xFF, tone and 0xFF)
+    val most = 255.0 / maxOf(channels.max(), 1)
+    fun colour(of: (Int) -> Double) = opaque(of(channels[0]).roundToInt(), of(channels[1]).roundToInt(), of(channels[2]).roundToInt())
+    fun scaled(amount: Double) = colour { it * (1 + (most - 1) * amount) }
+
+    /** The colour at the smallest amount, from 0 to 1, that already stands out. */
+    fun leastAmount(at: (Double) -> Int): Int {
+        var low = 0.0
+        var high = 1.0
+        repeat(16) {
+            val middle = (low + high) / 2
+            if (standsOut(at(middle))) high = middle else low = middle
+        }
+        return at(high)
+    }
+    if (standsOut(scaled(1.0))) return leastAmount(::scaled)
+    // As bright as its hue gets and still too dark: towards white.
+    return leastAmount { amount ->
+        colour {
+            val brightest = (it * most).roundToInt()
+            brightest + (255 - brightest) * amount
+        }
+    }
+}
+
+fun contrast(a: Int, b: Int): Double {
+    fun linear(channel: Int): Double {
+        val value = channel / 255.0
+        return if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
+    }
+    fun luminance(colour: Int) = 0.2126 * linear(colour shr 16 and 0xFF) +
+        0.7152 * linear(colour shr 8 and 0xFF) + 0.0722 * linear(colour and 0xFF)
+    val (dark, light) = listOf(luminance(a), luminance(b)).sorted()
+    return (light + 0.05) / (dark + 0.05)
+}
+
+/** Factor on the lightness of a cover, so that a dark one does not print as a black block. */
+fun printExposure(pixels: IntArray): Float {
+    val mean = pixels.map {
+        (0.3 * (it shr 16 and 0xFF) + 0.59 * (it shr 8 and 0xFF) + 0.11 * (it and 0xFF)) / 255
+    }.average().takeUnless { it.isNaN() } ?: 0.0
+    return (((0.6 / maxOf(mean, 0.001)).coerceIn(1.0, 1.6)) * 100).roundToInt() / 100f
+}
 
 /** Tone of a cover already decoded in software; null if it cannot be drawn. */
 fun coverTone(cover: Drawable): Int? {

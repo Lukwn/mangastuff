@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.lukwn.lectormanga.ui.widget.InkTitle xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/lead_title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/gutter"
+    app:titleFlat="true"
+    app:titleMaxHeight="260dp"
+    app:titleMaxSize="@dimen/lead_title_max" />

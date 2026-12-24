@@ -3,6 +3,12 @@
     <!-- Page margin. The lists of covers have it split between the list and each card. -->
     <dimen name="gutter">18dp</dimen>
     <dimen name="gutter_list">12dp</dimen>
+    <!-- What a row needs to reach the edges of the screen, past the list's padding. -->
+    <dimen name="bleed">-12dp</dimen>
+    <!-- «Descubrir»: the big headline and the cover of number one. -->
+    <dimen name="lead_title_max">64sp</dimen>
+    <dimen name="rank_cover">176dp</dimen>
+    <dimen name="rank_number">150sp</dimen>
     <!-- Chips have no background: their text is what has to line up with the margin. -->
     <dimen name="gutter_chips">10dp</dimen>
     <dimen name="chip_height">36dp</dimen>

@@ -1,5 +1,6 @@
 package com.lukwn.lectormanga
 
+import com.lukwn.lectormanga.data.discover.BecauseShelf
 import com.lukwn.lectormanga.data.discover.DiscoverGenres
 import com.lukwn.lectormanga.data.discover.LibraryEntry
 import com.lukwn.lectormanga.data.discover.LibraryIndex
@@ -91,10 +92,23 @@ class RecommenderTest {
         val ranked = List(30) { RankedRecommendation(100 + it, 30.0 - it, listOf("A")) }
         val all = ranked.associate { it.id to media(it.id) }
         val shelves = Recommender.buildShelves(ranked, listOf(Seed(1, "A", 1.0)), all) { it.id != 100 }
-        assertEquals(16, shelves.forYou.size)
+        assertEquals(7, shelves.forYou.size)
         assertEquals(101, shelves.forYou.first().media.id)
         val ids = shelves.forYou.map { it.media.id } + shelves.because.single().items.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
+        assertEquals(1, shelves.because.single().mediaId)
+        assertEquals(6, shelves.because.single().items.size)
+    }
+
+    @Test
+    fun aShelfNeedsThreeBesidesForYou() {
+        fun shelves(count: Int): List<BecauseShelf> {
+            val ranked = List(count) { RankedRecommendation(100 + it, 30.0 - it, listOf("A")) }
+            val all = ranked.associate { it.id to media(it.id) }
+            return Recommender.buildShelves(ranked, listOf(Seed(1, "A", 1.0)), all) { true }.because
+        }
+        assertTrue(shelves(9).isEmpty())
+        assertEquals(3, shelves(10).single().items.size)
     }
 
     @Test

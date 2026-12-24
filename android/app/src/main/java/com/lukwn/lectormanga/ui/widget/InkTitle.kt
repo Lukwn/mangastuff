@@ -10,7 +10,8 @@ import kotlin.math.ceil
 
 /**
  * Headline that cuts into the illustration behind it: each line is a block of page that starts at
- * the edge of the screen. Its text begins after the start padding.
+ * the edge of the screen. Its text begins after the start padding. With `titleFlat` it is only
+ * ink, on a page of colour.
  */
 class InkTitle @JvmOverloads constructor(
     context: Context,
@@ -37,6 +38,7 @@ class InkTitle @JvmOverloads constructor(
         typeface = resources.getFont(R.font.title)
         letterSpacing = -0.012f
     }
+    private var flat = false
     private var fit: TitleFit.Fit? = null
     private var fitWidth = 0
 
@@ -55,6 +57,8 @@ class InkTitle @JvmOverloads constructor(
         val values = context.obtainStyledAttributes(attrs, R.styleable.InkTitle)
         maxTextSize = values.getDimension(R.styleable.InkTitle_titleMaxSize, Float.MAX_VALUE)
         maxHeight = values.getDimension(R.styleable.InkTitle_titleMaxHeight, Float.MAX_VALUE)
+        flat = values.getBoolean(R.styleable.InkTitle_titleFlat, false)
+        if (flat) letters.color = context.getColor(R.color.bg_app)
         values.recycle()
     }
 
@@ -77,7 +81,7 @@ class InkTitle @JvmOverloads constructor(
         val fit = fit ?: return
         letters.textSize = fit.size
         // All the blocks first: otherwise each line would cover the tails of the one above.
-        fit.lines.forEachIndexed { i, line ->
+        if (!flat) fit.lines.forEachIndexed { i, line ->
             val top = i * TitleFit.LINE_HEIGHT * fit.size
             val end = paddingStart + letters.measureText(line) + TitleFit.END * fit.size
             canvas.drawRect(0f, top, end, top + (TitleFit.LINE_HEIGHT + 2 * AROUND) * fit.size, block)

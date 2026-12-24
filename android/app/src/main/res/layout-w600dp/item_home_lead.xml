@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/bleed"
+    android:layout_marginTop="12dp"
+    android:layout_marginEnd="@dimen/bleed"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+
+    <com.lukwn.lectormanga.ui.widget.RatioImageView
+        android:id="@+id/lead_cover"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="0.3"
+        android:background="@color/bg_elevated"
+        app:ratio="1.5" />
+
+    <LinearLayout
+        android:id="@+id/lead_block"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="0.7"
+        android:orientation="vertical">
+
+        <!-- The whole illustration, or the cover in one ink where there is none. -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <com.lukwn.lectormanga.ui.widget.RatioImageView
+                android:id="@+id/lead_art"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                app:ratio="0.2105" />
+
+            <com.lukwn.lectormanga.ui.widget.OneInkView
+                android:id="@+id/lead_ink"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                app:ratio="0.2105" />
+        </FrameLayout>
+
+        <View
+            android:id="@+id/lead_ink_rule"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:background="@color/bg_app" />
+
+        <include
+            layout="@layout/part_home_lead_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" />
+
+        <include
+            layout="@layout/part_home_lead_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp" />
+    </LinearLayout>
+</LinearLayout>
