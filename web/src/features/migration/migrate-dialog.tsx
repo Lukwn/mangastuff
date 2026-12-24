@@ -116,7 +116,7 @@ export function MigrateDialog({ from, to, onClose }: MigrateDialogProps) {
 
         {migration.isError && (
           <ErrorBanner>
-            No se pudo terminar: {migration.error.message}. Puedes volver a intentarlo sin perder nada.
+            No se pudo terminar: {migration.error.message.replace(/\.$/, '')}. Puedes volver a intentarlo sin perder nada.
           </ErrorBanner>
         )}
       </div>

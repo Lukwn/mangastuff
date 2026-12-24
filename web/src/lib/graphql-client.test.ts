@@ -15,6 +15,26 @@ describe('GraphQLRequestError', () => {
     const error = new GraphQLRequestError([{ message: 'Exception while fetching data (/x) : Boom\n\tat y' }]);
     expect(error.message).toBe('Boom');
   });
+
+  it('says that something is no longer there', () => {
+    const error = new GraphQLRequestError([
+      {
+        message:
+          "The field at path '/manga' was declared as a non null type, but the code involved in retrieving data has wrongly returned a null value.",
+      },
+    ]);
+    expect(error.message).toBe('Ya no está en el servidor.');
+  });
+
+  it('says that the source refuses', () => {
+    for (const message of [
+      'HTTP error 403',
+      'Exception while fetching data (/fetchSourceManga) : HTTP error 403',
+      'Exception while fetching data (/x) : java.io.IOException: eu.kanade.tachiyomi.network.HttpException: HTTP error 403\n\tat y',
+    ]) {
+      expect(new GraphQLRequestError([{ message }]).message).toBe('La fuente responde con un error (403).');
+    }
+  });
 });
 
 /** A JWT that expires `seconds` from now; only its payload is read. */
@@ -26,6 +46,18 @@ const query = { toString: () => 'query Ping { ping }' } as unknown as TypedDocum
   { ping: boolean },
   Record<string, never>
 >;
+
+describe('HttpError', () => {
+  it('is a sentence for each kind of status', () => {
+    expect([401, 403, 404, 502, 418].map((status) => new HttpError(status).message)).toEqual([
+      'El servidor no permite el acceso. Vuelve a iniciar sesión.',
+      'El servidor no permite el acceso. Vuelve a iniciar sesión.',
+      'No se ha encontrado en el servidor.',
+      'El servidor ha fallado. Vuelve a probar en unos minutos.',
+      'El servidor ha rechazado la petición.',
+    ]);
+  });
+});
 
 describe('execute with an expired access token', () => {
   const stale = token(-60);
@@ -63,7 +95,7 @@ describe('execute with an expired access token', () => {
 
   it('sends nothing when the refresh is rejected', async () => {
     refresh = () => new Response(null, { status: 401 });
-    await expect(execute(query)).rejects.toEqual(new HttpError(401, 'Unauthorized'));
+    await expect(execute(query)).rejects.toEqual(new HttpError(401));
     expect(sent).toEqual([]);
     expect(useAuthStore.getState().authRequired).toBe(true);
   });

@@ -1,5 +1,6 @@
 import type { TypedDocumentString } from '../graphql/generated/graphql';
 import { isTokenStale, isUnauthorizedGraphQLErrors, refreshAccessToken, useAuthStore } from './auth';
+import { serverFetch } from './server-fetch';
 
 // Same origin everywhere: Vite proxies /api in dev, Caddy in production.
 const GRAPHQL_ENDPOINT = '/api/graphql';
@@ -15,6 +16,9 @@ interface GraphQLResponse<TResult> {
   errors?: GraphQLErrorEntry[];
 }
 
+/** What Java puts before the words of an exception. */
+const JAVA_PREFIX = /^(?:(?:[\w$]+\.)+[\w$]*(?:Exception|Error):\s*)+/;
+
 /**
  * Suwayomi puts the whole Java stack trace in `message`, prefixed with
  * "Exception while fetching data (/path) : ". Keep only the readable first line.
@@ -23,6 +27,10 @@ export function conciseErrorMessage(message: string): string {
   const firstLine = message.split(/\r?\n/, 1)[0] ?? '';
   const text = firstLine.replace(/^Exception while fetching data \([^)]*\)\s*:\s*/, '').trim();
   if (text === 'Forbidden') return 'Tu cuenta no tiene permiso para hacer esto.';
+  // These two texts are the same on Android (ReadableError.kt): change both together.
+  if (/^The field at path .* was declared as a non null type/.test(text)) return 'Ya no está en el servidor.';
+  const refused = /^HTTP error (\d{3})$/.exec(text.replace(JAVA_PREFIX, ''));
+  if (refused) return `La fuente responde con un error (${refused[1]}).`;
   if (text && text !== 'null') return text;
   // No message (e.g. "null" from a NullPointerException): name the exception instead.
   const exception = /^\s*(?:[\w$]+\.)*([\w$]+(?:Exception|Error))\b/m.exec(message);
@@ -41,12 +49,20 @@ export class GraphQLRequestError extends Error {
   }
 }
 
+/** The same sentences as on Android (ReadableError.kt): change both together. */
+function statusSentence(status: number): string {
+  if (status === 401 || status === 403) return 'El servidor no permite el acceso. Vuelve a iniciar sesión.';
+  if (status === 404) return 'No se ha encontrado en el servidor.';
+  if (status >= 500) return 'El servidor ha fallado. Vuelve a probar en unos minutos.';
+  return 'El servidor ha rechazado la petición.';
+}
+
 /** Transport-level failure: non-2xx status without a GraphQL body. */
 export class HttpError extends Error {
   readonly status: number;
 
-  constructor(status: number, statusText: string) {
-    super(`HTTP ${status} ${statusText}`.trim());
+  constructor(status: number) {
+    super(statusSentence(status));
     this.name = 'HttpError';
     this.status = status;
   }
@@ -77,7 +93,7 @@ function sendGraphQLRequest<TResult, TVariables>(
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  return fetch(GRAPHQL_ENDPOINT, {
+  return serverFetch(GRAPHQL_ENDPOINT, {
     method: 'POST',
     headers,
     body: JSON.stringify({ query: document.toString(), variables }),
@@ -94,7 +110,7 @@ export async function renewedToken(signal: AbortSignal | undefined): Promise<str
   signal?.throwIfAborted();
   await refreshAccessToken();
   const { accessToken, authRequired } = useAuthStore.getState();
-  if (authRequired) throw new HttpError(401, 'Unauthorized');
+  if (authRequired) throw new HttpError(401);
   return accessToken;
 }
 
@@ -121,7 +137,7 @@ export async function execute<TResult, TVariables>(
       body = (await response.json()) as GraphQLResponse<TResult>;
       unauthorized = isUnauthorizedGraphQLErrors(body.errors);
     } catch {
-      throw new HttpError(response.status, response.statusText);
+      throw new HttpError(response.status);
     }
   }
 
@@ -136,7 +152,7 @@ export async function execute<TResult, TVariables>(
           body = (await response.json()) as GraphQLResponse<TResult>;
           unauthorized = isUnauthorizedGraphQLErrors(body.errors);
         } catch {
-          throw new HttpError(response.status, response.statusText);
+          throw new HttpError(response.status);
         }
       }
     }
@@ -144,17 +160,17 @@ export async function execute<TResult, TVariables>(
 
   if (unauthorized) {
     setAuthRequired(true);
-    throw new HttpError(401, response.statusText || 'Unauthorized');
+    throw new HttpError(401);
   }
 
   if (!body) {
-    throw new HttpError(response.status, response.statusText);
+    throw new HttpError(response.status);
   }
   if (body.errors?.length) {
     throw new GraphQLRequestError(body.errors);
   }
   if (!response.ok || body.data == null) {
-    throw new HttpError(response.status, response.statusText);
+    throw new HttpError(response.status);
   }
   return body.data;
 }

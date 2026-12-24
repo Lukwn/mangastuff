@@ -17,6 +17,9 @@ private val BARE_STATUS = Regex(
 )
 /** What Java and Suwayomi put before their own words. */
 private val TECHNICAL_PREFIX = Regex("""^(?:Exception while fetching data \([^)]*\)\s*:\s*|(?:[\w$]+\.)+[\w$]*(?:Exception|Error):?\s*)+""")
+/** Suwayomi's words for something that has been removed, and for a source that refuses. */
+private val NULL_FIELD = Regex("""^The field at path .* was declared as a non null type""")
+private val SOURCE_STATUS = Regex("""^HTTP error (\d{3})$""")
 
 /** What went wrong, for the reader: in Spanish, short and without technical details. */
 fun Throwable.readable(): String {
@@ -31,12 +34,18 @@ fun Throwable.readable(): String {
     if (line.startsWith("unexpected end of stream") || line.startsWith("Failed to connect")) return NO_CONNECTION
     val status = BARE_STATUS.find(line)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toInt()
     if (status != null) return statusSentence(status)
-    if (this is GraphQlException || this is ClipsException) {
-        return line.replace(TECHNICAL_PREFIX, "").ifEmpty { UNKNOWN }
+    if (this is GraphQlException) {
+        val text = line.replace(TECHNICAL_PREFIX, "")
+        // These two texts are the same on the web (graphql-client.ts): change both together.
+        if (NULL_FIELD.containsMatchIn(text)) return "Ya no está en el servidor."
+        SOURCE_STATUS.find(text)?.let { return "La fuente responde con un error (${it.groupValues[1]})." }
+        return text.ifEmpty { UNKNOWN }
     }
+    if (this is ClipsException) return line.replace(TECHNICAL_PREFIX, "").ifEmpty { UNKNOWN }
     return line.replace(TECHNICAL_PREFIX, "").takeIf { text -> text.any { it.isLetter() } } ?: UNKNOWN
 }
 
+/** The same sentences as on the web (graphql-client.ts): change both together. */
 private fun statusSentence(status: Int): String = when {
     status == 401 || status == 403 -> "El servidor no permite el acceso. Vuelve a iniciar sesión."
     status == 404 -> "No se ha encontrado en el servidor."

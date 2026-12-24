@@ -38,6 +38,22 @@ class ReadableErrorTest {
     }
 
     @Test
+    fun whatIsGoneOrRefusedIsExplained() {
+        says(
+            "Ya no está en el servidor.",
+            GraphQlException(
+                "The field at path '/manga' was declared as a non null type, but the code involved in retrieving " +
+                    "data has wrongly returned a null value.",
+            ),
+        )
+        says(
+            "La fuente responde con un error (403).",
+            GraphQlException("HTTP error 403"),
+            GraphQlException("java.io.IOException: eu.kanade.tachiyomi.network.HttpException: HTTP error 403"),
+        )
+    }
+
+    @Test
     fun ourOwnMessagesStayAsTheyAre() {
         for (message in listOf(
             "Sesión expirada. Vuelve a iniciar sesión.",

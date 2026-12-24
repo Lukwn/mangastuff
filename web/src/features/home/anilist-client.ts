@@ -1,5 +1,6 @@
 // Public AniList GraphQL client for discovery shelves (no auth, CORS-enabled).
 
+import { serverFetch } from '../../lib/server-fetch';
 import { type MediaRecommendation, bestTitleMatch, cleanTitle } from './recommender';
 
 const ANILIST_ENDPOINT = 'https://graphql.anilist.co';
@@ -62,15 +63,19 @@ async function anilistRequest<TData>(
   variables: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<TData> {
-  const response = await fetch(ANILIST_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
+  const response = await serverFetch(
+    ANILIST_ENDPOINT,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ query, variables }),
+      signal,
     },
-    body: JSON.stringify({ query, variables }),
-    signal,
-  });
+    'AniList',
+  );
 
   if (response.status === 429) {
     throw new Error('AniList ha limitado las peticiones temporalmente. Inténtalo en unos segundos.');

@@ -1,5 +1,6 @@
 import { refreshAccessToken, useAuthStore } from './auth';
 import { isSessionStale, renewedToken } from './graphql-client';
+import { serverFetch } from './server-fetch';
 
 /**
  * `fetch` for services next to Suwayomi that accept its access token: the same handling as
@@ -10,7 +11,7 @@ export async function authorizedFetch(input: string, init: RequestInit = {}): Pr
   const send = (token: string | null) => {
     const headers = new Headers(init.headers);
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    return fetch(input, { ...init, headers });
+    return serverFetch(input, { ...init, headers });
   };
 
   const signal = init.signal ?? undefined;
