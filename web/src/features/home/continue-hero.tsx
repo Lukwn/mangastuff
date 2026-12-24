@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { InkTitle } from '../../components/ink-title';
 import { buttonClass } from '../../components/styles';
 import { crossOriginOf } from '../../lib/cross-origin';
-import { readFrontBanner } from '../../lib/front-banner';
+import { readFrontPage } from '../../lib/front-page';
 import { useSharpestCover } from '../../lib/sharpest-cover';
 import { useMediaQuery } from '../../lib/use-media-query';
 import { markCover } from '../../lib/view-transition';
@@ -12,12 +12,14 @@ import type { LibraryManga } from '../library/library-utils';
 import { chapterNumber, chapterReference } from '../manga/chapter-label';
 import { mangaChaptersQueryOptions } from '../manga/manga-queries';
 import { useOpenTome } from '../reader/open-tome';
-import { useFrontBanner } from './use-front-banner';
+import { FrontVolumesStrip } from './front-volumes-strip';
+import { useFrontPage } from './use-front-page';
 
 /** From here up the front page has its wide layouts; phones keep the cover on top. */
 const WIDE = '(min-width: 48rem)';
 
-// Two layouts: the wide illustration as a banner, or the whole cover (the only one on phones).
+// Two layouts: a strip across the page (the wide illustration or, without one, the covers of the
+// volumes), or the whole cover (the only one on phones).
 // The skeleton shares them, as it must take exactly the same room.
 const COVER_TEXT = 'md:w-[calc(100%+var(--edge-end)-var(--ch)*2/3-var(--gutter))]';
 const BLEED = '-ms-(--edge-start) -me-(--edge-end)';
@@ -32,8 +34,10 @@ const COVER_LAYOUT = {
   // The number goes above the title, and beside it where there is width to spare.
   numberedTitle:
     'block md:grid md:grid-cols-1 min-[106.25rem]:grid-cols-[minmax(0,1fr)_auto] min-[106.25rem]:items-baseline-last min-[106.25rem]:gap-x-12',
+  // What the bar, the button, the bar of the site and (above it) the number leave free; the
+  // factor is for what the title takes over its own size.
   heading:
-    '[--title-h:15rem] [--title-max:8.5rem] md:[--title-h:min(24rem,calc(var(--ch)-26rem))] md:[--title-max:min(24rem,40svh)] min-[106.25rem]:[--title-h:min(33rem,calc(var(--ch)-21.5rem))] min-[106.25rem]:[--title-max:min(29rem,48svh)]',
+    '[--title-h:15rem] [--title-max:8.5rem] md:[--title-h:calc((var(--ch)-24.5rem)*0.83)] md:[--title-max:var(--title-h)] min-[106.25rem]:[--title-h:calc((var(--ch)-18rem)*0.83)]',
   number:
     'max-md:hidden md:order-first md:text-[min(8.5rem,16svh,13vw)] md:leading-[0.8] min-[106.25rem]:order-none min-[106.25rem]:text-[22rem] min-[106.25rem]:leading-[0.88]',
   details: `relative mt-2 ${COVER_TEXT}`,
@@ -61,7 +65,8 @@ const APPEAR = 'transition-opacity duration-300 starting:opacity-0';
 export function ContinueHeroSkeleton() {
   const wide = useMediaQuery(WIDE);
   // The last front page tells which layout is most likely to come.
-  const banner = wide && readFrontBanner()?.banner !== null;
+  const last = readFrontPage();
+  const banner = wide && !(last && last.banner === null && !last.volumes);
   const layout = banner ? BANNER_LAYOUT : COVER_LAYOUT;
 
   return (
@@ -88,17 +93,21 @@ export function ContinueHeroSkeleton() {
 /** Front page: the manga read last, one click away from its next page. */
 export function ContinueHero({ manga }: { manga: LibraryManga }) {
   const wide = useMediaQuery(WIDE);
-  const { banner: found, art, onError } = useFrontBanner(manga);
-  const cover = useSharpestCover(manga, art?.coverImage.extraLarge);
   // Same list the reader and the manga page use: it also gets them ready.
   const chapters = useQuery(mangaChaptersQueryOptions(manga.id));
+  const { front, art, onError } = useFrontPage(manga, { chapters: chapters.data, failed: chapters.isError, wide });
+  const cover = useSharpestCover(manga, art?.coverImage.extraLarge);
   const next =
     chapters.data?.find((chapter) => chapter.id === manga.firstUnreadChapter?.id) ?? manga.firstUnreadChapter;
   const total = chapters.data?.length ?? 0;
   const readShare = total > 0 ? ((total - manga.unreadCount) / total) * 100 : 0;
   const openTome = useOpenTome(manga);
 
-  const banner = wide ? found : null;
+  const banner = wide && front?.kind === 'banner' ? front.url : null;
+  const strip = wide && front?.kind === 'volumes';
+  const volumes = wide && front?.kind === 'volumes' ? front.volumes : undefined;
+  const across = banner !== null || strip;
+  const litRef = useRef<HTMLImageElement>(null);
   // The illustration fades in once it has arrived; one already in cache is there from the start.
   const source = banner ?? cover.src;
   const [loadedSrc, setLoadedSrc] = useState<string>();
@@ -109,9 +118,9 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
     [source],
   );
 
-  if (wide && found === undefined) return <ContinueHeroSkeleton />;
+  if (wide && front === undefined) return <ContinueHeroSkeleton />;
 
-  const layout = banner ? BANNER_LAYOUT : COVER_LAYOUT;
+  const layout = across ? BANNER_LAYOUT : COVER_LAYOUT;
   const number = wide && next ? chapterNumber(next) : null;
   const reference = next ? `Seguir por ${chapterReference(next)}` : 'Seguir';
   const fade = `transition-opacity duration-300 ${loadedSrc === source ? 'opacity-100' : 'opacity-0'}`;
@@ -121,20 +130,29 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
       : '';
   const left = manga.unreadCount === 1 ? 'Es el último que te queda.' : `Te quedan ${manga.unreadCount} capítulos.`;
 
+  // Without a cover on the page, the tome has to be told which one it is.
+  const tome = () => {
+    const lit = volumes?.covers.find((item) => Number(item.volume) === Number(volumes.current));
+    if (lit) return { cover: lit.url, art: litRef.current };
+    return across && cover.src ? { cover: cover.src, art: null } : undefined;
+  };
+
   return (
     <section aria-label="Seguir con la última lectura" className={layout.section}>
       {/* First, so that the title goes over the cover. */}
       <Link
         to={`/manga/${manga.id}`}
-        // The manga page starts from its cover, which would travel over this same banner.
-        onClick={banner ? undefined : markCover}
-        viewTransition={!banner}
+        // The manga page starts from its cover, which would travel over this same strip.
+        onClick={across ? undefined : markCover}
+        viewTransition={!across}
         aria-label={`Ficha de ${manga.title}`}
         className={layout.art}
       >
-        {/* The tome opens from a cover, never from the banner. */}
-        <div data-cover={banner ? undefined : ''} data-tome={banner ? undefined : ''} className="h-full bg-raised">
-          {banner ? (
+        {/* The tome opens from a cover, never from the whole strip. */}
+        <div data-cover={across ? undefined : ''} data-tome={across ? undefined : ''} className="h-full bg-raised">
+          {strip ? (
+            volumes && <FrontVolumesStrip volumes={volumes} onError={onError} currentRef={litRef} />
+          ) : banner ? (
             <img
               ref={showIfComplete}
               src={banner}
@@ -185,12 +203,7 @@ export function ContinueHero({ manga }: { manga: LibraryManga }) {
         <div className={layout.actions}>
           <Link
             to={`/manga/${manga.id}/chapter/${manga.firstUnreadChapter?.id}`}
-            // Without a cover on the page, the tome has to be told which one it is.
-            onClick={
-              next
-                ? (event) => openTome(event, next, banner && cover.src ? { cover: cover.src, art: null } : undefined)
-                : undefined
-            }
+            onClick={next ? (event) => openTome(event, next, tome()) : undefined}
             className={buttonClass('primary', 'lg')}
           >
             <span className="truncate">{number !== null ? 'Seguir leyendo' : reference}</span>

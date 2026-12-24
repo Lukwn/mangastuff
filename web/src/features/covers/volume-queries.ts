@@ -65,6 +65,11 @@ export function localesOf(volumes: readonly Volume[]): string[] {
     .map(([locale]) => locale);
 }
 
+/** Its cover in that locale, otherwise that of the first edition. */
+export function coverIn(volume: Volume, locale: string | undefined): string | undefined {
+  return (volume.covers.find((cover) => cover.locale === locale) ?? volume.covers[0])?.imageUrl;
+}
+
 const languageNames = new Intl.DisplayNames(['es'], { type: 'language' });
 
 export function localeLabel(locale: string): string {

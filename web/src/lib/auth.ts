@@ -6,7 +6,7 @@ import {
   RedeemRegistrationCodeDocument,
   RefreshTokenDocument,
 } from '../graphql/generated/graphql';
-import { forgetFrontBanner } from './front-banner';
+import { forgetFrontPage } from './front-page';
 import { decodeJwtPayload, tokenUserId } from './jwt';
 import { forgetSharpestCovers } from './sharpest-cover';
 
@@ -117,7 +117,7 @@ function forgetPersonalData(): void {
   // Unsent progress (features/reader/pending-progress.ts): never to another account.
   localStorage.removeItem('lector.pending-progress');
   forgetSharpestCovers();
-  forgetFrontBanner();
+  forgetFrontPage();
 }
 
 interface RawGraphQLResponse<TData> {

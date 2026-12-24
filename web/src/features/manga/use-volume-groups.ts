@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChapterListItemFragment } from '../../graphql/generated/graphql';
-import { localesOf, useVolumes } from '../covers/volume-queries';
+import { coverIn, localesOf, useVolumes } from '../covers/volume-queries';
 import { isVertical } from '../reader/tome-utils';
 import { type VolumeGroup, groupByVolume } from './volume-groups';
 
@@ -27,9 +27,9 @@ export function useVolumeGroups(
     const map = new Map<string, string>();
     for (const group of groups ?? []) {
       if (group.volume === null) continue;
-      const found = volumes.find((item) => Number(item.volume) === Number(group.volume))?.covers;
-      const cover = found?.find((item) => item.locale === locale) ?? found?.[0];
-      if (cover) map.set(group.key, cover.imageUrl);
+      const found = volumes.find((item) => Number(item.volume) === Number(group.volume));
+      const url = found && coverIn(found, locale);
+      if (url) map.set(group.key, url);
     }
     return map;
   }, [volumes, groups]);
