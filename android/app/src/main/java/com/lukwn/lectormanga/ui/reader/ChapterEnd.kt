@@ -34,7 +34,16 @@ class ChapterEndHolder(private val b: ItemReaderEndPanelBinding) : RecyclerView.
     constructor(parent: ViewGroup) :
         this(ItemReaderEndPanelBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
-    fun bind(end: ChapterEnd, onNext: () -> Unit, onBack: () -> Unit, onFinish: () -> Unit = {}) {
+    /** With [onTap], what is not a button follows the tap zones, like a page. */
+    fun bind(
+        end: ChapterEnd,
+        onNext: () -> Unit,
+        onBack: () -> Unit,
+        onFinish: () -> Unit = {},
+        onTap: ((Float) -> Unit)? = null,
+    ) {
+        // Reached by what the children leave: the white block, and the next one when it opens nothing.
+        onTap?.let { attachTapDetector(b.root, b.root, it, consumes = true) }
         val context = b.root.context
         b.btnBackToManga.setText(if (end.inIssue) R.string.issue_back else R.string.reader_back_to_manga)
         end.read?.let { showChapter(it, b.readMark, b.readTitle) }

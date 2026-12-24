@@ -1,12 +1,10 @@
 package com.lukwn.lectormanga.ui.reader
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PointF
 import android.graphics.Rect
 import android.net.Uri
 import android.util.AttributeSet
-import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -68,6 +66,8 @@ class PagedReaderView @JvmOverloads constructor(
     private var spreads: List<Spread> = emptyList()
     private var currentSpreadIndex = 0
     private var adapter: PagedAdapter? = null
+    /** A swipe past the end panel has already asked for the next chapter. */
+    private var turnedOn = false
 
     var onSpreadChanged: ((pageIndex: Int, label: String) -> Unit)? = null
     var onToggleHud: (() -> Unit)? = null
@@ -168,7 +168,8 @@ class PagedReaderView @JvmOverloads constructor(
 
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
-                if (regrouping) return
+                // The blank page after the end panel is not a place to be: the reader stays on the panel.
+                if (regrouping || position >= spreads.size) return
                 currentSpreadIndex = position
                 notifyCurrentSpread()
                 preloadAroundSpread(position)
@@ -176,6 +177,11 @@ class PagedReaderView @JvmOverloads constructor(
 
             override fun onPageScrollStateChanged(state: Int) {
                 if (state != ViewPager2.SCROLL_STATE_IDLE) return
+                if (pager.currentItem >= spreads.size) {
+                    // Not from inside the callback of the scroll.
+                    pager.post { turnToNextChapter() }
+                    return
+                }
                 // What was measured during the swipe.
                 scheduleRegroup()
                 if (!end.leaves) return
@@ -212,6 +218,7 @@ class PagedReaderView @JvmOverloads constructor(
         this.tapZones = tapZones
         this.pageTransitions = pageTransitions
         this.end = end
+        turnedOn = false
         setBackgroundColor(backgroundColor)
 
         pager.layoutDirection = if (direction == ReadingDirection.RTL) {
@@ -238,6 +245,14 @@ class PagedReaderView @JvmOverloads constructor(
         adapter.end = end
         val panel = spreads.indexOfFirst { it.isEndPanel }
         if (panel >= 0) adapter.notifyItemChanged(panel)
+    }
+
+    /** The end panel was swiped past, like any page. */
+    private fun turnToNextChapter() {
+        // Another way of leaving may have got there first and taken this view off the screen.
+        if (turnedOn || !isAttachedToWindow || pager.currentItem < spreads.size) return
+        turnedOn = true
+        onNextChapter?.invoke()
     }
 
     /** Coming back shows the last page, not the panel that would leave again. */
@@ -341,7 +356,7 @@ class PagedReaderView @JvmOverloads constructor(
     private fun regroupSpreads() {
         val source = pageSource ?: return
         val adapter = adapter ?: return
-        if (pager.scrollState != ViewPager2.SCROLL_STATE_IDLE) return
+        if (pager.scrollState != ViewPager2.SCROLL_STATE_IDLE || pager.currentItem >= spreads.size) return
         val grouped = buildSpreads(source)
         if (grouped == spreads) return
         val shown = spreads.getOrNull(currentSpreadIndex)
@@ -442,13 +457,27 @@ class PagedReaderView @JvmOverloads constructor(
         private val direction: ReadingDirection,
         private val fit: PageFit,
         private val trim: Boolean,
-        var end: ChapterEnd,
+        end: ChapterEnd,
         private val onTap: (Float) -> Unit,
         private val onNext: () -> Unit,
         private val onBack: () -> Unit,
         private val onFinish: () -> Unit,
         private val onSizeMeasured: () -> Unit,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+        var end: ChapterEnd = end
+            set(value) {
+                val had = hasNext
+                field = value
+                if (hasNext && !had) notifyItemInserted(spreads.size)
+                if (had && !hasNext) notifyItemRemoved(spreads.size)
+            }
+
+        /**
+         * A blank page after the end panel, so that it can be swiped past. It is not a spread:
+         * when passing the last page leaves the manga, the panel itself does.
+         */
+        private val hasNext: Boolean get() = end.next != null && !end.leaves
 
         /** Spreads that stay the same are not bound again. */
         fun submit(grouped: List<Spread>) {
@@ -463,9 +492,10 @@ class PagedReaderView @JvmOverloads constructor(
             diff.dispatchUpdatesTo(this)
         }
 
-        override fun getItemCount(): Int = spreads.size
+        override fun getItemCount(): Int = spreads.size + if (hasNext) 1 else 0
 
         override fun getItemViewType(position: Int): Int {
+            if (position >= spreads.size) return TYPE_NEXT
             val s = spreads[position]
             return when {
                 s.isEndPanel -> TYPE_END
@@ -478,18 +508,26 @@ class PagedReaderView @JvmOverloads constructor(
             val inflater = LayoutInflater.from(parent.context)
             return when (viewType) {
                 TYPE_END -> ChapterEndHolder(parent)
+                TYPE_NEXT -> object : RecyclerView.ViewHolder(
+                    View(parent.context).apply {
+                        layoutParams = RecyclerView.LayoutParams(
+                            RecyclerView.LayoutParams.MATCH_PARENT,
+                            RecyclerView.LayoutParams.MATCH_PARENT,
+                        )
+                    },
+                ) {}
                 TYPE_DOUBLE -> DoubleVH(ItemReaderPagedDoubleBinding.inflate(inflater, parent, false))
                 else -> SingleVH(ItemReaderPagedSingleBinding.inflate(inflater, parent, false))
             }
         }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            val spread = spreads[position]
+            val spread = spreads.getOrNull(position) ?: return
             when (holder) {
                 is SingleVH -> holder.bind(spread.pageIndices.first(), source, scope, fit, trim, onTap, onSizeMeasured)
                 is DoubleVH ->
                     holder.bind(spread.pageIndices, source, scope, direction, fit, trim, onTap, onSizeMeasured)
-                is ChapterEndHolder -> holder.bind(end, onNext, onBack, onFinish)
+                is ChapterEndHolder -> holder.bind(end, onNext, onBack, onFinish, onTap)
             }
         }
 
@@ -504,6 +542,7 @@ class PagedReaderView @JvmOverloads constructor(
             private const val TYPE_SINGLE = 0
             private const val TYPE_DOUBLE = 1
             private const val TYPE_END = 2
+            private const val TYPE_NEXT = 3
         }
     }
 
@@ -616,29 +655,6 @@ class PagedReaderView @JvmOverloads constructor(
     }
 
     companion object {
-        /**
-         * The image view takes its own touches when it is on screen; the page around it (loading,
-         * failed or drawn by the plain image view) [consumes] the rest, so no tap counts twice.
-         */
-        @SuppressLint("ClickableViewAccessibility")
-        private fun attachTapDetector(target: View, root: View, onTap: (Float) -> Unit, consumes: Boolean) {
-            val detector = GestureDetector(
-                target.context,
-                object : GestureDetector.SimpleOnGestureListener() {
-                    override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                        val rootLoc = IntArray(2)
-                        root.getLocationOnScreen(rootLoc)
-                        onTap(e.rawX - rootLoc[0])
-                        return true
-                    }
-                },
-            )
-            target.setOnTouchListener { _, event ->
-                detector.onTouchEvent(event)
-                consumes
-            }
-        }
-
         /** The image view keeps its scale when the screen turns. */
         private fun refitOnResize(ssiv: SubsamplingScaleImageView, fit: () -> PageFit) {
             ssiv.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->

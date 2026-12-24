@@ -24,6 +24,7 @@ import com.lukwn.lectormanga.databinding.ItemReaderCascadePageBinding
 import com.lukwn.lectormanga.ui.reader.clipping.ScreenRect
 import com.lukwn.lectormanga.ui.reader.clipping.Size
 import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -49,6 +50,9 @@ class CascadeReaderView @JvmOverloads constructor(
     private var pageTransitions: Boolean = true
     private var gapPx: Int = 0
     private var currentReportedPage = -1
+    private var end = ChapterEnd(null, null, 0)
+    /** Where a finger came down on the very end of a list at rest; null for any other gesture. */
+    private var pullFrom: PointF? = null
 
     var onPageChanged: ((Int) -> Unit)? = null
     var onToggleHud: (() -> Unit)? = null
@@ -169,9 +173,49 @@ class CascadeReaderView @JvmOverloads constructor(
      * a listener in the list never got to see the finger being lifted.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (longPress.onTouch(ev)) return true
+        if (longPress.onTouch(ev)) {
+            pullFrom = null
+            return true
+        }
         tapDetector.onTouchEvent(ev)
+        if (pulledPastEnd(ev)) {
+            // Cancelled rather than lifted: nothing under the finger is clicked or flung as well.
+            val cancel = MotionEvent.obtain(ev)
+            cancel.action = MotionEvent.ACTION_CANCEL
+            cancelChildren(cancel)
+            cancel.recycle()
+            goOn()
+            return true
+        }
         return super.dispatchTouchEvent(ev)
+    }
+
+    /** A new drag up from the very end asks for more; one that only gets there does not. */
+    private fun pulledPastEnd(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> pullFrom =
+                if (recycler.scrollState == RecyclerView.SCROLL_STATE_IDLE && isAtEnd()) PointF(ev.x, ev.y) else null
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> pullFrom = null
+            MotionEvent.ACTION_UP -> {
+                val from = pullFrom ?: return false
+                pullFrom = null
+                val up = from.y - ev.y
+                return up >= PULL_DP * resources.displayMetrics.density &&
+                    up > 1.5f * abs(ev.x - from.x) && isAtEnd() && (end.leaves || end.next != null)
+            }
+        }
+        return false
+    }
+
+    private fun isAtEnd(): Boolean {
+        val adapter = adapter ?: return false
+        return layoutManager.findLastVisibleItemPosition() == adapter.itemCount - 1 &&
+            !recycler.canScrollVertically(1)
+    }
+
+    /** What the end panel offers, asked for by going past it. */
+    private fun goOn() {
+        if (end.leaves) onFinish?.invoke() else if (end.next != null) onNextChapter?.invoke()
     }
 
     fun bind(
@@ -190,6 +234,7 @@ class CascadeReaderView @JvmOverloads constructor(
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
         this.pageTransitions = pageTransitions
+        this.end = end
         this.gapPx = (cascadeGapDp * resources.displayMetrics.density).toInt().coerceAtLeast(0)
         setBackgroundColor(backgroundColor)
         this.currentReportedPage = -1
@@ -217,6 +262,7 @@ class CascadeReaderView @JvmOverloads constructor(
 
     /** What the end panel says, which may be known after it is on screen. */
     fun setEnd(end: ChapterEnd) {
+        this.end = end
         val adapter = adapter ?: return
         adapter.end = end
         adapter.notifyItemChanged(adapter.itemCount - 1)
@@ -231,7 +277,12 @@ class CascadeReaderView @JvmOverloads constructor(
         preloadAround(target)
     }
 
-    fun step(direction: Int) {
+    /** With [held], a key kept down: it does not run through the chapters. */
+    fun step(direction: Int, held: Boolean = false) {
+        if (direction > 0 && isAtEnd()) {
+            if (!held) goOn()
+            return
+        }
         val distance = (height * 0.85f).toInt() * if (direction >= 0) 1 else -1
         if (pageTransitions) {
             recycler.smoothScrollBy(0, distance)
@@ -498,6 +549,8 @@ class CascadeReaderView @JvmOverloads constructor(
         /** Where the current page is read, as a part of the height. */
         const val READING_LINE = 0.45f
         const val WIDTH_CHANGED = "width"
+        /** How far up a pull from the end has to go. */
+        const val PULL_DP = 72
 
         /** Until a page arrives its size is a guess. */
         fun pageHeight(width: Int, size: PageSize?): Int {

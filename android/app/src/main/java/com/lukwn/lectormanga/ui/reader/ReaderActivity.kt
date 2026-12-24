@@ -1032,14 +1032,15 @@ class ReaderActivity : FragmentActivity() {
         if (volume && clipOverlay != null) return true
         val settings = container.prefs.effectiveReaderSettings(mangaId)
         if (settings.volumeKeysNav) {
+            val held = (event?.repeatCount ?: 0) > 0
             val mult = if (settings.invertVolumeKeys) -1 else 1
             when (keyCode) {
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                    cascadeView?.step(1 * mult) ?: pagedView?.step(1 * mult)
+                    cascadeView?.step(1 * mult, held) ?: pagedView?.step(1 * mult)
                     return true
                 }
                 KeyEvent.KEYCODE_VOLUME_UP -> {
-                    cascadeView?.step(-1 * mult) ?: pagedView?.step(-1 * mult)
+                    cascadeView?.step(-1 * mult, held) ?: pagedView?.step(-1 * mult)
                     return true
                 }
             }
