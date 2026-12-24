@@ -80,14 +80,14 @@ export function News({
               to={`/manga/${manga.id}`}
               onPointerEnter={() => setPointed(manga)}
               onFocus={() => setPointed(manga)}
-              className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-4 py-3 outline-offset-0 transition-[padding,background-color,color] duration-200 focus-visible:outline-ground pointer-fine:hover:bg-ground pointer-fine:hover:px-4.5 pointer-fine:hover:text-obi md:grid-cols-[9rem_minmax(0,1fr)_auto] md:gap-x-6 md:pt-4 md:pb-3.5"
+              className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-4 py-3 outline-offset-0 transition-[padding,background-color,color] duration-200 focus-visible:outline-ground pointer-fine:hover:bg-ground pointer-fine:hover:px-4.5 pointer-fine:hover:text-obi lg:grid-cols-[9rem_minmax(0,1fr)_auto] lg:gap-x-6 lg:pt-4 lg:pb-3.5"
             >
               <NewsNumber>{chapterNumber({ chapterNumber: manga.latestUploadedChapter?.chapterNumber ?? -1 }) ?? '—'}</NewsNumber>
               <span className="min-w-0">
-                <span className="line-clamp-2 text-lg leading-tight font-bold md:text-2xl">{manga.title}</span>
-                <span className="mt-0.5 block text-sm font-semibold md:hidden">{whenOf(manga)}</span>
+                <span className="line-clamp-2 text-lg leading-tight font-bold lg:text-2xl">{manga.title}</span>
+                <span className="mt-0.5 block text-sm font-semibold lg:hidden">{whenOf(manga)}</span>
               </span>
-              <time className="font-semibold max-md:hidden">{whenOf(manga)}</time>
+              <time className="font-semibold max-lg:hidden">{whenOf(manga)}</time>
             </Link>
           </li>
         ))}
@@ -106,7 +106,7 @@ function issueSentence({ status, issue }: { status: 'new' | 'reading'; issue: Li
 
 function NewsNumber({ children }: { children: string }) {
   return (
-    <span className={`title ${children.length > 4 ? 'text-[2.75rem] md:text-[3.75rem]' : 'text-[3.75rem] md:text-[5.5rem]'}`}>
+    <span className={`title ${children.length > 4 ? 'text-[2.75rem] lg:text-[3.75rem]' : 'text-[3.75rem] lg:text-[5.5rem]'}`}>
       {children}
     </span>
   );
