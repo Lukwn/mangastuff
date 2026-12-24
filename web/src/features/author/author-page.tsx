@@ -8,6 +8,7 @@ import { InkTitle } from '../../components/ink-title';
 import { OneInk } from '../../components/one-ink';
 import { SectionTitle } from '../../components/page-header';
 import { COVER_GRID, buttonClass, chipClass } from '../../components/styles';
+import { crossOriginOf } from '../../lib/cross-origin';
 import { coverOf } from '../../lib/own-cover';
 import type { DiscoverMedia } from '../home/anilist-client';
 import { DiscoverPreviewDialog } from '../home/discover-preview-dialog';
@@ -90,8 +91,6 @@ function Author({ mangaId }: { mangaId: number }) {
   const banner = works?.find((work) => work.media.bannerImage)?.media.bannerImage;
   const top = works?.[0]?.media.coverImage;
   const cover = top ? (top.extraLarge ?? top.large) : !loading && manga.data ? coverOf(manga.data) : null;
-  // `mine` starts with the one read last.
-  const inked = mine[0] ?? manga.data;
 
   const searchLink = searchName && (
     <Link to={`/browse/search?q=${encodeURIComponent(searchName)}`} className={buttonClass()}>
@@ -108,16 +107,16 @@ function Author({ mangaId }: { mangaId: number }) {
             <img src={banner} alt="" className="h-full w-full object-cover object-[50%_25%]" />
           ) : (
             <>
-              {!loading && inked && (
-                <OneInk
-                  cover={coverOf(inked)}
-                  position="50% 27%"
-                  zoom={1.25}
-                  className="absolute inset-y-0 left-0 w-[56vw] max-md:hidden"
-                />
-              )}
+              <OneInk cover={cover} position="50% 30%" className="absolute inset-y-0 left-0 w-[56vw] max-md:hidden" />
               <div className={`absolute inset-y-0 right-0 w-full md:w-[44vw] ${loading ? 'skeleton' : ''}`}>
-                {cover && <img src={cover} alt="" className="h-full w-full object-cover object-[50%_22%]" />}
+                {cover && (
+                  <img
+                    crossOrigin={crossOriginOf(cover)}
+                    src={cover}
+                    alt=""
+                    className="h-full w-full object-cover object-[50%_22%]"
+                  />
+                )}
               </div>
             </>
           )}

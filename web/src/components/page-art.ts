@@ -6,10 +6,17 @@ export interface PageArt {
   cover: string | null;
   /** The library is still loading: there may be a cover yet. */
   pending: boolean;
+  /** Says that the cover did not load. */
+  onCoverError: () => void;
   /** Says whether a strip of art is showing behind the navigation bar. */
   setOverArt: (over: boolean) => void;
 }
 
-export const PageArtContext = createContext<PageArt>({ cover: null, pending: false, setOverArt: () => {} });
+export const PageArtContext = createContext<PageArt>({
+  cover: null,
+  pending: false,
+  onCoverError: () => {},
+  setOverArt: () => {},
+});
 
 export const usePageArt = (): PageArt => useContext(PageArtContext);

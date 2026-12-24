@@ -1,69 +1,65 @@
-import { useCallback, useState } from 'react';
-import { type Print, printOfImage } from '../lib/cover-tone';
-
-/** Kept while the app runs, so that the next page paints at once. */
-const prints = new Map<string, Print>();
+import { useLayoutEffect, useRef, useState } from 'react';
+import { type CoverPrint, knownPrint, printCover } from '../lib/cover-print';
 
 /**
- * A cover enlarged and printed in black over its own colour. Decoration only. Its pixels are read, so
- * it only takes covers served by this origin (`coverOf`): others would taint the canvas.
+ * A cover printed in black over its own colour. Decoration only. Its pixels are read, so it takes
+ * any cover that can be: this server's or AniList's.
  */
 export function OneInk({
   cover,
   className,
   position = '50% 42%',
-  zoom = 1,
 }: {
   cover: string | null | undefined;
   className: string;
   position?: string;
-  zoom?: number;
 }) {
-  const [, setRead] = useState<string>();
-  const [failed, setFailed] = useState<string>();
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [painted, setPainted] = useState<{ cover: string; paper: string }>();
 
-  const read = useCallback(
-    (image: HTMLImageElement) => {
-      if (!cover || prints.has(cover)) return;
-      const print = printOfImage(image);
-      if (!print) return;
-      prints.set(cover, print);
-      setRead(cover);
-    },
-    [cover],
-  );
-  // An image already in cache may have loaded before React listens.
-  const readIfComplete = useCallback(
-    (image: HTMLImageElement | null) => {
-      if (image?.complete && image.naturalWidth > 0) read(image);
-    },
-    [read],
-  );
+  useLayoutEffect(() => {
+    if (!cover) return;
+    const paint = ({ paper, ink }: CoverPrint) => {
+      const target = canvas.current!;
+      target.width = ink.width;
+      target.height = ink.height;
+      target.getContext('2d')?.drawImage(ink, 0, 0);
+      setPainted({ cover, paper });
+    };
+    const known = knownPrint(cover);
+    if (known) {
+      paint(known);
+      return;
+    }
+    let alive = true;
+    // Not before it is on screen: where it is hidden (phones) it must not download or compute.
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      void printCover(cover).then((print) => {
+        if (alive && print) paint(print);
+      });
+    });
+    observer.observe(box.current!);
+    return () => {
+      alive = false;
+      observer.disconnect();
+    };
+  }, [cover]);
 
   if (!cover) return null;
-  const print = prints.get(cover);
-  const shown = print !== undefined && failed !== cover;
+  // A known one is opaque from the first render, so it does not fade in.
+  const paper = painted?.cover === cover ? painted.paper : knownPrint(cover)?.paper;
 
   return (
     <div
+      ref={box}
       aria-hidden="true"
-      className={`isolate overflow-hidden transition-opacity duration-300 ${shown ? '' : 'opacity-0'} ${className}`}
-      style={{ backgroundColor: print?.paper }}
+      className={`overflow-hidden transition-opacity duration-300 ${paper ? '' : 'opacity-0'} ${className}`}
+      style={{ backgroundColor: paper }}
     >
-      <img
-        key={cover}
-        ref={readIfComplete}
-        src={cover}
-        alt=""
-        onLoad={(event) => read(event.currentTarget)}
-        onError={() => setFailed(cover)}
-        className="h-full w-full object-cover mix-blend-multiply"
-        style={{
-          objectPosition: position,
-          ...(zoom !== 1 && { transform: `scale(${zoom})`, transformOrigin: position }),
-          filter: `grayscale(1) brightness(${print?.exposure ?? 1}) contrast(1.7)`,
-        }}
-      />
+      <canvas ref={canvas} className="h-full w-full object-cover" style={{ objectPosition: position }} />
     </div>
   );
 }

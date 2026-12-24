@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildTabs,
+  coverManga,
   hasCategoryName,
   type LibraryCategory,
   type LibraryManga,
   type LibraryView,
   normalizeForSearch,
-  pageCover,
   selectMangas,
 } from './library-utils';
 
@@ -75,7 +75,7 @@ describe('names', () => {
   });
 });
 
-describe('pageCover', () => {
+describe('coverManga', () => {
   const covered = (id: number, extra: { lastReadAt?: string; inLibraryAt?: string; thumbnailUrl?: string | null } = {}) =>
     ({
       ...manga(id, `M${id}`, extra),
@@ -90,16 +90,16 @@ describe('pageCover', () => {
       covered(2, { lastReadAt: '200' }),
       covered(3, { lastReadAt: '300', thumbnailUrl: null }),
     ];
-    expect(pageCover(mangas)).toBe('/cover-2');
+    expect(coverManga(mangas)?.id).toBe(2);
   });
 
   it('takes the one added last when nothing has been read', () => {
-    expect(pageCover([covered(1, { inLibraryAt: '100' }), covered(2, { inLibraryAt: '200' })])).toBe('/cover-2');
+    expect(coverManga([covered(1, { inLibraryAt: '100' }), covered(2, { inLibraryAt: '200' })])?.id).toBe(2);
   });
 
   it('has none without covers', () => {
-    expect(pageCover([])).toBeNull();
-    expect(pageCover(undefined)).toBeNull();
-    expect(pageCover([covered(1, { thumbnailUrl: null })])).toBeNull();
+    expect(coverManga([])).toBeNull();
+    expect(coverManga(undefined)).toBeNull();
+    expect(coverManga([covered(1, { thumbnailUrl: null })])).toBeNull();
   });
 });

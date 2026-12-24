@@ -9,7 +9,7 @@ afterEach(cleanup);
 function renderHeader(cover: string | null) {
   return render(
     <MemoryRouter>
-      <PageArtContext value={{ cover, pending: false, setOverArt: () => {} }}>
+      <PageArtContext value={{ cover, pending: false, onCoverError: () => {}, setOverArt: () => {} }}>
         <PageHeader title="Explorar" back={{ to: '/browse', label: 'Volver' }} />
       </PageArtContext>
     </MemoryRouter>,
@@ -25,7 +25,7 @@ describe('PageHeader', () => {
 
   it('cuts the title out of a strip of the cover', () => {
     const { container } = renderHeader('/cover');
-    expect(container.querySelectorAll('img[src="/cover"]')).toHaveLength(2);
+    expect(container.querySelectorAll('img[src="/cover"]')).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Explorar');
     // One way back on phones and another over the art: CSS shows only one of them.
     const links = screen.getAllByRole('link', { name: 'Volver' });

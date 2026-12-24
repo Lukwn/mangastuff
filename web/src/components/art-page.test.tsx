@@ -8,7 +8,7 @@ afterEach(cleanup);
 describe('ArtPage', () => {
   it('shows its title and actions, with art only if there is a cover', () => {
     const page = (cover: string | null) => (
-      <PageArtContext value={{ cover, pending: false, setOverArt: () => {} }}>
+      <PageArtContext value={{ cover, pending: false, onCoverError: () => {}, setOverArt: () => {} }}>
         <ArtPage title="Aquí no hay nada" detail="Nada.">
           <button type="button">Volver</button>
         </ArtPage>

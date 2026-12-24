@@ -54,8 +54,8 @@ describe('paperOf', () => {
 
 describe('printOf', () => {
   it('exposes dark covers more, within limits', () => {
-    expect(printOf(pixels([10, 10, 10, 10])).exposure).toBe(2.6);
-    expect(printOf(pixels([10, 250, 250, 250])).exposure).toBe(1.2);
-    expect(printOf(pixels([10, 102, 102, 102])).exposure).toBe(1.88);
+    expect(printOf(pixels([10, 10, 10, 10])).exposure).toBe(1.6);
+    expect(printOf(pixels([10, 250, 250, 250])).exposure).toBe(1);
+    expect(printOf(pixels([10, 102, 102, 102])).exposure).toBe(1.5);
   });
 });

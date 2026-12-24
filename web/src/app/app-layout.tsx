@@ -5,14 +5,16 @@ import { PageArtContext } from '../components/page-art';
 import { AccountDialog } from '../features/auth/account-dialog';
 import { useDownloadStatus } from '../features/downloads/download-queries';
 import { libraryMangasQueryOptions } from '../features/library/library-queries';
-import { pageCover } from '../features/library/library-utils';
+import { coverManga } from '../features/library/library-utils';
 import { SearchOverlay } from '../features/search/search-overlay';
 import { useTypeToSearch } from '../features/search/use-type-to-search';
 import { AboutServerDocument } from '../graphql/generated/graphql';
 import { useAuthStore } from '../lib/auth';
 import { execute } from '../lib/graphql-client';
+import { coverOf } from '../lib/own-cover';
 import { useCan } from '../lib/permissions';
 import { queryKeys } from '../lib/query-keys';
+import { sharpCoverOf } from '../lib/sharpest-cover';
 import { IndexButton, IndexLink, IndexPanel } from './index-panel';
 
 interface NavItem {
@@ -63,11 +65,20 @@ export function AppLayout() {
   const startsWithArt = pathname === '/' || pathname.startsWith('/manga/');
   // The other pages borrow a cover from the library for their illustration.
   const library = useQuery({ ...libraryMangasQueryOptions(), enabled: !startsWithArt });
-  const cover = useMemo(() => pageCover(library.data), [library.data]);
+  const dressing = useMemo(() => coverManga(library.data), [library.data]);
+  const sharp = dressing && sharpCoverOf(dressing);
+  /** A sharp cover that did not load (one from AniList, offline): the manga's own is shown instead. */
+  const [brokenCover, setBrokenCover] = useState<string | null>(null);
+  const cover = dressing && sharp === brokenCover ? coverOf(dressing) : sharp;
+  // Always the sharp one, so that a fallback that fails too does not bring it back.
+  const onCoverError = useCallback(() => setBrokenCover(sharp), [sharp]);
   const pending = !startsWithArt && library.isPending;
   /** A strip of art, of a page that does not start with one, is showing behind the bar. */
   const [overStrip, setOverStrip] = useState(false);
-  const pageArt = useMemo(() => ({ cover, pending, setOverArt: setOverStrip }), [cover, pending]);
+  const pageArt = useMemo(
+    () => ({ cover, pending, onCoverError, setOverArt: setOverStrip }),
+    [cover, pending, onCoverError],
+  );
 
   return (
     <div className="min-h-dvh">

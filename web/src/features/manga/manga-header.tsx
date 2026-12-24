@@ -5,7 +5,8 @@ import { InkTitle } from '../../components/ink-title';
 import { OneInk } from '../../components/one-ink';
 import { TEXT_LINK, buttonClass } from '../../components/styles';
 import type { MangaDetailFragment, MangaStatus } from '../../graphql/generated/graphql';
-import { coverOf, ownCover } from '../../lib/own-cover';
+import { crossOriginOf } from '../../lib/cross-origin';
+import { ownCover } from '../../lib/own-cover';
 import { useSharpestCover } from '../../lib/sharpest-cover';
 import { COVER_TRANSITION } from '../../lib/view-transition';
 import { CastDialog } from '../cast/cast-dialog';
@@ -98,9 +99,8 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
       <div className="-ms-(--edge-start) -me-(--edge-end) relative h-[min(24rem,50svh)] overflow-hidden md:h-[clamp(20rem,50svh,34rem)]">
         {!banner && (settled || own !== null) && (
           <OneInk
-            cover={coverOf(manga)}
-            position="50% 27%"
-            zoom={1.25}
+            cover={cover.src}
+            position="50% 30%"
             className="absolute inset-y-0 left-0 w-[56vw] max-md:hidden"
           />
         )}
@@ -111,6 +111,7 @@ export function MangaHeader({ manga, readTarget, progress, refreshing, onRefresh
         >
           {cover.src && (
             <img
+              crossOrigin={crossOriginOf(cover.src)}
               src={cover.src}
               onError={cover.onError}
               alt={`Portada de ${manga.title}`}

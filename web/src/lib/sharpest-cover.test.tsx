@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSharpestCover } from './sharpest-cover';
+import { sharpCoverOf, useSharpestCover } from './sharpest-cover';
 
 const WIDTHS: Record<string, number> = { '/source.jpg': 300, '/big-source.jpg': 900, '/anilist.jpg': 600 };
 
@@ -76,5 +76,27 @@ describe('useSharpestCover', () => {
     act(() => result.current.onError());
     expect(result.current.src).toBe('/source.jpg');
     expect(storedCovers().map(([id]) => id)).not.toContain(4);
+  });
+});
+
+describe('sharpCoverOf', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal('Image', FakeImage);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('takes the own cover, else the remembered sharp one, else the thumbnail', async () => {
+    const manga = { id: 6, thumbnailUrl: '/source.jpg', meta: [] };
+    expect(sharpCoverOf(manga)).toBe('/source.jpg');
+    renderCover(6, '/source.jpg', '/anilist.jpg');
+    await decided();
+    expect(sharpCoverOf(manga)).toBe('/anilist.jpg');
+    const own = '0b8f6a52-3c1e-4d0a-9f57-2a4c8e1b7d90';
+    expect(sharpCoverOf({ ...manga, meta: [{ key: 'lector.cover', value: own }] })).toBe(`/api/clips/covers/${own}`);
+    expect(sharpCoverOf({ id: 7, thumbnailUrl: null, meta: [] })).toBeNull();
   });
 });

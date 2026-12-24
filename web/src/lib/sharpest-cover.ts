@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ownCover } from './own-cover';
+import { crossOriginOf } from './cross-origin';
+import { coverOf, ownCover } from './own-cover';
 
 const STORAGE_KEY = 'lector.sharp-covers';
 const MAX_STORED = 400;
@@ -33,8 +34,18 @@ export function forgetSharpestCovers(): void {
   localStorage.removeItem(STORAGE_KEY);
 }
 
+/** The cover to show of a manga without measuring anything: what earlier visits learnt. */
+export function sharpCoverOf(manga: {
+  id: number;
+  thumbnailUrl?: string | null;
+  meta: readonly { key: string; value: string }[];
+}): string | null {
+  return ownCover(manga.meta) ?? stored().get(manga.id) ?? coverOf(manga);
+}
+
 async function widthOf(url: string): Promise<number> {
   const image = new Image();
+  image.crossOrigin = crossOriginOf(url) ?? null;
   image.src = url;
   await image.decode().catch(() => undefined);
   return image.naturalWidth;

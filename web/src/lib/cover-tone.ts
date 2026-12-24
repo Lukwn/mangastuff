@@ -81,7 +81,7 @@ export function paperOf(tone: string): string {
 export interface Print {
   /** Colour the cover is printed over. */
   paper: string;
-  /** CSS brightness of the cover, so that a dark one does not print as a black block. */
+  /** Factor on the lightness of the cover, so that a dark one does not print as a black block. */
   exposure: number;
 }
 
@@ -94,7 +94,7 @@ export function printOf(pixels: ArrayLike<number>): Print {
     count += 1;
   }
   const mean = count > 0 ? sum / count : 0;
-  const exposure = Math.min(2.6, Math.max(1.2, 0.75 / Math.max(mean, 0.001)));
+  const exposure = Math.min(1.6, Math.max(1, 0.6 / Math.max(mean, 0.001)));
   return { paper: paperOf(pickTone(pixels)), exposure: Math.round(exposure * 100) / 100 };
 }
 

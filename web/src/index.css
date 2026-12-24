@@ -99,7 +99,7 @@
   /* Page margin, shared by the layout and by whatever bleeds through it. */
   --gutter: 1.125rem;
   /* Left over on very wide screens. */
-  --slack: max(0px, (100vw - 112rem) / 2);
+  --slack: max(0px, (100vw - 160rem) / 2);
   --edge-start: calc(var(--slack) + var(--gutter));
   --edge-end: calc(var(--slack) + var(--gutter));
   /* Where pages start, and where what sticks to the top stops: right under the bar. */

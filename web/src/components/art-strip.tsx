@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { crossOriginOf } from '../lib/cross-origin';
 import { OneInk } from './one-ink';
 import { usePageArt } from './page-art';
 
@@ -11,7 +12,7 @@ const BAR_HEIGHT = 68;
  * so that the content does not show through beside it.
  */
 export function ArtStrip({ cover, className }: { cover: string; className: string }) {
-  const { setOverArt } = usePageArt();
+  const { setOverArt, onCoverError } = usePageArt();
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -36,8 +37,10 @@ export function ArtStrip({ cover, className }: { cover: string; className: strin
       <OneInk cover={cover} className="absolute inset-y-0 left-0 w-full sm:w-[56vw]" />
       {/* After the ink, to cover where they overlap by the width of the scrollbar. */}
       <img
+        crossOrigin={crossOriginOf(cover)}
         src={cover}
         alt=""
+        onError={onCoverError}
         className="absolute inset-y-0 right-0 h-full w-[44vw] bg-raised object-cover object-[50%_24%] max-sm:hidden"
       />
     </div>

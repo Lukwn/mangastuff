@@ -18,7 +18,7 @@ export function BackLink({ to, children }: { to: string; children: string }) {
 }
 
 /** Shared by the strip and what holds its room while the library loads. */
-const STRIP = 'max-sm:hidden h-[clamp(14rem,34svh,19rem)]';
+const STRIP = 'max-sm:hidden h-[clamp(14rem,34svh,24rem)]';
 
 /** Title of a page, with what can be done in it. From `sm` up it is cut out of a strip of art. */
 export function PageHeader({

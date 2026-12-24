@@ -74,14 +74,14 @@ const timestamp = (value: string | null | undefined) => (value ? Number(value) :
 export const lastReadAt = (manga: LibraryManga) => timestamp(manga.lastReadChapter?.lastReadAt);
 
 /**
- * Cover that dresses the pages without an illustration of their own: of the manga read last or, with
- * nothing read, of the one added last.
+ * Whose cover dresses the pages without an illustration of their own: the manga read last or, with
+ * nothing read, the one added last.
  */
-export function pageCover(mangas: readonly LibraryManga[] = []): string | null {
+export function coverManga(mangas: readonly LibraryManga[] = []): LibraryManga | null {
   const [first] = mangas
     .filter((manga) => coverOf(manga) !== null)
     .sort((a, b) => lastReadAt(b) - lastReadAt(a) || timestamp(b.inLibraryAt) - timestamp(a.inLibraryAt));
-  return first ? coverOf(first) : null;
+  return first ?? null;
 }
 
 const SORT_KEYS: Record<LibrarySortBy, (manga: LibraryManga) => number | string> = {
