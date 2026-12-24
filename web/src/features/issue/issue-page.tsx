@@ -10,7 +10,7 @@ import { IssueCover } from './issue-cover';
 import { IssueEdge } from './issue-edge';
 import { count, numberRange, pagesOf } from './issue-format';
 import { useEscape } from './issue-nav';
-import { type LibraryIssue, patchIssueChapter, useIssue, useOpenIssue } from './issue-queries';
+import { type LibraryIssue, keepGathering, patchIssueChapter, useIssue, useOpenIssue } from './issue-queries';
 import { seriesLeft } from './weekly-issue';
 
 /** The front page and the contents: `/numero`. */
@@ -19,7 +19,13 @@ export function IssuePage() {
   const location = useLocation();
   const { status, issue, isPending, isError, settled, refetch } = useIssue();
   const open = useOpenIssue();
+  const queryClient = useQueryClient();
   usePageScroll();
+
+  const shown = status !== null;
+  useEffect(() => {
+    if (shown) keepGathering(queryClient);
+  }, [shown, queryClient]);
 
   const written = useRef(false);
   useEffect(() => {

@@ -1,19 +1,12 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   type MangaDetailFragment,
   SetMangaMetasDocument,
-  SetUserUpdateSettingsDocument,
-  UserUpdateSettingsDocument,
 } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
+import { searchSeriesWithUnread } from '../library/update-exclusions';
 import { BATCH_META } from './chapter-batch';
-
-export const updateSettingsQueryOptions = () =>
-  queryOptions({
-    queryKey: queryKeys.updateSettings,
-    queryFn: async ({ signal }) => (await execute(UserUpdateSettingsDocument, undefined, { signal })).userSettings,
-  });
 
 export function useSetBatch(mangaId: number) {
   const queryClient = useQueryClient();
@@ -21,13 +14,7 @@ export function useSetBatch(mangaId: number) {
     mutationFn: async (size: number) => {
       if (size > 0) {
         // Suwayomi skips series with something unread or not started: they would never gather.
-        const current = await queryClient.fetchQuery({ ...updateSettingsQueryOptions(), staleTime: 0 });
-        if (current.excludeUnreadChapters || current.excludeNotStarted) {
-          const { setUserSettings } = await execute(SetUserUpdateSettingsDocument, {
-            userSettings: { excludeUnreadChapters: false, excludeNotStarted: false },
-          });
-          queryClient.setQueryData(queryKeys.updateSettings, setUserSettings.userSettings);
-        }
+        await searchSeriesWithUnread(queryClient, { notStarted: true });
       }
       const metas = [{ key: BATCH_META, value: size > 0 ? String(size) : '' }];
       await execute(SetMangaMetasDocument, { items: [{ mangaIds: [mangaId], metas }] });

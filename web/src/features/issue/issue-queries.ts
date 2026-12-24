@@ -11,6 +11,7 @@ import { execute } from '../../lib/graphql-client';
 import { queryKeys } from '../../lib/query-keys';
 import { libraryMangasQueryOptions } from '../library/library-queries';
 import type { LibraryManga } from '../library/library-utils';
+import { searchSeriesWithUnread } from '../library/update-exclusions';
 import { applyPending, pendingEntry } from '../reader/pending-progress';
 import {
   ISSUE_META,
@@ -52,6 +53,26 @@ const issueChaptersQueryOptions = (filter: ChapterFilterInput) =>
 const openedFilter = (record: IssueRecord): ChapterFilterInput => ({
   id: { in: record.series.flatMap((series) => series.chapters) },
 });
+
+/**
+ * A series skipped one week keeps something unread, and Suwayomi would stop looking for its
+ * chapters: it would never gather for another issue. Done once per account and page.
+ */
+export function keepGathering(queryClient: QueryClient) {
+  void queryClient
+    .fetchQuery({
+      queryKey: queryKeys.issueSearch,
+      queryFn: async () => {
+        await searchSeriesWithUnread(queryClient);
+        return true;
+      },
+      // A failure leaves no data, so the next opening tries again.
+      staleTime: Infinity,
+      gcTime: Infinity,
+      retry: false,
+    })
+    .catch((error: unknown) => console.warn('Failed to change the update settings', error));
+}
 
 /** Changes chapters in what is cached of the issue. */
 export function patchIssueChapter(queryClient: QueryClient, chapterId: number, patch: Partial<IssueChapterItem>) {

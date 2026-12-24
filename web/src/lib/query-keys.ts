@@ -11,6 +11,8 @@ export const queryKeys = {
   issueChaptersRoot: ['libraryMangas', 'issue'] as const,
   /** The last issue of «El número de la semana» that was opened. */
   issueRecord: ['issueRecord'] as const,
+  /** Done once an issue has had the server look in series with something unread. */
+  issueSearch: ['issueSearch'] as const,
   libraryUpdateStatus: ['libraryUpdateStatus'] as const,
   downloadStatus: ['downloadStatus'] as const,
   /** Which series the server skips when updating. */

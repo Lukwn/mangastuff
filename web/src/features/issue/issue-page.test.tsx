@@ -9,6 +9,8 @@ import {
   IssueChaptersDocument,
   LibraryMangasDocument,
   SetGlobalMetaDocument,
+  SetUserUpdateSettingsDocument,
+  UserUpdateSettingsDocument,
 } from '../../graphql/generated/graphql';
 import { execute } from '../../lib/graphql-client';
 import { ClosingPage } from './closing-page';
@@ -21,8 +23,11 @@ vi.mock('../../lib/graphql-client', () => ({ execute: vi.fn() }));
 const mangas = [libraryManga(1, 'First'), libraryManga(2, 'Second')];
 let chapters = [issueChapter(101, 1, 11), issueChapter(201, 2, 21)];
 let record: string | undefined;
+let excluded = false;
+let lockedSettings = false;
 
-const writes = () => vi.mocked(execute).mock.calls.filter(([document]) => (document as unknown) === SetGlobalMetaDocument);
+const callsOf = (wanted: unknown) => vi.mocked(execute).mock.calls.filter(([document]) => (document as unknown) === wanted);
+const writes = () => callsOf(SetGlobalMetaDocument);
 
 function Reader() {
   const { pathname, state } = useLocation();
@@ -58,6 +63,8 @@ function renderAt(path: string) {
 beforeEach(() => {
   chapters = [issueChapter(101, 1, 11), issueChapter(201, 2, 21)];
   record = undefined;
+  excluded = false;
+  lockedSettings = false;
   vi.mocked(execute).mockReset();
   vi.mocked(execute).mockImplementation(async (document) => {
     if ((document as unknown) === LibraryMangasDocument) return { mangas: { nodes: mangas } } as never;
@@ -65,6 +72,12 @@ beforeEach(() => {
     if ((document as unknown) === FetchChapterPagesDocument) return { fetchChapterPages: { pages: ['/1'] } } as never;
     if ((document as unknown) === GlobalMetasDocument) {
       return { metas: { nodes: record ? [{ key: 'lector.issue', value: record }] : [] } } as never;
+    }
+    const userSettings = { excludeUnreadChapters: excluded, excludeNotStarted: true };
+    if ((document as unknown) === UserUpdateSettingsDocument) return { userSettings } as never;
+    if ((document as unknown) === SetUserUpdateSettingsDocument) {
+      if (lockedSettings) throw new Error('locked');
+      return { setUserSettings: { userSettings: { ...userSettings, excludeUnreadChapters: false } } } as never;
     }
     return {} as never;
   });
@@ -100,9 +113,42 @@ describe('IssuePage', () => {
 
   it('says when there is no issue', async () => {
     chapters = [];
+    excluded = true;
     renderAt('/numero');
     expect(await screen.findByText('Todavía no hay número')).toBeTruthy();
     expect(writes()).toHaveLength(0);
+    expect(callsOf(UserUpdateSettingsDocument)).toHaveLength(0);
+  });
+
+  it('has the server look in series with something unread, once', async () => {
+    excluded = true;
+    const router = renderAt('/numero');
+    await waitFor(() => expect(callsOf(SetUserUpdateSettingsDocument)).toHaveLength(1));
+    expect(callsOf(SetUserUpdateSettingsDocument)[0]![1]).toEqual({ userSettings: { excludeUnreadChapters: false } });
+    await router.navigate('/');
+    await screen.findByText('home');
+    await router.navigate('/numero');
+    await screen.findByRole('link', { name: 'Empezar' });
+    expect(callsOf(UserUpdateSettingsDocument)).toHaveLength(1);
+    expect(callsOf(SetUserUpdateSettingsDocument)).toHaveLength(1);
+  });
+
+  it('does the same for an issue already opened, and leaves the setting that is off', async () => {
+    record = savedRecord([{ manga: 1, chapters: [101] }]);
+    renderAt('/numero');
+    await waitFor(() => expect(callsOf(UserUpdateSettingsDocument)).toHaveLength(1));
+    expect(callsOf(SetUserUpdateSettingsDocument)).toHaveLength(0);
+  });
+
+  it('shows the issue if the setting cannot be changed', async () => {
+    excluded = true;
+    lockedSettings = true;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderAt('/numero');
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(screen.getByRole('link', { name: 'Empezar' })).toBeTruthy();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    warn.mockRestore();
   });
 });
 

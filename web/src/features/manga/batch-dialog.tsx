@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Dialog } from '../../components/dialog';
 import { ErrorText } from '../../components/feedback';
 import { buttonClass } from '../../components/styles';
+import { updateSettingsQueryOptions } from '../library/update-exclusions';
 import { BATCH_SIZES } from './chapter-batch';
-import { updateSettingsQueryOptions, useSetBatch } from './use-set-batch';
+import { useSetBatch } from './use-set-batch';
 
 interface BatchDialogProps {
   mangaId: number;
