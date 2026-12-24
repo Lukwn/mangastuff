@@ -256,15 +256,20 @@ export function ReaderSession({
     void navigate(onwards, { replace: true, state: issue?.state });
   };
   const backToIssue = useBackToIssue(issue?.state.over === true);
+  // Going past the end panel: out of the chapters of this manga, or on to the next one.
+  const onFinish = onwards ? goOn : finished ? () => void openEnding() : undefined;
+  const onPastEnd = () => {
+    if (adjacent.next) goToChapter(adjacent.next);
+  };
 
   // Cascade reads top to bottom: only paged modes follow the reading direction.
   const rtl = paged && settings.direction === 'rtl';
   const viewRef = useRef<ReaderViewHandle>(null);
   useReaderKeyboard({
-    left: () => viewRef.current?.step(sideToDelta('left', rtl)),
-    right: () => viewRef.current?.step(sideToDelta('right', rtl)),
-    next: () => viewRef.current?.step(1, { scrollFirst: true }),
-    previous: () => viewRef.current?.step(-1, { scrollFirst: true }),
+    left: (held) => viewRef.current?.step(sideToDelta('left', rtl), { held }),
+    right: (held) => viewRef.current?.step(sideToDelta('right', rtl), { held }),
+    next: (held) => viewRef.current?.step(1, { scrollFirst: true, held }),
+    previous: (held) => viewRef.current?.step(-1, { scrollFirst: true, held }),
     first: () => viewRef.current?.goToPage(0),
     last: () => viewRef.current?.goToPage(pages.length - 1),
     toggleFullscreen,
@@ -365,10 +370,8 @@ export function ReaderSession({
           extraPreloadUrls={extraPreloadUrls}
           onPageChange={handlePageChange}
           onToggleChrome={toggleChrome}
-          onPastEnd={() => {
-            if (adjacent.next) goToChapter(adjacent.next);
-          }}
-          onFinish={onwards ? goOn : finished ? () => void openEnding() : undefined}
+          onPastEnd={onPastEnd}
+          onFinish={onFinish}
           onBeforeStart={() => {
             if (adjacent.previous) goToChapter(adjacent.previous, true);
           }}
@@ -384,6 +387,7 @@ export function ReaderSession({
           extraPreloadUrls={extraPreloadUrls}
           onPageChange={handlePageChange}
           onToggleChrome={toggleChrome}
+          onPastEnd={() => (onFinish ?? onPastEnd)()}
           footer={endPanel}
         />
       )}

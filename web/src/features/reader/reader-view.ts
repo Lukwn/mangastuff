@@ -7,6 +7,8 @@ export interface StepOptions {
    * Arrow keys and taps turn straight away.
    */
   scrollFirst?: boolean;
+  /** A key kept down: it does not run through the chapters. */
+  held?: boolean;
 }
 
 /**

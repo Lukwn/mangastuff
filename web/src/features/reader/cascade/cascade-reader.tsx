@@ -12,7 +12,7 @@ import {
 } from 'react';
 import type { ImageSize } from '../image-preloader';
 import { type CascadeWidthMode, useCascadeMaxWidthCss, useReaderSettings } from '../reader-settings';
-import type { ReaderViewHandle } from '../reader-view';
+import type { ReaderViewHandle, StepDelta } from '../reader-view';
 import { scrollByScreen } from '../scroll';
 import { isControlTarget, resolveTapZone } from '../tap-zones';
 import { usePreloadedImages } from '../use-preloaded-images';
@@ -24,6 +24,8 @@ const PRELOAD_CONCURRENCY = 3;
 /** The page crossing this viewport line (from the top) is the current page. */
 const CURRENT_PAGE_LINE = 0.45;
 const ANCHOR_TOLERANCE_PX = 1;
+/** Zoomed or fractional screens stop short of the exact bottom. */
+const BOTTOM_TOLERANCE_PX = 2;
 
 /** What is at the current page line: a page (or the footer) and how far into it. */
 interface Anchor {
@@ -42,6 +44,8 @@ interface CascadeReaderProps {
   extraPreloadUrls: readonly string[];
   onPageChange: (index: number) => void;
   onToggleChrome: () => void;
+  /** Going forward with nothing left to scroll: a tap or a key, never the scroll itself. */
+  onPastEnd: () => void;
   /** Rendered after the last page (end-of-chapter panel). */
   footer: ReactNode;
 }
@@ -58,6 +62,7 @@ export function CascadeReader({
   extraPreloadUrls,
   onPageChange,
   onToggleChrome,
+  onPastEnd,
   footer,
 }: CascadeReaderProps) {
   const maxWidth = useCascadeMaxWidthCss(widthMode);
@@ -248,16 +253,25 @@ export function CascadeReader({
     onPageChangeRef.current(currentPage);
   }, [currentPage]);
 
+  const step = (delta: StepDelta, held = false) => {
+    const left = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+    if (delta > 0 && left <= BOTTOM_TOLERANCE_PX) {
+      if (!held) onPastEnd();
+      return;
+    }
+    scrollByScreen(delta, pageTransitions);
+  };
+
+  // No dependencies: `step` calls what the last render was given.
   useImperativeHandle(
     ref,
     () => ({
-      step: (delta) => scrollByScreen(delta, pageTransitions),
+      step: (delta, options) => step(delta, options?.held),
       goToPage: (index) => {
         const target = pageRefs.current[Math.min(Math.max(index, 0), pages.length - 1)];
         target?.scrollIntoView({ block: 'start' });
       },
     }),
-    [pages.length, pageTransitions],
   );
 
   // Tap zones (thirds): sides scroll a screen back / forward, middle = controls.
@@ -265,7 +279,7 @@ export function CascadeReader({
     if (isControlTarget(event.target)) return;
     const action = resolveTapZone(event.clientX, window.innerWidth, tapZones, false);
     if (action === 'menu') onToggleChrome();
-    else scrollByScreen(action === 'next' ? 1 : -1, pageTransitions);
+    else step(action === 'next' ? 1 : -1);
   };
 
   return (

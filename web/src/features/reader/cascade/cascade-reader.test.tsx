@@ -1,5 +1,7 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReaderViewHandle } from '../reader-view';
 import { CascadeReader } from './cascade-reader';
 
 vi.mock('../use-preloaded-images', () => ({ usePreloadedImages: () => ({ status: new Map(), retry: vi.fn() }) }));
@@ -48,6 +50,7 @@ describe('CascadeReader', () => {
         extraPreloadUrls={[]}
         onPageChange={() => {}}
         onToggleChrome={() => {}}
+        onPastEnd={() => {}}
         footer={null}
       />,
     );
@@ -68,5 +71,48 @@ describe('CascadeReader', () => {
     });
     // The same quarter of the third page, at the new line (405 px).
     expect(scrollY).toBe(2 * 1600 + 400 - 405);
+  });
+
+  it('goes past the end from the bottom with a step or a tap, not with a held key', () => {
+    let scrollY = 0;
+    const scrollBy = vi.fn();
+    const onPastEnd = vi.fn();
+    vi.stubGlobal('scrollTo', vi.fn());
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.stubGlobal('innerHeight', 1000);
+    vi.stubGlobal('innerWidth', 900);
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY);
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(3000);
+
+    const ref = createRef<ReaderViewHandle>();
+    const { getByText } = render(
+      <CascadeReader
+        ref={ref}
+        pages={['/1']}
+        widthMode="fit-width"
+        initialPage={0}
+        extraPreloadUrls={[]}
+        onPageChange={() => {}}
+        onToggleChrome={() => {}}
+        onPastEnd={onPastEnd}
+        footer={<p>Fin</p>}
+      />,
+    );
+    // The right side goes forward.
+    const tapNext = () => fireEvent.click(getByText('Fin'), { clientX: 850 });
+
+    act(() => ref.current?.step(1));
+    tapNext();
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+    expect(onPastEnd).not.toHaveBeenCalled();
+
+    // A fraction of a pixel short still counts.
+    scrollY = 1998.5;
+    act(() => ref.current?.step(1, { held: true }));
+    expect(onPastEnd).not.toHaveBeenCalled();
+    act(() => ref.current?.step(1));
+    tapNext();
+    expect(onPastEnd).toHaveBeenCalledTimes(2);
+    expect(scrollBy).toHaveBeenCalledTimes(2);
   });
 });

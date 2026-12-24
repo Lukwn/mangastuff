@@ -33,6 +33,13 @@ describe('useReaderKeyboard', () => {
     expect(handlers.cast).toHaveBeenCalledOnce();
   });
 
+  it('says when a key is being held', () => {
+    render(<Reader dialog={false} />);
+    fireEvent.keyDown(window, { key: ' ' });
+    fireEvent.keyDown(window, { key: ' ', repeat: true });
+    expect(handlers.next.mock.calls).toEqual([[false], [true]]);
+  });
+
   it('does nothing while a dialog is open', () => {
     render(<Reader dialog />);
     for (const key of ['Escape', 'ArrowRight', ' ', 'p']) fireEvent.keyDown(window, { key });

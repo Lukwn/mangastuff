@@ -2,11 +2,11 @@ import { useEffect, useRef } from 'react';
 
 interface ReaderKeyboardHandlers {
   /** Physical sides: the session maps them to reading order per direction. */
-  left: () => void;
-  right: () => void;
+  left: (held: boolean) => void;
+  right: (held: boolean) => void;
   /** Reading order, regardless of direction. */
-  next: () => void;
-  previous: () => void;
+  next: (held: boolean) => void;
+  previous: (held: boolean) => void;
   first: () => void;
   last: () => void;
   toggleFullscreen: () => void;
@@ -48,22 +48,22 @@ export function useReaderKeyboard(handlers: ReaderKeyboardHandlers) {
         case 'ArrowRight':
         case 'd':
         case 'D':
-          handlers.right();
+          handlers.right(event.repeat);
           break;
         case 'ArrowLeft':
         case 'a':
         case 'A':
-          handlers.left();
+          handlers.left(event.repeat);
           break;
         case 'PageDown':
-          handlers.next();
+          handlers.next(event.repeat);
           break;
         case 'PageUp':
-          handlers.previous();
+          handlers.previous(event.repeat);
           break;
         case ' ':
-          if (event.shiftKey) handlers.previous();
-          else handlers.next();
+          if (event.shiftKey) handlers.previous(event.repeat);
+          else handlers.next(event.repeat);
           break;
         case 'Home':
           handlers.first();
