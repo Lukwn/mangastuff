@@ -50,30 +50,43 @@ function luminance(colour: Rgb): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-const standsOut = (colour: Rgb) => (luminance(colour) + 0.05) / (luminance(GROUND) + 0.05) >= MIN_CONTRAST;
+const standsOut = (colour: Rgb, minContrast: number) =>
+  (luminance(colour) + 0.05) / (luminance(GROUND) + 0.05) >= minContrast;
 
 /** The colour at the smallest `amount`, from 0 to 1, that already stands out. */
-function leastAmount(colour: (amount: number) => Rgb): Rgb {
+function leastAmount(colour: (amount: number) => Rgb, minContrast: number): Rgb {
   let low = 0;
   let high = 1;
   for (let step = 0; step < 16; step += 1) {
     const middle = (low + high) / 2;
-    if (standsOut(colour(middle))) high = middle;
+    if (standsOut(colour(middle), minContrast)) high = middle;
     else low = middle;
   }
   return colour(high);
 }
 
+/** Channels of `rgb(r g b)` or `#rrggbb`. */
+function channelsOf(tone: string): number[] {
+  const hex = /^#([0-9a-f]{6})$/i.exec(tone)?.[1];
+  if (hex) return [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  return (tone.match(/\d+/g) ?? []).map(Number);
+}
+
 /** Same hue as the tone, but light enough for black ink to stand out from it. */
-export function paperOf(tone: string): string {
-  const [r = 0, g = 0, b = 0] = (tone.match(/\d+/g) ?? []).map(Number);
+export function paperOf(tone: string, minContrast = MIN_CONTRAST): string {
+  const [r = 0, g = 0, b = 0] = channelsOf(tone);
   let paper: Rgb = [r, g, b];
-  if (!standsOut(paper)) {
+  if (!standsOut(paper, minContrast)) {
     const most = 255 / Math.max(r, g, b, 1);
     const scaled = (amount: number) => paper.map((channel) => Math.round(channel * (1 + (most - 1) * amount))) as Rgb;
     const brightest = scaled(1);
-    if (standsOut(brightest)) paper = leastAmount(scaled);
-    else paper = leastAmount((amount) => brightest.map((channel) => Math.round(channel + (255 - channel) * amount)) as Rgb);
+    if (standsOut(brightest, minContrast)) paper = leastAmount(scaled, minContrast);
+    else {
+      paper = leastAmount(
+        (amount) => brightest.map((channel) => Math.round(channel + (255 - channel) * amount)) as Rgb,
+        minContrast,
+      );
+    }
   }
   return `rgb(${paper.join(' ')})`;
 }

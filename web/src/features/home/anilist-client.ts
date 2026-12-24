@@ -40,13 +40,15 @@ export interface DiscoverMedia {
   } | null;
   siteUrl: string | null;
   description: string | null;
+  /** Missing in what was saved before it was asked for. */
+  volumes?: number | null;
+  /** Only asked for where the author is shown. */
+  staff?: { edges?: StaffEdge[] } | null;
 }
 
 export interface DiscoverHomeData {
   trending: DiscoverMedia[];
   newReleases: DiscoverMedia[];
-  popularReleasing: DiscoverMedia[];
-  topRated: DiscoverMedia[];
   recommended: DiscoverMedia[];
 }
 
@@ -115,12 +117,27 @@ const MEDIA_FIELDS = `
   format
   genres
   chapters
+  volumes
   startDate {
     year
     month
   }
   siteUrl
   description(asHtml: false)
+`;
+
+const AUTHOR_FIELDS = `
+  staff(sort: [RELEVANCE, ID], perPage: 4) {
+    edges {
+      role
+      node {
+        id
+        name {
+          full
+        }
+      }
+    }
+  }
 `;
 
 const DISCOVER_HOME_QUERY = `
@@ -130,7 +147,7 @@ query DiscoverHome(
   $hasGenres: Boolean!
   $minStartDate: FuzzyDateInt
 ) {
-  trending: Page(page: 1, perPage: 16) {
+  trending: Page(page: 1, perPage: 30) {
     media(
       type: MANGA
       format_in: [MANGA, ONE_SHOT]
@@ -141,7 +158,7 @@ query DiscoverHome(
       ${MEDIA_FIELDS}
     }
   }
-  newReleases: Page(page: 1, perPage: 16) {
+  newReleases: Page(page: 1, perPage: 30) {
     media(
       type: MANGA
       format_in: [MANGA, ONE_SHOT]
@@ -150,29 +167,6 @@ query DiscoverHome(
       status_in: [RELEASING, FINISHED]
       startDate_greater: $minStartDate
       sort: [POPULARITY_DESC]
-    ) {
-      ${MEDIA_FIELDS}
-    }
-  }
-  popularReleasing: Page(page: 1, perPage: 16) {
-    media(
-      type: MANGA
-      format_in: [MANGA, ONE_SHOT]
-      countryOfOrigin: $country
-      isAdult: false
-      status: RELEASING
-      sort: [POPULARITY_DESC]
-    ) {
-      ${MEDIA_FIELDS}
-    }
-  }
-  topRated: Page(page: 1, perPage: 16) {
-    media(
-      type: MANGA
-      format_in: [MANGA, ONE_SHOT]
-      countryOfOrigin: $country
-      isAdult: false
-      sort: [SCORE_DESC, POPULARITY_DESC]
     ) {
       ${MEDIA_FIELDS}
     }
@@ -187,6 +181,7 @@ query DiscoverHome(
       sort: [SCORE_DESC, POPULARITY_DESC]
     ) {
       ${MEDIA_FIELDS}
+      ${AUTHOR_FIELDS}
     }
   }
 }
@@ -222,16 +217,12 @@ export async function fetchDiscoverHome({
   const data = await anilistRequest<{
     trending?: AniListPage;
     newReleases?: AniListPage;
-    popularReleasing?: AniListPage;
-    topRated?: AniListPage;
     recommended?: AniListPage;
   }>(DISCOVER_HOME_QUERY, variables, signal);
 
   return {
     trending: data.trending?.media ?? [],
     newReleases: data.newReleases?.media ?? [],
-    popularReleasing: data.popularReleasing?.media ?? [],
-    topRated: data.topRated?.media ?? [],
     recommended: data.recommended?.media ?? [],
   };
 }
@@ -509,6 +500,7 @@ query MediaById($ids: [Int]) {
   page: Page(page: 1, perPage: 50) {
     media(id_in: $ids, type: MANGA, isAdult: false) {
       ${MEDIA_FIELDS}
+      ${AUTHOR_FIELDS}
     }
   }
 }

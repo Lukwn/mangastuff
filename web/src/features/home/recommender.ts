@@ -171,6 +171,8 @@ export interface RecommendedItem {
 
 export interface BecauseShelf {
   title: string;
+  /** AniList id of the seed. */
+  mediaId: number;
   items: DiscoverMedia[];
 }
 
@@ -179,10 +181,10 @@ export interface PersonalShelves {
   because: BecauseShelf[];
 }
 
-const FOR_YOU_SIZE = 16;
+const FOR_YOU_SIZE = 7;
 const BECAUSE_SHELVES = 2;
-const BECAUSE_SIZE = 12;
-const MIN_BECAUSE_SIZE = 4;
+const BECAUSE_SIZE = 6;
+const MIN_BECAUSE_SIZE = 3;
 
 /**
  * "For you" plus one shelf per main seed, without repeating a manga between shelves.
@@ -210,7 +212,7 @@ export function buildShelves(
       .map((item) => item.media);
     if (items.length < MIN_BECAUSE_SIZE) continue;
     for (const item of items) used.add(item.id);
-    because.push({ title: seed.title, items });
+    because.push({ title: seed.title, mediaId: seed.mediaId, items });
   }
   return { forYou, because };
 }

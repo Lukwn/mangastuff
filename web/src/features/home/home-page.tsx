@@ -1,22 +1,27 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { FilterChip, Segmented } from '../../components/controls';
-import { CoverGridSkeleton, EmptyState, ErrorBanner, LoadMore, ShelfSkeleton } from '../../components/feedback';
+import { EmptyState, ErrorBanner } from '../../components/feedback';
 import { Icon } from '../../components/icon';
-import { InkTitle } from '../../components/ink-title';
-import { COVER_GRID, buttonClass, chipClass } from '../../components/styles';
+import { buttonClass, chipClass } from '../../components/styles';
 import { MonthPage } from '../history/month-page';
 import { useIssue } from '../issue/issue-queries';
 import { categoriesQueryOptions, libraryMangasQueryOptions } from '../library/library-queries';
-import { type LibraryManga, buildTabs } from '../library/library-utils';
+import { buildTabs } from '../library/library-utils';
 import type { DiscoverMedia, DiscoverOrigin, DiscoverSort, DiscoverStatus } from './anilist-client';
 import { BookShelf } from './book-shelf';
 import { ContinueHero, ContinueHeroSkeleton } from './continue-hero';
+import { DiscoverBecause } from './discover-because';
+import { DiscoverCatalog } from './discover-catalog';
+import { DiscoverGrid } from './discover-grid';
+import { genresLabel, layoutDiscover } from './discover-layout';
+import { DiscoverLead, DiscoverLeadSkeleton } from './discover-lead';
+import { DiscoverLinks, type DiscoverTarget } from './discover-links';
+import { DiscoverPopular } from './discover-popular';
 import { DiscoverPreviewDialog } from './discover-preview-dialog';
-import { DiscoverCard, DiscoverShelf } from './discover-shelf';
 import { HiddenMediaDialog } from './hidden-media-dialog';
-import { discoverBrowseQueryOptions, discoverHomeQueryOptions } from './home-queries';
+import { discoverHomeQueryOptions } from './home-queries';
 import { useHomeSettings } from './home-settings';
 import { News } from './news';
 import { useHiddenMedia, usePersonalShelves } from './recommendation-queries';
@@ -25,14 +30,10 @@ import {
   DISCOVER_GENRES,
   DISCOVER_TAGS,
   buildLibraryIndex,
-  cleanDescription,
   continueReadingMangas,
   findInLibrary,
   genreLabel,
-  originLabel,
-  preferredTitle,
   recentLibraryUpdates,
-  searchTitles,
   topLibraryGenres,
 } from './home-utils';
 import { useCan } from '../../lib/permissions';
@@ -48,13 +49,6 @@ const STATUS_OPTIONS: { value: DiscoverStatus; label: string }[] = [
   { value: 'ALL', label: 'Cualquier estado' },
   { value: 'RELEASING', label: 'En emisión' },
   { value: 'FINISHED', label: 'Finalizado' },
-];
-
-const SORT_OPTIONS: { value: DiscoverSort; label: string }[] = [
-  { value: 'TRENDING', label: 'En tendencia' },
-  { value: 'NEW', label: 'Nuevos estrenos' },
-  { value: 'POPULAR', label: 'Populares' },
-  { value: 'SCORE', label: 'Mejor valorados' },
 ];
 
 const NOTHING_HIDDEN: ReadonlyMap<number, string> = new Map();
@@ -111,35 +105,51 @@ export function HomePage() {
     origin,
     enabled: !catalogMode,
   });
-  const forYou = personal.shelves.forYou;
-  const forYouMedia = useMemo(() => forYou.map((item) => item.media), [forYou]);
-  const reasons = useMemo(
-    () => new Map(forYou.map((item) => [item.media.id, reasonLabel(item.reasons)])),
-    [forYou],
+  // Both at once, so that nothing moves once it is on screen.
+  const pending = discover.isPending || hidden === undefined || personal.isPending;
+  const layout = useMemo(() => {
+    const { forYou, because } = personal.shelves;
+    return layoutDiscover({
+      forYou:
+        forYou.length >= MIN_FOR_YOU
+          ? forYou
+          : (discover.data?.recommended ?? []).map((media) => ({ media, reasons: [] })),
+      because,
+      trending: discover.data?.trending ?? [],
+      newReleases: discover.data?.newReleases ?? [],
+      isKnown: (media) => Boolean(hidden?.has(media.id) || findInLibrary(media, libraryIndex)),
+    });
+  }, [personal.shelves, discover.data, hidden, libraryIndex]);
+  const moreReasons = useMemo(
+    () => new Map(layout.more.map((item) => [item.media.id, reasonLabel(item.reasons)])),
+    [layout.more],
   );
-
-  // Every shelf without what the user said is not interesting.
-  const shelves = useMemo(() => {
-    const visible = (items: readonly DiscoverMedia[] | undefined) =>
-      (items ?? []).filter((item) => !hidden?.has(item.id));
-    return {
-      trending: visible(discover.data?.trending),
-      newReleases: visible(discover.data?.newReleases),
-      popularReleasing: visible(discover.data?.popularReleasing),
-      topRated: visible(discover.data?.topRated),
-      byGenre: visible(discover.data?.recommended).filter((item) => !findInLibrary(item, libraryIndex)),
-    };
-  }, [discover.data, hidden, libraryIndex]);
-  const featured = shelves.trending.find((item) => item.bannerImage) ?? shelves.trending[0] ?? null;
+  const mixedOrigins = origin === 'ALL';
+  const genresNote = (media: DiscoverMedia) => genresLabel(media, 2, mixedOrigins);
 
   const toggle = (value: string) => (previous: string[]) =>
     previous.includes(value) ? previous.filter((item) => item !== value) : [...previous, value];
+
+  // What is above the section does not change, so its top can be reached before rendering.
+  const discoverRef = useRef<HTMLElement>(null);
+  const scrollToDiscover = () => {
+    discoverRef.current?.scrollIntoView();
+  };
 
   const resetDiscover = () => {
     setSelectedGenres([]);
     setSelectedTags([]);
     setStatusFilter('ALL');
     setCatalogSort(null);
+    setGenresOpen(false);
+    scrollToDiscover();
+  };
+
+  const openCatalog = ({ sort, status: state = 'ALL', genres = false }: DiscoverTarget) => {
+    setStatusFilter(state);
+    setCatalogSort(sort);
+    setGenresOpen(genres);
+    scrollToDiscover();
   };
 
   const genreCount = selectedGenres.length + selectedTags.length;
@@ -187,7 +197,11 @@ export function HomePage() {
 
       {/* Not before the library: the front page would push it down. */}
       {!mangas.isPending && (
-        <section aria-labelledby="discover-heading" className="space-y-10">
+        <section
+          ref={discoverRef}
+          aria-labelledby="discover-heading"
+          className="scroll-mt-(--page-top) space-y-10"
+        >
           <div className="space-y-5">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-6">
               <h2 id="discover-heading" className="title mr-auto text-[5rem] sm:text-[7rem]">
@@ -198,56 +212,58 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="bleed no-scrollbar flex items-center gap-2 overflow-x-auto">
-              <div role="group" aria-label="Filtrar por estado" className="flex gap-2">
-                {STATUS_OPTIONS.map((option) => (
-                  <FilterChip
-                    key={option.value}
-                    active={statusFilter === option.value}
-                    onClick={() => setStatusFilter(option.value)}
+            {catalogMode && (
+              <>
+                <div className="bleed no-scrollbar flex items-center gap-2 overflow-x-auto">
+                  <div role="group" aria-label="Filtrar por estado" className="flex gap-2">
+                    {STATUS_OPTIONS.map((option) => (
+                      <FilterChip
+                        key={option.value}
+                        active={statusFilter === option.value}
+                        onClick={() => setStatusFilter(option.value)}
+                      >
+                        {option.label}
+                      </FilterChip>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    aria-expanded={genresOpen}
+                    onClick={() => setGenresOpen((open) => !open)}
+                    className={chipClass(genreCount > 0)}
                   >
-                    {option.label}
-                  </FilterChip>
-                ))}
-              </div>
-              <button
-                type="button"
-                aria-expanded={genresOpen}
-                onClick={() => setGenresOpen((open) => !open)}
-                className={chipClass(genreCount > 0)}
-              >
-                <Icon name="tune" className="size-4" />
-                Géneros y temas
-                {genreCount > 0 && ` (${genreCount})`}
-              </button>
-              {catalogMode && (
-                <button type="button" onClick={resetDiscover} className={buttonClass('ghost', 'sm')}>
-                  Volver a carriles
-                </button>
-              )}
-            </div>
+                    <Icon name="tune" className="size-4" />
+                    Géneros y temas
+                    {genreCount > 0 && ` (${genreCount})`}
+                  </button>
+                  <button type="button" onClick={resetDiscover} className={buttonClass('ghost', 'sm')}>
+                    Volver a Descubrir
+                  </button>
+                </div>
 
-            {(genresOpen || genreCount > 0) && (
-              <div className="space-y-4 panel p-4">
-                <div role="group" aria-label="Filtrar por género" className="flex flex-wrap gap-2">
-                  {DISCOVER_GENRES.map((genre) => (
-                    <FilterChip
-                      key={genre}
-                      active={selectedGenres.includes(genre)}
-                      onClick={() => setSelectedGenres(toggle(genre))}
-                    >
-                      {genreLabel(genre)}
-                    </FilterChip>
-                  ))}
-                </div>
-                <div role="group" aria-label="Filtrar por tema" className="flex flex-wrap gap-2 border-t border-line pt-4">
-                  {DISCOVER_TAGS.map(({ tag, label }) => (
-                    <FilterChip key={tag} active={selectedTags.includes(tag)} onClick={() => setSelectedTags(toggle(tag))}>
-                      {label}
-                    </FilterChip>
-                  ))}
-                </div>
-              </div>
+                {(genresOpen || genreCount > 0) && (
+                  <div className="space-y-4 panel p-4">
+                    <div role="group" aria-label="Filtrar por género" className="flex flex-wrap gap-2">
+                      {DISCOVER_GENRES.map((genre) => (
+                        <FilterChip
+                          key={genre}
+                          active={selectedGenres.includes(genre)}
+                          onClick={() => setSelectedGenres(toggle(genre))}
+                        >
+                          {genreLabel(genre)}
+                        </FilterChip>
+                      ))}
+                    </div>
+                    <div role="group" aria-label="Filtrar por tema" className="flex flex-wrap gap-2 border-t border-line pt-4">
+                      {DISCOVER_TAGS.map(({ tag, label }) => (
+                        <FilterChip key={tag} active={selectedTags.includes(tag)} onClick={() => setSelectedTags(toggle(tag))}>
+                          {label}
+                        </FilterChip>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -261,99 +277,70 @@ export function HomePage() {
               libraryIndex={libraryIndex}
               hidden={hidden}
               onChangeSort={setCatalogSort}
-              onReset={resetDiscover}
               onSelect={setSelected}
             />
-          ) : discover.isPending ? (
-            <DiscoverSkeleton />
+          ) : pending ? (
+            <DiscoverLeadSkeleton />
           ) : discover.isError ? (
             <ErrorBanner onRetry={() => void discover.refetch()}>
               No se pudieron cargar las sugerencias: {discover.error.message}
             </ErrorBanner>
           ) : (
-            <div className="space-y-16 sm:space-y-20">
-              {featured && (
-                <FeaturedHero
-                  media={featured}
-                  libraryMatch={findInLibrary(featured, libraryIndex)}
-                  onOpenPreview={() => setSelected(featured)}
+            <div>
+              {layout.lead && (
+                <DiscoverLead
+                  key={layout.lead.media.id}
+                  media={layout.lead.media}
+                  reasons={layout.lead.reasons}
+                  genreLabels={topGenres.map(genreLabel)}
+                  mixedOrigins={mixedOrigins}
+                  onSelect={setSelected}
                 />
               )}
 
-              {forYou.length >= MIN_FOR_YOU ? (
-                <DiscoverShelf
-                  title="Para ti"
-                  subtitle="Por lo que lees últimamente"
-                  items={forYouMedia}
-                  originFilter={origin}
-                  libraryIndex={libraryIndex}
-                  noteOf={(media) => reasons.get(media.id)}
-                  onSelect={setSelected}
-                />
-              ) : (
-                !personal.isPending &&
-                topGenres.length > 0 && (
-                  <DiscoverShelf
-                    title="Para ti"
-                    subtitle={`Por los géneros de tu biblioteca: ${topGenres.map(genreLabel).join(' y ')}`}
-                    items={shelves.byGenre}
-                    originFilter={origin}
-                    libraryIndex={libraryIndex}
+              {layout.more.length > 0 && (
+                <section aria-labelledby="more-heading" className="mt-8 space-y-5 md:mt-14 md:space-y-6">
+                  <h3 id="more-heading" className="title text-[2.6rem] md:text-[clamp(2.6rem,2.9vw,4.6rem)]">
+                    Más para ti
+                  </h3>
+                  <DiscoverGrid
+                    items={layout.more.map((item) => item.media)}
+                    noteOf={(media) => moreReasons.get(media.id) || null}
                     onSelect={setSelected}
                   />
-                )
+                </section>
               )}
 
-              {personal.shelves.because.map((shelf) => (
-                <DiscoverShelf
-                  key={shelf.title}
-                  title={`Parecidos a ${shelf.title}`}
-                  lead
-                  items={shelf.items}
-                  originFilter={origin}
-                  libraryIndex={libraryIndex}
-                  onSelect={setSelected}
-                />
-              ))}
-
-              <DiscoverShelf
-                title="En tendencia"
-                items={shelves.trending}
-                originFilter={origin}
-                libraryIndex={libraryIndex}
-                onSeeAll={() => setCatalogSort('TRENDING')}
+              <DiscoverBecause
+                shelves={layout.because}
+                mangas={libraryList}
+                className="mt-16 md:mt-20 min-[106.25rem]:mt-32"
                 onSelect={setSelected}
               />
 
-              <DiscoverShelf
-                title="Nuevos estrenos"
-                items={shelves.newReleases}
-                originFilter={origin}
-                libraryIndex={libraryIndex}
-                onSeeAll={() => setCatalogSort('NEW')}
+              <DiscoverPopular
+                items={layout.popular}
+                mixedOrigins={mixedOrigins}
+                className="mt-16 md:mt-20 min-[106.25rem]:mt-32"
                 onSelect={setSelected}
+                onSeeAll={() => openCatalog({ sort: 'TRENDING' })}
               />
 
-              <DiscoverShelf
-                title="Populares en emisión"
-                items={shelves.popularReleasing}
-                originFilter={origin}
-                libraryIndex={libraryIndex}
-                onSeeAll={() => {
-                  setStatusFilter('RELEASING');
-                  setCatalogSort('POPULAR');
-                }}
-                onSelect={setSelected}
-              />
+              {layout.newReleases.length > 0 && (
+                <section aria-labelledby="new-heading" className="mt-16 space-y-6 md:mt-28 md:space-y-9">
+                  <h3 id="new-heading" className="title text-[4rem] md:text-[clamp(4rem,6.5vw,10rem)]">
+                    Recién estrenados
+                  </h3>
+                  <DiscoverGrid
+                    items={layout.newReleases}
+                    noteOf={genresNote}
+                    className="grid-cols-2 md:grid-cols-6"
+                    onSelect={setSelected}
+                  />
+                </section>
+              )}
 
-              <DiscoverShelf
-                title="Mejor valorados"
-                items={shelves.topRated}
-                originFilter={origin}
-                libraryIndex={libraryIndex}
-                onSeeAll={() => setCatalogSort('SCORE')}
-                onSelect={setSelected}
-              />
+              <DiscoverLinks className="mt-16 md:mt-28" onOpen={openCatalog} />
             </div>
           )}
 
@@ -381,201 +368,6 @@ export function HomePage() {
           onClose={() => setSelected(null)}
         />
       )}
-    </div>
-  );
-}
-
-function DiscoverCatalog({
-  origin,
-  genres,
-  tags,
-  status,
-  sort,
-  libraryIndex,
-  hidden,
-  onChangeSort,
-  onReset,
-  onSelect,
-}: {
-  origin: DiscoverOrigin;
-  genres: readonly string[];
-  tags: readonly string[];
-  status: DiscoverStatus;
-  sort: DiscoverSort;
-  libraryIndex: ReadonlyMap<string, LibraryManga>;
-  hidden: ReadonlyMap<number, string> | undefined;
-  onChangeSort: (sort: DiscoverSort) => void;
-  onReset: () => void;
-  onSelect: (media: DiscoverMedia) => void;
-}) {
-  const catalog = useInfiniteQuery(
-    discoverBrowseQueryOptions({ origin, genres, tags, status, sort, enabled: true }),
-  );
-
-  const items = useMemo(() => {
-    const seen = new Set<number>();
-    const result: DiscoverMedia[] = [];
-    for (const page of catalog.data?.pages ?? []) {
-      for (const item of page.items) {
-        if (seen.has(item.id) || hidden?.has(item.id)) continue;
-        seen.add(item.id);
-        result.push(item);
-      }
-    }
-    return result;
-  }, [catalog.data, hidden]);
-
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = catalog;
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasNextPage) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: '600px' },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <select
-          aria-label="Ordenar"
-          value={sort}
-          onChange={(event) => onChangeSort(event.target.value as DiscoverSort)}
-          className="field select w-auto"
-        >
-          {SORT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <button type="button" onClick={onReset} className={buttonClass('ghost', 'sm')}>
-          <Icon name="close" className="size-4" />
-          Quitar filtros
-        </button>
-      </div>
-
-      {catalog.isPending ? (
-        <CoverGridSkeleton label="Cargando catálogo" />
-      ) : catalog.isError && items.length === 0 ? (
-        <ErrorBanner onRetry={() => void catalog.refetch()}>
-          No se pudo cargar el catálogo: {catalog.error.message}
-        </ErrorBanner>
-      ) : items.length === 0 ? (
-        <EmptyState title="Ningún manga coincide con estos filtros" />
-      ) : (
-        <>
-          <div className={COVER_GRID}>
-            {items.map((media) => (
-              <DiscoverCard
-                key={media.id}
-                media={media}
-                showOriginBadge={origin === 'ALL' && (media.countryOfOrigin === 'KR' || media.countryOfOrigin === 'CN')}
-                inLibrary={Boolean(findInLibrary(media, libraryIndex))}
-                onSelect={onSelect}
-              />
-            ))}
-          </div>
-          <div ref={sentinelRef} className="flex justify-center py-6">
-            <LoadMore
-              hasNextPage={hasNextPage}
-              isFetching={isFetchingNextPage}
-              isError={catalog.isFetchNextPageError}
-              onLoad={() => void fetchNextPage()}
-            />
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function FeaturedHero({
-  media,
-  libraryMatch,
-  onOpenPreview,
-}: {
-  media: DiscoverMedia;
-  libraryMatch: LibraryManga | undefined;
-  onOpenPreview: () => void;
-}) {
-  const title = preferredTitle(media);
-  const synopsis = cleanDescription(media.description);
-  const altTitles = searchTitles(media);
-  const primarySearch = altTitles[0] ?? title;
-  const image = media.bannerImage ?? media.coverImage.extraLarge;
-  const details = [originLabel(media.countryOfOrigin), ...media.genres.slice(0, 3).map(genreLabel)].filter(Boolean);
-
-  return (
-    <article>
-      {image && (
-        <button
-          type="button"
-          onClick={onOpenPreview}
-          aria-label={`Ver detalles de ${title}`}
-          className="-ms-(--edge-start) -me-(--edge-end) block h-56 w-screen overflow-hidden sm:h-96"
-        >
-          <img src={image} alt="" loading="lazy" className="h-full w-full object-cover object-[50%_25%]" />
-        </button>
-      )}
-      <InkTitle
-        as="h3"
-        className="relative -mt-12 w-full [--title-h:14rem] [--title-max:7rem] sm:-mt-24 sm:w-[85%] sm:[--title-h:20rem] sm:[--title-max:13rem]"
-      >
-        {title}
-      </InkTitle>
-      <div className="mt-3 max-w-3xl space-y-5">
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-soft sm:text-base">
-          {media.averageScore !== null && (
-            <span className="flex items-center gap-1 font-bold text-obi">
-              <Icon name="star" filled className="size-4" />
-              {media.averageScore}%
-            </span>
-          )}
-          {details.join(', ')}
-        </p>
-        {synopsis && <p className="line-clamp-3 leading-relaxed text-soft sm:text-lg">{synopsis}</p>}
-        <div className="flex flex-wrap gap-2.5 pt-1">
-          <button type="button" onClick={onOpenPreview} className={buttonClass('primary', 'lg')}>
-            Ver detalles
-          </button>
-          {libraryMatch ? (
-            <Link to={`/manga/${libraryMatch.id}`} className={buttonClass('secondary', 'lg')}>
-              Abrir en biblioteca
-            </Link>
-          ) : (
-            <Link
-              to={`/browse/search?q=${encodeURIComponent(primarySearch)}`}
-              state={{ altTitles }}
-              className={buttonClass('secondary', 'lg')}
-            >
-              Buscar en extensiones
-            </Link>
-          )}
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function DiscoverSkeleton() {
-  return (
-    <div className="space-y-16" aria-busy="true" aria-label="Cargando sugerencias">
-      <div className="skeleton h-72 sm:h-96" />
-      {Array.from({ length: 2 }, (_, shelf) => (
-        <div key={shelf} className="space-y-4">
-          <div className="skeleton h-11 w-64" />
-          <ShelfSkeleton />
-        </div>
-      ))}
     </div>
   );
 }

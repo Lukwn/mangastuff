@@ -9,10 +9,13 @@ export function OneInk({
   cover,
   className,
   position = '50% 42%',
+  paper,
 }: {
   cover: string | null | undefined;
   className: string;
   position?: string;
+  /** Printed over this colour instead of the cover's own. */
+  paper?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -50,14 +53,14 @@ export function OneInk({
 
   if (!cover) return null;
   // A known one is opaque from the first render, so it does not fade in.
-  const paper = painted?.cover === cover ? painted.paper : knownPrint(cover)?.paper;
+  const background = paper ?? (painted?.cover === cover ? painted.paper : knownPrint(cover)?.paper);
 
   return (
     <div
       ref={box}
       aria-hidden="true"
-      className={`overflow-hidden transition-opacity duration-300 ${paper ? '' : 'opacity-0'} ${className}`}
-      style={{ backgroundColor: paper }}
+      className={`overflow-hidden transition-opacity duration-300 ${background ? '' : 'opacity-0'} ${className}`}
+      style={{ backgroundColor: background }}
     >
       <canvas ref={canvas} className="h-full w-full object-cover" style={{ objectPosition: position }} />
     </div>

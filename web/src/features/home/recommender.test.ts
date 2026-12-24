@@ -107,12 +107,18 @@ describe('buildShelves', () => {
 
   it('fills the place of a hidden manga with the next one', () => {
     const { forYou } = buildShelves(ranked, seeds, all, (item) => item.id !== 100);
-    expect(forYou).toHaveLength(16);
+    expect(forYou).toHaveLength(7);
     expect(forYou[0]?.media.id).toBe(101);
   });
 
   it('has no shelf for a seed with too few recommendations left', () => {
-    expect(buildShelves(ranked.slice(0, 18), seeds, all, () => true).because).toEqual([]);
+    expect(buildShelves(ranked.slice(0, 9), seeds, all, () => true).because).toEqual([]);
+  });
+
+  it('says which entry each shelf comes from', () => {
+    const [shelf] = buildShelves(ranked.slice(0, 10), seeds, all, () => true).because;
+    expect(shelf).toMatchObject({ title: 'A', mediaId: 1 });
+    expect(shelf?.items).toHaveLength(3);
   });
 });
 

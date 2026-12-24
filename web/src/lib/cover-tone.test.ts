@@ -47,6 +47,12 @@ describe('paperOf', () => {
     expect(contrast(paperOf('rgb(0 0 0)'))).toBeGreaterThanOrEqual(3.5);
   });
 
+  it('takes hexadecimal colours and asks for more contrast when told to', () => {
+    expect(paperOf('#ffd21f')).toBe('rgb(255 210 31)');
+    expect(contrast(paperOf('#0a3091', 4.5))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(paperOf('#000000', 4.5))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('leaves a light one as it is', () => {
     expect(paperOf('rgb(255 210 31)')).toBe('rgb(255 210 31)');
   });
