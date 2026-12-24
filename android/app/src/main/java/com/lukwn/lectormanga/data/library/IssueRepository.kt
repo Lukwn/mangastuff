@@ -5,6 +5,8 @@ import com.lukwn.lectormanga.data.network.MangaCard
 import com.lukwn.lectormanga.data.network.SuwayomiApi
 import com.lukwn.lectormanga.data.progress.ProgressRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** Which issue is current, and writing it down when it is opened. */
@@ -25,6 +27,9 @@ class IssueRepository(
     /** What was opened here: the write may be on its way, or have failed. */
     @Volatile
     private var written: IssueRecord? = null
+
+    private var gathering: Job? = null
+    private var gathers = false
 
     suspend fun current(library: List<MangaCard>): Current? {
         val previous = record()
@@ -55,6 +60,7 @@ class IssueRepository(
 
     /** Writes a new issue down at once; it goes on working if that fails. */
     fun open(current: Current): Current {
+        keepGathering()
         if (current.status != Status.NEW) return current
         val record = recordOf(current.issue, current.previous, System.currentTimeMillis())
         written = record
@@ -68,9 +74,32 @@ class IssueRepository(
     fun setPageCount(chapterId: Int, pageCount: Int) =
         change { if (it.id == chapterId) it.copy(pageCount = pageCount) else it }
 
+    @Synchronized
     fun clear() {
         last = null
         written = null
+        gathering?.cancel()
+        gathering = null
+        gathers = false
+    }
+
+    /**
+     * A series skipped one week keeps something unread, and Suwayomi would stop looking for its
+     * chapters: it would never gather for another issue. A failure is tried again next time.
+     */
+    @Synchronized
+    private fun keepGathering() {
+        if (gathers || gathering?.isActive == true) return
+        gathering = scope.launch {
+            runCatching {
+                if (api.updateExclusions().excludeUnreadChapters == true) api.searchSeriesWithUnread()
+                synchronized(this@IssueRepository) {
+                    // Cancelled: the account is another one now.
+                    ensureActive()
+                    gathers = true
+                }
+            }
+        }
     }
 
     @Synchronized

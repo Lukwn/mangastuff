@@ -791,6 +791,24 @@ class SuwayomiApi(
         )
     }
 
+    /** Only that: series not started stay as the account has them. */
+    suspend fun searchSeriesWithUnread() {
+        @Serializable
+        data class Payload(val userSettings: UpdateExclusions)
+        @Serializable
+        data class Resp(val setUserSettings: Payload)
+        client.execute(
+            query = """
+                mutation SearchSeriesWithUnread {
+                    setUserSettings(input: { userSettings: { excludeUnreadChapters: false } }) {
+                        userSettings { excludeUnreadChapters excludeNotStarted }
+                    }
+                }
+            """.trimIndent(),
+            deserializer = Resp.serializer(),
+        )
+    }
+
     /** One metadata entry per manga id. */
     suspend fun setMangaMetas(metas: Map<Int, MetaEntry>) {
         @Serializable

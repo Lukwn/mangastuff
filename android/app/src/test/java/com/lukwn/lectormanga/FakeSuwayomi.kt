@@ -364,6 +364,13 @@ class FakeSuwayomi {
                     put("setUserSettings", buildJsonObject { put("userSettings", userSettingsJson()) })
                 }
             }
+            "SearchSeriesWithUnread" -> {
+                if (failUserSettings) return errorResponse("Settings are locked")
+                excludeUnreadChapters = false
+                buildJsonObject {
+                    put("setUserSettings", buildJsonObject { put("userSettings", userSettingsJson()) })
+                }
+            }
             "SetMangaMetas" -> {
                 if (failMetas) return errorResponse("Cannot save")
                 for (item in vars.getValue("items").jsonArray.map { it.jsonObject }) {

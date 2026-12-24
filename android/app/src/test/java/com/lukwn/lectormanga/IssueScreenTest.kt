@@ -213,6 +213,54 @@ class IssueScreenTest {
         assertTrue(page().isFinishing)
     }
 
+    private fun settle() = repeat(20) {
+        idle()
+        Thread.sleep(10)
+    }
+
+    private fun asked(operation: String) = suwayomi.operations.count { it == operation }
+
+    @Test
+    fun `opening the issue has the server look in series with something unread, once`() {
+        suwayomi.excludeUnreadChapters = true
+        suwayomi.excludeNotStarted = true
+        val controller = open()
+        waitFor("the setting") { controller.get().rows().size == 2 && !suwayomi.excludeUnreadChapters }
+        settle()
+        controller.recreate()
+        waitFor("the contents again") { controller.get().rows().size == 2 }
+        controller.pause().stop().destroy()
+        val again = open()
+        waitFor("the contents once more") { again.get().rows().size == 2 }
+        settle()
+        assertTrue(suwayomi.excludeNotStarted)
+        assertEquals(1, asked("UserUpdateSettings"))
+        assertEquals(1, asked("SearchSeriesWithUnread"))
+    }
+
+    @Test
+    fun `an issue already opened leaves the setting that is off`() {
+        written()
+        val controller = open()
+        waitFor("the setting") { controller.get().rows().size == 2 && asked("UserUpdateSettings") > 0 }
+        settle()
+        assertEquals(0, asked("SearchSeriesWithUnread"))
+    }
+
+    @Test
+    fun `the issue shows if the setting cannot be changed, and it is tried again later`() {
+        suwayomi.excludeUnreadChapters = true
+        suwayomi.failUserSettings = true
+        val controller = open()
+        waitFor("the contents") { controller.get().rows().size == 2 && asked("SearchSeriesWithUnread") > 0 }
+        settle()
+        assertTrue(suwayomi.excludeUnreadChapters)
+        suwayomi.failUserSettings = false
+        controller.pause().stop().destroy()
+        open()
+        waitFor("the setting") { !suwayomi.excludeUnreadChapters }
+    }
+
     @Test
     fun `every page survives turning the device both ways`() {
         written()
