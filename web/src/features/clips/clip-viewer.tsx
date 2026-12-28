@@ -1,6 +1,9 @@
+import { useMutation } from '@tanstack/react-query';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { ErrorText } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { buttonClass, iconButtonClass } from '../../components/styles';
+import { downloadClip } from './clip-download';
 import type { Clip } from './clips-api';
 
 interface ClipViewerProps {
@@ -23,10 +26,15 @@ export function ClipViewer({ clips, id, onShow, onClose, onRead, onRemove }: Cli
       dialog.focus();
     }
   }, []);
+  // `always`: without network it must fail with its message, not wait to be back online.
+  const download = useMutation({ mutationFn: downloadClip, networkMode: 'always' });
 
   const index = clips.findIndex((clip) => clip.id === id);
   const clip = clips[index];
   if (!clip) return null;
+  // Only of the clipping it was asked for.
+  const ofThis = download.variables?.id === clip.id;
+  const downloading = ofThis && download.isPending;
 
   const step = (delta: number) => onShow(clips[(index + delta + clips.length) % clips.length]!.id);
   // Closed through the dialog itself, which gives the focus back to the clipping.
@@ -77,6 +85,17 @@ export function ClipViewer({ clips, id, onShow, onClose, onRead, onRemove }: Cli
             >
               Leer desde aquí
             </button>
+            {/* Not `disabled`: a focused disabled button would swallow the arrow keys. */}
+            <button
+              type="button"
+              aria-disabled={downloading}
+              onClick={() => {
+                if (!downloading) download.mutate(clip);
+              }}
+              className={buttonClass('secondary', 'md', 'min-[900px]:h-14 min-[900px]:text-base')}
+            >
+              {downloading ? 'Descargando…' : 'Descargar'}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -88,6 +107,11 @@ export function ClipViewer({ clips, id, onShow, onClose, onRead, onRemove }: Cli
               Quitar recorte
             </button>
           </div>
+          {ofThis && download.isError && (
+            <div className="pt-3">
+              <ErrorText>No se pudo descargar el recorte: {download.error.message}</ErrorText>
+            </div>
+          )}
         </div>
         {clips.length > 1 && (
           <div className="absolute top-[env(safe-area-inset-top)] left-0 flex bg-ground min-[900px]:right-[23.75rem] min-[900px]:left-auto">
