@@ -25,12 +25,13 @@ import com.lukwn.lectormanga.data.progress.ProgressRepository
 import com.lukwn.lectormanga.data.storage.CoverStore
 import com.lukwn.lectormanga.data.storage.SafStorageManager
 import com.lukwn.lectormanga.data.update.AppUpdater
+import com.lukwn.lectormanga.ui.clips.ClipExport
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-class AppContainer(context: Context) {
+class AppContainer(private val context: Context) {
     val prefs = AppPrefs(context)
     val db = AppDatabase.build(context)
     val httpClient = SuwayomiHttpClient(prefs)
@@ -68,6 +69,7 @@ class AppContainer(context: Context) {
         if (previous.equals(newUsername, ignoreCase = true)) return
         progress.forgetAccount()
         clips.forgetAccount()
+        ClipExport.tempFile(context).delete()
         covers.forgetAccount()
         prefs.newChaptersSince = 0L
         newChaptersNotifier.dismissAll()

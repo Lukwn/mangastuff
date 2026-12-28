@@ -50,7 +50,7 @@
 - **Avisos de capítulos nuevos:** consulta al servidor cada pocas horas y avisa de lo que ha encontrado en tu biblioteca (se puede desactivar en *Ajustes*).
 - **Interfaz adaptativa:** el mismo diseño de revista que la web, con la navegación abajo en móvil y arriba en tablets (`sw600dp`).
 - **Color de acento a elegir:** ocho colores en *Ajustes → Color*; el logo y el icono de la app cambian con él.
-- **Recortes y marcadores:** mantén pulsada una viñeta para guardarla, también sin conexión (se sube después). El mural es el mismo que en la web.
+- **Recortes y marcadores:** mantén pulsada una viñeta para guardarla, también sin conexión (se sube después). El mural es el mismo que en la web, y cada recorte se puede descargar a la galería.
 - **Portada propia y página final:** las mismas que en la web; en el lector se llega al final pasando la última página o, en cascada, desde el botón *Ver el final*.
 - **Actualizaciones desde la app:** comprobación y descarga directa desde **GitHub Releases** en *Ajustes → Buscar actualización*.
 
@@ -59,7 +59,7 @@
 - **Inicio y Descubrir:** el último manga a medias, *Nuevo* en tu biblioteca, *Tu estantería* de lomos, el mes en viñetas y exploración con **AniList** (filtros de origen, estado, géneros y temas, similares y salto directo a extensiones).
 - **Recomendaciones personales:** *Para ti* y *Porque lees…*, con el motivo de cada sugerencia, a partir de lo que recomiendan los lectores de AniList. *No me interesa* se comparte con la app Android.
 - **Historial, cambio de fuente y seguimiento:** historial de lectura por días, paso de un manga a otra fuente conservando el progreso, y envío de lo leído a AniList, MyAnimeList y otras listas (se conectan desde la web; la app Android también envía el progreso).
-- **Recortes y marcadores:** mantén pulsada una viñeta en el lector (o pulsa **R**) para guardarla; el mural las reúne y cada una lleva de vuelta a su página. Los capítulos marcados tienen su propia lista.
+- **Recortes y marcadores:** mantén pulsada una viñeta en el lector (o pulsa **R**) para guardarla; el mural las reúne y cada una lleva de vuelta a su página o se descarga como imagen. Los capítulos marcados tienen su propia lista.
 - **Portada propia:** cambia la portada de cualquier manga por la de otro tomo o por uno de tus recortes, encuadrada a tu gusto. Solo la ve tu cuenta.
 - **Página final:** al terminar una serie acabada, un cierre con cuánto has tardado, sus tomos, lo que recortaste y qué leer después.
 - **Cuentas de usuario:** invitaciones con un enlace de un solo uso y permisos por cuenta (descargar en el servidor, instalar extensiones). Cada una tiene su biblioteca y su progreso.

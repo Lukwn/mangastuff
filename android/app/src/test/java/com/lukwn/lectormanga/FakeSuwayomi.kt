@@ -421,7 +421,10 @@ class FakeSuwayomi {
             }
         }
         val clip = clips[path.split('/')[1]] ?: return MockResponse().setResponseCode(404)
-        if (path.endsWith("/image")) return MockResponse().setBody(Buffer().write(ByteArray(64) { 7 }))
+        if (request.method == "GET" && path.endsWith("/image")) {
+            if (clip.deleted) return MockResponse().setResponseCode(404)
+            return MockResponse().setBody(Buffer().write(java.util.Base64.getDecoder().decode(clip.image)))
+        }
         return if (path.endsWith("/restore")) {
             clip.deleted = false
             MockResponse().setBody(clipJson(clip).toString())

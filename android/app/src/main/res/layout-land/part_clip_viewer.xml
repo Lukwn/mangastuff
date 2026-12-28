@@ -56,6 +56,14 @@
                     android:text="@string/clips_read" />
 
                 <Button
+                    android:id="@+id/btn_download"
+                    style="@style/Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/clips_download" />
+
+                <Button
                     android:id="@+id/btn_remove"
                     style="@style/Button"
                     android:layout_width="match_parent"

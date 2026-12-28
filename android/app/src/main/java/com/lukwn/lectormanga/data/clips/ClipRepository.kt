@@ -2,6 +2,7 @@ package com.lukwn.lectormanga.data.clips
 
 import com.lukwn.lectormanga.data.prefs.AppPrefs
 import java.io.File
+import java.io.FileNotFoundException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
@@ -100,6 +101,19 @@ class ClipRepository(
             }
         }
         return cached()
+    }
+
+    /**
+     * Writes the image of [clip] into [dest], as it is stored. Without [mutex]: a download must not
+     * hold back the rest.
+     */
+    suspend fun copyImage(clip: Clip, dest: File) = withContext(Dispatchers.IO) {
+        try {
+            imageFile(clip.id).inputStream().use { image -> dest.outputStream().use { image.copyTo(it) } }
+        } catch (_: FileNotFoundException) {
+            // Not waiting here (any more): it is on the server.
+            api.download(clip.id, dest)
+        }
     }
 
     suspend fun remove(clip: Clip) = withContext(Dispatchers.IO) {

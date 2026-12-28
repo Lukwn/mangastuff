@@ -125,6 +125,27 @@ class ClipRepositoryTest {
     }
 
     @Test
+    fun `the image is copied from the device while it waits, then from the server`() = runBlocking {
+        suwayomi.down = true
+        save()
+        val pending = cached().single()
+        val dest = File(folder.root, "copy")
+        clips.copyImage(pending, dest)
+        assertArrayEquals(image, dest.readBytes())
+        assertEquals(0, suwayomi.clipRequests.count { it.endsWith("/image") })
+
+        suwayomi.down = false
+        upload()
+        // Still shown as pending, but its file is gone.
+        for (clip in listOf(cached().single(), pending)) {
+            dest.delete()
+            clips.copyImage(clip, dest)
+            assertArrayEquals(image, dest.readBytes())
+        }
+        assertEquals(2, suwayomi.clipRequests.count { it == "GET /${pending.id}/image" })
+    }
+
+    @Test
     fun `offline mode sends nothing`() {
         container.prefs.offlineMode = true
         save()

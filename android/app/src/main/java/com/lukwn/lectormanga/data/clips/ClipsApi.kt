@@ -2,6 +2,7 @@ package com.lukwn.lectormanga.data.clips
 
 import com.lukwn.lectormanga.data.network.SuwayomiHttpClient
 import com.lukwn.lectormanga.data.prefs.AppPrefs
+import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -32,6 +33,9 @@ class ClipsApi(
         )
         return json.decodeFromString(Clip.serializer(), client.request("") { post(body) })
     }
+
+    /** The stored image of a clipping, as it is. */
+    suspend fun download(id: String, dest: File) = client.download("/$id/image", dest)
 
     suspend fun delete(id: String) {
         client.request("/$id") { delete() }

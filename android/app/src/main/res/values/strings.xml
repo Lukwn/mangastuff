@@ -353,6 +353,11 @@
     <string name="clips_failed">No se pudieron cargar los recortes: %1$s\nToca para reintentar.</string>
     <string name="clips_read">Leer desde aquí</string>
     <string name="clips_remove">Quitar recorte</string>
+    <string name="clips_download">Descargar</string>
+    <string name="clips_downloading">Descargando…</string>
+    <string name="clips_saved_gallery">Recorte guardado en la galería</string>
+    <string name="clips_saved">Recorte guardado</string>
+    <string name="clips_download_failed">No se pudo descargar el recorte: %1$s</string>
     <string name="clips_close">Cerrar</string>
     <string name="clips_removed">Recorte quitado</string>
     <string name="action_undo">Deshacer</string>

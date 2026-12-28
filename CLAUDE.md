@@ -164,6 +164,7 @@ Escalares: `LongString` (entero de 64 bits como string: ids de fuente y timestam
 - **Recortar** (`features/reader/clipping/`): pulsación larga sobre una viñeta, tecla R o tijeras del lector. `find-panels.ts` busca las viñetas en los píxeles de la página (función pura, sin modelo ni red): acierta en la mayoría, pero junta las que casi se tocan o tienen el corte muy inclinado; por eso los bordes se pueden mover. Pulsar en el hueco elige la más cercana (`panelAt`). En las tiras se analiza solo lo que se ve.
 - El recorte se corta de la imagen original, no de lo que se ve en pantalla, y se sube en segundo plano desde `clip-store.ts`, fuera del lector, para que cambiar de capítulo no lo pierda.
 - **`/clips`** (`features/clips/`): mural de recortes y, con `?ver=marcadores`, los capítulos marcados. «Ir a la página» abre el lector como visita (`page` en el estado de navegación, `visiting` en `use-reader-progress.ts`): no toca el progreso hasta que se lee más allá de lo leído.
+- **Descargar un recorte** (`clip-download.ts` ↔ `ClipExport.kt`, mismo nombre de archivo): se guarda la imagen tal como está almacenada, sin recomprimir; el formato sale de la imagen, no de la URL. En Android 10 o posterior va a `Pictures/Mangastuff`; en 8 y 9 se pregunta dónde, para no pedir permiso de almacenamiento.
 
 ## Portada propia (`web/src/features/covers/`)
 

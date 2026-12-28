@@ -1,7 +1,10 @@
 package com.lukwn.lectormanga.ui.clips
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -13,13 +16,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.RadioButton
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
+import com.lukwn.lectormanga.AppContainer
 import com.lukwn.lectormanga.LectorMangaApp
 import com.lukwn.lectormanga.R
 import com.lukwn.lectormanga.data.clips.Clip
@@ -35,9 +43,12 @@ import com.lukwn.lectormanga.ui.reader.ReaderActivity
 import com.lukwn.lectormanga.ui.widget.ViewAdapter
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What was cut out of the pages, and the bookmarked chapters. */
 class ClipsActivity : FragmentActivity() {
@@ -69,6 +80,18 @@ class ClipsActivity : FragmentActivity() {
 
     private val closeViewer = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = close()
+    }
+
+    /** Android 8 and 9: the reader says where to save, which needs no storage permission. */
+    private val createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("image/*")) { uri ->
+        val app = applicationContext
+        if (uri == null) {
+            ClipExport.tempFile(app).delete()
+            download.value = Download.Idle
+        } else {
+            download.value = Download.Busy
+            container.appScope.launch(Dispatchers.IO) { writePicked(app, uri) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,7 +130,15 @@ class ClipsActivity : FragmentActivity() {
         binding.list.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (right - left != oldRight - oldLeft) view.post { render() }
         }
+        // A new screen has no picker open: what an earlier one left waiting for it is given up.
+        if (savedInstanceState == null && download.value.let { it is Download.Ready || it == Download.Picking }) {
+            ClipExport.tempFile(this).delete()
+            download.value = Download.Idle
+        }
         setUpViewer()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { download.collect(::showDownload) }
+        }
         render()
         load()
     }
@@ -395,8 +426,32 @@ class ClipsActivity : FragmentActivity() {
             val clip = openClip() ?: return@setOnClickListener
             startActivity(ReaderActivity.createIntent(this, clip.mangaId, clip.mangaTitle, clip.chapterId, page = clip.page))
         }
+        viewer.btnDownload.setOnClickListener {
+            val clip = openClip() ?: return@setOnClickListener
+            if (download.compareAndSet(Download.Idle, Download.Busy)) {
+                val app = applicationContext
+                val container = container
+                container.appScope.launch(Dispatchers.IO) { fetch(app, container, clip) }
+            }
+        }
         viewer.btnRemove.setOnClickListener { openClip()?.let(::remove) }
         onBackPressedDispatcher.addCallback(this, closeViewer)
+    }
+
+    private fun showDownload(state: Download) {
+        val button = binding.viewer.btnDownload
+        button.isEnabled = state == Download.Idle
+        button.setText(if (state == Download.Idle) R.string.clips_download else R.string.clips_downloading)
+        // Only one screen asks, even if another one is also showing.
+        if (state is Download.Ready && download.compareAndSet(state, Download.Picking)) {
+            try {
+                createDocument.launch(state.name)
+            } catch (e: ActivityNotFoundException) {
+                ClipExport.tempFile(this).delete()
+                download.value = Download.Idle
+                Toast.makeText(this, getString(R.string.clips_download_failed, e.readable()), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun openClip(): Clip? = pagerAdapter.clips.firstOrNull { it.id == openId }
@@ -445,6 +500,14 @@ class ClipsActivity : FragmentActivity() {
         }
     }
 
+    private sealed interface Download {
+        data object Idle : Download
+        data object Busy : Download
+        /** Fetched, waiting for a screen to ask where to save it. */
+        data class Ready(val name: String) : Download
+        data object Picking : Download
+    }
+
     companion object {
         private const val STATE_BOOKMARKS = "bookmarks"
         private const val STATE_FILTER = "filter"
@@ -453,6 +516,51 @@ class ClipsActivity : FragmentActivity() {
         /** Removed clippings, and the last change sent: a rotation must not lose track of either. */
         private val removed: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private var lastChange: Job? = null
+
+        /** One at a time, also across a rotation: there is a single temporary file. */
+        private val download = MutableStateFlow<Download>(Download.Idle)
+
+        private suspend fun fetch(app: Context, container: AppContainer, clip: Clip) {
+            val temp = ClipExport.tempFile(app)
+            var next: Download = Download.Idle
+            try {
+                container.clips.copyImage(clip, temp)
+                val format = ClipExport.formatOf(temp)
+                val name = ClipExport.fileName(clip, format)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ClipExport.saveToGallery(app, temp, name, format)
+                    toast(app, app.getString(R.string.clips_saved_gallery))
+                } else {
+                    next = Download.Ready(name)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(app, app.getString(R.string.clips_download_failed, e.readable()))
+            } finally {
+                if (next == Download.Idle) temp.delete()
+                download.value = next
+            }
+        }
+
+        private suspend fun writePicked(app: Context, uri: Uri) {
+            val temp = ClipExport.tempFile(app)
+            try {
+                ClipExport.writeDocument(app, temp, uri)
+                toast(app, app.getString(R.string.clips_saved))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(app, app.getString(R.string.clips_download_failed, e.readable()))
+            } finally {
+                temp.delete()
+                download.value = Download.Idle
+            }
+        }
+
+        private suspend fun toast(app: Context, text: String) = withContext(Dispatchers.Main) {
+            Toast.makeText(app, text, Toast.LENGTH_LONG).show()
+        }
 
         fun createIntent(context: Context): Intent = Intent(context, ClipsActivity::class.java)
     }

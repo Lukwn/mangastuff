@@ -1,25 +1,40 @@
 package com.lukwn.lectormanga
 
+import android.app.Activity
+import android.content.ContentProvider
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Intent
+import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
-import androidx.viewpager2.widget.ViewPager2
 import androidx.test.core.app.ApplicationProvider
+import androidx.viewpager2.widget.ViewPager2
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.lukwn.lectormanga.data.clips.Area
 import com.lukwn.lectormanga.data.clips.ClipDraft
+import com.lukwn.lectormanga.ui.clips.ClipExport
 import com.lukwn.lectormanga.ui.clips.ClipRowView
 import com.lukwn.lectormanga.ui.clips.ClipTile
 import com.lukwn.lectormanga.ui.clips.ClipsActivity
 import com.lukwn.lectormanga.ui.widget.NoticeBar
+import java.io.File
+import java.util.Base64
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,7 +42,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowActivity
+import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 34], application = LectorMangaApp::class)
@@ -43,14 +61,47 @@ class ClipsScreenTest {
         app.container.prefs.setTokens("access", "refresh", "me")
     }
 
+    /** Keeps the one image that is inserted. */
+    class FakeGallery : ContentProvider() {
+        val values = ContentValues()
+        val file: File get() = File(context!!.cacheDir, "gallery-image")
+
+        override fun onCreate() = true
+
+        override fun insert(uri: Uri, values: ContentValues?): Uri {
+            this.values.putAll(values)
+            return ContentUris.withAppendedId(uri, 1)
+        }
+
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = ParcelFileDescriptor.open(
+            file,
+            ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_WRITE_ONLY,
+        )
+
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?): Int {
+            this.values.putAll(values)
+            return 1
+        }
+
+        override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
+
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor? = null
+
+        override fun getType(uri: Uri): String? = null
+    }
+
+    /** Closed after each test: a download is answered by any screen that is still open. */
+    private val screens = mutableListOf<ActivityController<ClipsActivity>>()
+
     @After
     fun tearDown() {
+        screens.forEach { it.close() }
         app.container.db.closeOnceOpen()
         suwayomi.stop()
     }
 
     /** Narrow ones, so that three share a row and all are on screen. */
-    private fun clip(id: String, mangaId: Int, title: String) {
+    private fun clip(id: String, mangaId: Int, title: String, image: ByteArray = ByteArray(0)) {
         val fields = buildJsonObject {
             put("mangaId", mangaId)
             put("mangaTitle", title)
@@ -70,11 +121,13 @@ class ClipsScreenTest {
             put("width", 100)
             put("height", 200)
         }
-        suwayomi.clips[id] = FakeSuwayomi.FakeClip(id, fields, "")
+        suwayomi.clips[id] = FakeSuwayomi.FakeClip(id, fields, Base64.getEncoder().encodeToString(image))
     }
 
     private fun open(): ClipsActivity =
-        Robolectric.buildActivity(ClipsActivity::class.java, ClipsActivity.createIntent(app)).setup().visible().get()
+        Robolectric.buildActivity(ClipsActivity::class.java, ClipsActivity.createIntent(app))
+            .also { screens += it }
+            .setup().visible().get()
 
     private fun ClipsActivity.list() = findViewById<RecyclerView>(R.id.list)
 
@@ -141,6 +194,66 @@ class ClipsScreenTest {
         notice.getChildAt(1).performClick()
         waitFor(activity) { !suwayomi.clips.getValue("c").deleted && activity.tiles().size == 1 }
         assertEquals(View.GONE, notice.visibility)
+    }
+
+    /** The start of a WebP file, which is what tells its format. */
+    private val webp = "RIFF....WEBPVP8 the rest".toByteArray()
+
+    private fun openViewer(): ClipsActivity {
+        clip("a", 1, "Vagabond", webp)
+        val activity = open()
+        waitFor(activity) { activity.tiles().size == 1 }
+        activity.tiles().single().performClick()
+        shadowOf(activity.mainLooper).idle()
+        return activity
+    }
+
+    private fun ClipsActivity.downloadButton() = findViewById<Button>(R.id.btn_download)
+
+    @Test
+    @Config(sdk = [34])
+    fun aDownloadedClippingGoesToTheGallery() {
+        val gallery = Robolectric.buildContentProvider(FakeGallery::class.java).create(MediaStore.AUTHORITY).get()
+        val activity = openViewer()
+        activity.downloadButton().performClick()
+        waitFor(activity) { ShadowToast.getTextOfLatestToast() == "Recorte guardado en la galería" }
+        waitFor(activity) { activity.downloadButton().isEnabled }
+        assertArrayEquals(webp, gallery.file.readBytes())
+        assertEquals("Vagabond - Cap. 1, página 3.webp", gallery.values.getAsString("_display_name"))
+        assertEquals("Pictures/Mangastuff", gallery.values.getAsString("relative_path"))
+        assertEquals(0, gallery.values.getAsInteger("is_pending"))
+        assertFalse(ClipExport.tempFile(app).exists())
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun beforeAndroid10TheSystemAsksWhereToSaveIt() {
+        val activity = openViewer()
+        activity.downloadButton().performClick()
+        var asked: ShadowActivity.IntentForResult? = null
+        waitFor(activity) {
+            asked = asked ?: shadowOf(activity).nextStartedActivityForResult
+            asked != null
+        }
+        val intent = asked!!.intent
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action)
+        assertEquals("Vagabond - Cap. 1, página 3.webp", intent.getStringExtra(Intent.EXTRA_TITLE))
+        assertFalse(activity.downloadButton().isEnabled)
+
+        // Closed without choosing.
+        shadowOf(activity).receiveResult(intent, Activity.RESULT_CANCELED, null)
+        waitFor(activity) { activity.downloadButton().isEnabled }
+        assertFalse(ClipExport.tempFile(app).exists())
+    }
+
+    @Test
+    fun aFailedDownloadSaysWhyAndCanBeTriedAgain() {
+        val activity = openViewer()
+        suwayomi.clips.getValue("a").deleted = true
+        activity.downloadButton().performClick()
+        waitFor(activity) { ShadowToast.getTextOfLatestToast() == "No se pudo descargar el recorte: Ya no existe." }
+        waitFor(activity) { activity.downloadButton().isEnabled }
+        assertEquals("Descargar", activity.downloadButton().text.toString())
     }
 
     @Test
