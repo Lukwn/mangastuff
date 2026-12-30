@@ -45,6 +45,8 @@ export interface MangaScopedSettings {
   coverOffset: boolean;
   /** Paged modes: the white or black border of the scan is not shown. */
   trimMargins: boolean;
+  /** Paged modes, fit to screen: a wide page is read by halves. */
+  zoomWide: boolean;
 }
 
 export type MangaOverrides = Partial<MangaScopedSettings>;
@@ -103,6 +105,7 @@ const DEFAULTS: ReaderSettingsValues = {
     pagedFitMode: 'screen',
     coverOffset: true,
     trimMargins: true,
+    zoomWide: true,
   },
   mangaOverrides: {},
   cascadeMaxWidth: 800,
@@ -168,7 +171,7 @@ export const useReaderSettings = create<ReaderSettingsState>()(
     }),
     {
       name: 'lector.reader-settings',
-      version: 4,
+      version: 5,
       migrate: (persisted, version) => migrateSettings(persisted, version),
     },
   ),
@@ -199,6 +202,7 @@ function migrateSettings(persisted: unknown, version: number): ReaderSettingsVal
       pagedFitMode: pick('pagedFitMode', DEFAULTS.defaults.pagedFitMode),
       coverOffset: DEFAULTS.defaults.coverOffset,
       trimMargins: DEFAULTS.defaults.trimMargins,
+      zoomWide: DEFAULTS.defaults.zoomWide,
     },
     mangaOverrides: pick('mangaOverrides', DEFAULTS.mangaOverrides),
     cascadeMaxWidth: pick('cascadeMaxWidth', DEFAULTS.cascadeMaxWidth),

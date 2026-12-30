@@ -19,10 +19,13 @@ import { usePreloadedImages } from '../use-preloaded-images';
 import { type Insets, NO_TRIM, canTrim, hasTrim, insetCss, measureMargins, pairMargins, shownArea } from './page-trim';
 import { type Spread, buildSpreads, spreadIndexOf } from './spreads';
 import { SCROLL_END_TOLERANCE_PX, remainingScroll, usePagedGestures } from './use-paged-gestures';
+import { halfPageTransform, halfPageZoom } from './wide-zoom';
 
 const PRELOAD_CONCURRENCY = 3;
 /** Fraction of the viewport scrolled inside a tall page before turning it. */
 const SCROLL_STEP = 0.85;
+/** A wide page is seen whole this long before zooming into it. */
+const ZOOM_DELAY_MS = 500;
 
 /** What is on screen: a spread of pages, or the end-of-chapter panel. */
 type Shown = Spread | 'end';
@@ -39,6 +42,8 @@ interface PagedReaderProps {
   rtl: boolean;
   fitMode: PagedFitMode;
   trimMargins: boolean;
+  /** Screen fit: a wide page is read by halves where that makes it clearly bigger. */
+  zoomWide: boolean;
   /** Lower-priority URLs to warm up (e.g. first pages of the next chapter). */
   extraPreloadUrls: readonly string[];
   /** Last visible page (progress) and first visible page (indicator). */
@@ -69,6 +74,7 @@ export function PagedReader({
   rtl,
   fitMode,
   trimMargins,
+  zoomWide,
   extraPreloadUrls,
   onPageChange,
   onToggleChrome,
@@ -148,8 +154,13 @@ export function PagedReader({
     targetSpread === 'end' ? undefined : targetSpread.find((index) => status.get(pages[index] ?? '') === 'error');
   const targetReady =
     targetSpread === 'end' || targetSpread.every((index) => status.get(pages[index] ?? '') === 'ready');
+  // Half of a wide page in view, in reading order; null while it is seen whole.
+  const [side, setSide] = useState<{ at: StepDelta; pan: boolean } | null>(null);
   // Swap only once the whole target spread is decoded (state adjusted during render).
-  if (targetReady && keyOf(shown) !== keyOf(targetSpread)) setShown(targetSpread);
+  if (targetReady && keyOf(shown) !== keyOf(targetSpread)) {
+    setShown(targetSpread);
+    setSide(null);
+  }
 
   const onPageChangeRef = useRef(onPageChange);
   const navigationRef = useRef({ onPastEnd, onFinish, onBeforeStart });
@@ -163,9 +174,44 @@ export function PagedReader({
     if (visibleFirst !== null && visibleLast !== null) onPageChangeRef.current(visibleLast, visibleFirst);
   }, [visibleFirst, visibleLast]);
 
-  // Each new spread starts at its top (and at its reading-order start horizontally).
   const containerRef = useRef<HTMLDivElement>(null);
   const shownKey = keyOf(shown);
+  const [viewport, setViewport] = useState<ImageSize>({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const measure = () => setViewport({ width: container.clientWidth, height: container.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  const trimmed = trimMargins && canTrim();
+  const half = useMemo(() => {
+    if (!zoomWide || fitMode !== 'screen' || shown === null || shown === 'end' || shown.length !== 1) return null;
+    const index = shown[0] as number;
+    const size = sizes.get(index);
+    if (!size) return null;
+    const trim = (trimmed && insets.get(index)) || NO_TRIM;
+    const area = shownArea(trim);
+    return halfPageZoom(viewport, { width: size.width * area.width, height: size.height * area.height });
+  }, [zoomWide, fitMode, shown, sizes, insets, trimmed, viewport]);
+
+  /** Whether the last move was back: the page is then entered by its last half. */
+  const cameBack = useRef(false);
+  const zoomPending = half !== null && side === null;
+  useEffect(() => {
+    if (!zoomPending) return;
+    const timer = window.setTimeout(() => {
+      // Zoomed by hand meanwhile.
+      if ((window.visualViewport?.scale ?? 1) > 1.01) return;
+      setSide({ at: cameBack.current ? 1 : -1, pan: false });
+    }, ZOOM_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [zoomPending, shownKey]);
+
+  // Each new spread starts at its top (and at its reading-order start horizontally).
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -173,14 +219,23 @@ export function PagedReader({
     container.scrollLeft = rtl ? container.scrollWidth : 0;
   }, [shownKey, fitMode, rtl]);
 
-  const latest = useRef({ target, shownKey, spreads, endIndex });
+  const zoomable = half !== null;
+  const latest = useRef({ target, shownKey, spreads, endIndex, zoomable, side });
   useEffect(() => {
-    latest.current = { target, shownKey, spreads, endIndex };
+    latest.current = { target, shownKey, spreads, endIndex, zoomable, side };
   });
 
   const turn = useCallback((delta: StepDelta) => {
     const { target: current, shownKey: onScreen, spreads: currentSpreads, endIndex: end } = latest.current;
     const { onPastEnd, onFinish } = navigationRef.current;
+    const { zoomable: byHalves, side: at } = latest.current;
+    // The other half of the page in view comes before the next page.
+    if (byHalves && at && at.at !== delta && current < end && onScreen === currentSpreads[spreadIndexOf(currentSpreads, current)]?.join(',')) {
+      const panned = { at: delta, pan: true };
+      latest.current.side = panned;
+      setSide(panned);
+      return;
+    }
     let next: number;
     if (current >= end) {
       if (delta > 0) return (onFinish ?? onPastEnd)();
@@ -195,6 +250,7 @@ export function PagedReader({
         return;
       }
     }
+    cameBack.current = delta < 0;
     latest.current.target = next;
     setTarget(next);
   }, []);
@@ -224,6 +280,7 @@ export function PagedReader({
       step,
       goToPage: (index) => {
         const next = Math.min(Math.max(index, 0), Math.max(lastIndex, 0));
+        cameBack.current = false;
         latest.current.target = next;
         setTarget(next);
       },
@@ -234,13 +291,28 @@ export function PagedReader({
   const swipeEnabled = fitMode === 'screen' || fitMode === 'width';
   const gestures = usePagedGestures({ containerRef, rtl, tapZones, swipeEnabled, turn, onToggleChrome });
   const loading = !targetReady && targetFailed === undefined;
+  const zoomed = half !== null && side !== null;
+  // Only with a transform, so a new page never animates from the previous one.
+  const zoom =
+    half && side
+      ? {
+          transform: halfPageTransform(half, side.at, rtl),
+          className: !side.pan
+            ? 'transition-transform duration-500 ease-in-out motion-reduce:transition-none'
+            : pageTransitions
+              ? 'transition-transform duration-300 ease-in-out motion-reduce:transition-none'
+              : '',
+        }
+      : undefined;
 
   return (
     <div
       ref={containerRef}
       data-reader-view={double ? 'double' : 'single'}
+      data-zoomed={zoomed || undefined}
       {...gestures}
-      className={`fixed inset-0 flex overflow-auto overscroll-contain select-none ${READER_BACKGROUND_CLASS[background]}`}
+      // Clip while zoomed: the enlarged page must not become something to scroll.
+      className={`fixed inset-0 flex ${zoomed ? 'overflow-clip' : 'overflow-auto'} overscroll-contain select-none ${READER_BACKGROUND_CLASS[background]}`}
       style={{ touchAction: swipeEnabled ? 'pan-y pinch-zoom' : 'auto' }}
     >
       {shown === 'end' ? (
@@ -251,7 +323,8 @@ export function PagedReader({
           spread={shown}
           rtl={rtl}
           fitMode={fitMode}
-          insets={trimMargins && canTrim() ? insets : undefined}
+          insets={trimmed ? insets : undefined}
+          zoom={zoom}
         />
       ) : null}
 
@@ -311,6 +384,7 @@ function SpreadView({
   rtl,
   fitMode,
   insets,
+  zoom,
 }: {
   pages: readonly string[];
   spread: Spread;
@@ -318,6 +392,8 @@ function SpreadView({
   fitMode: PagedFitMode;
   /** By page index; undefined when nothing is trimmed. */
   insets: ReadonlyMap<number, Insets> | undefined;
+  /** Set while half of a wide page is in view. */
+  zoom: { transform: string; className: string } | undefined;
 }) {
   // Reading order → screen order: in RTL the first page of the spread goes on the right.
   const visual = rtl ? [...spread].reverse() : spread;
@@ -325,7 +401,10 @@ function SpreadView({
   const found = visual.map((index) => insets?.get(index) ?? NO_TRIM);
   const trims = pair ? pairMargins(found[0]!, found[1]!) : found;
   return (
-    <div className={`m-auto flex shrink-0 ${WRAPPER_CLASS[fitMode]}`}>
+    <div
+      className={`m-auto flex shrink-0 ${WRAPPER_CLASS[fitMode]} ${zoom?.className ?? ''}`}
+      style={zoom && { transform: zoom.transform }}
+    >
       {visual.map((index, position) => {
         const trim = trims[position]!;
         const area = hasTrim(trim) ? shownArea(trim) : undefined;

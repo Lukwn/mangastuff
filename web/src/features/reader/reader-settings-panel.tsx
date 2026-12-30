@@ -164,6 +164,12 @@ export function ReaderSettingsPanel({ mangaId, onCast }: { mangaId: number; onCa
               onChange={(value) => set('trimMargins', value)}
             />
           )}
+          <SwitchRow
+            label="Acercar las páginas dobles"
+            detail="En pantallas estrechas se ven enteras un momento y después por mitades. Solo con la página ajustada a la pantalla."
+            checked={values.zoomWide}
+            onChange={(value) => set('zoomWide', value)}
+          />
           {values.mode === 'double' && (
             <SwitchRow
               label="Portada sola"

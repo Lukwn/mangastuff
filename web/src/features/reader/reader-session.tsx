@@ -367,6 +367,7 @@ export function ReaderSession({
           rtl={rtl}
           fitMode={settings.pagedFitMode}
           trimMargins={settings.trimMargins}
+          zoomWide={settings.zoomWide}
           extraPreloadUrls={extraPreloadUrls}
           onPageChange={handlePageChange}
           onToggleChrome={toggleChrome}

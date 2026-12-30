@@ -24,6 +24,8 @@ interface PagedGestureOptions {
 
 /** Remaining scroll of a container in the given vertical direction. */
 export function remainingScroll(container: HTMLElement, delta: StepDelta): number {
+  // A zoomed page is clipped: it still measures larger than the view, but cannot scroll.
+  if (container.dataset.zoomed !== undefined) return 0;
   return delta > 0 ? container.scrollHeight - container.clientHeight - container.scrollTop : container.scrollTop;
 }
 
