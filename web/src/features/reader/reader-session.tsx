@@ -36,6 +36,7 @@ import {
   useReaderSettings,
 } from './reader-settings';
 import { type ReaderViewHandle, sideToDelta } from './reader-view';
+import { isVertical } from './tome-utils';
 import { useAutoHide } from './use-auto-hide';
 import { useReaderKeyboard } from './use-reader-keyboard';
 import { useReaderProgress } from './use-reader-progress';
@@ -59,7 +60,7 @@ export interface ReaderIssue {
 interface ReaderSessionProps {
   mangaId: number;
   mangaTitle: string;
-  /** Undefined while loading: only the end of the series needs it. */
+  /** Undefined while loading: only the end of the series and the cascade need it. */
   manga: MangaDetailFragment | undefined;
   chapter: ChapterListItemFragment;
   pages: readonly string[];
@@ -384,6 +385,7 @@ export function ReaderSession({
           ref={viewRef}
           pages={pages}
           widthMode={settings.cascadeWidthMode}
+          vertical={manga !== undefined && isVertical(manga.genre)}
           initialPage={view.startPage}
           extraPreloadUrls={extraPreloadUrls}
           onPageChange={handlePageChange}

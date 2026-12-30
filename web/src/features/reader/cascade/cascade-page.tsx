@@ -2,6 +2,7 @@ import { memo, useCallback } from 'react';
 import { buttonClass } from '../../../components/styles';
 import type { ImageSize, PreloadStatus } from '../image-preloader';
 import type { CascadeWidthMode } from '../reader-settings';
+import { pageBox } from './page-layout';
 
 /** Placeholder size until the real one is known (typical manga page ratio). */
 const ESTIMATED_PAGE_SIZE: ImageSize = { width: 720, height: 1040 };
@@ -11,6 +12,8 @@ interface CascadePageProps {
   url: string;
   size: ImageSize | undefined;
   widthMode: CascadeWidthMode;
+  /** A webtoon: no page is widened. */
+  strip: boolean;
   /** Inside the render window. */
   inWindow: boolean;
   status: PreloadStatus | undefined;
@@ -27,6 +30,7 @@ export const CascadePage = memo(function CascadePage({
   url,
   size,
   widthMode,
+  strip,
   inWindow,
   status,
   registerPage,
@@ -34,19 +38,17 @@ export const CascadePage = memo(function CascadePage({
 }: CascadePageProps) {
   const setRef = useCallback((element: HTMLDivElement | null) => registerPage(index, element), [registerPage, index]);
 
-  const { width, height } = size ?? ESTIMATED_PAGE_SIZE;
+  const shown = size ?? ESTIMATED_PAGE_SIZE;
+  const { width, height } = shown;
   const showImage = inWindow && status === 'ready';
 
   return (
     <div
       ref={setRef}
       data-page-index={index}
-      className="relative mx-auto"
-      style={{
-        aspectRatio: `${width} / ${height}`,
-        width: widthMode === 'original' ? `${width}px` : '100%',
-        maxWidth: '100%',
-      }}
+      // Not auto margins: they do not centre a box wider than the column.
+      className="relative self-center"
+      style={pageBox(shown, widthMode, strip)}
     >
       {showImage && (
         <img

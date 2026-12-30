@@ -17,6 +17,7 @@ import { scrollByScreen } from '../scroll';
 import { isControlTarget, resolveTapZone } from '../tap-zones';
 import { usePreloadedImages } from '../use-preloaded-images';
 import { CascadePage } from './cascade-page';
+import { isStrip, pageBox } from './page-layout';
 
 /** Decoded pages kept behind the current one (scrolling back stays instant). */
 const PAGES_BEHIND = 1;
@@ -33,12 +34,20 @@ interface Anchor {
   fraction: number;
   /** Width of the page column it was taken at. */
   width: number;
+  /** Where the line was (px) and how big the viewport. */
+  line: number;
+  viewWidth: number;
+  viewHeight: number;
+  /** Some page was wider than the column, so its size followed the viewport's. */
+  wide: boolean;
 }
 
 interface CascadeReaderProps {
   ref?: Ref<ReaderViewHandle>;
   pages: readonly string[];
   widthMode: CascadeWidthMode;
+  /** A webtoon by its genres. */
+  vertical: boolean;
   initialPage: number;
   /** Lower-priority URLs to warm up (e.g. first pages of the next chapter). */
   extraPreloadUrls: readonly string[];
@@ -50,6 +59,10 @@ interface CascadeReaderProps {
   footer: ReactNode;
 }
 
+function hasWidePage(pages: readonly (HTMLElement | null)[], columnWidth: number): boolean {
+  return pages.some((page) => page !== null && page.offsetWidth > columnWidth);
+}
+
 /**
  * Continuous vertical (webtoon) reader on window scroll. Pages touch each other, and
  * only a bounded window around the current page holds decoded images (tablet RAM).
@@ -58,6 +71,7 @@ export function CascadeReader({
   ref,
   pages,
   widthMode,
+  vertical,
   initialPage,
   extraPreloadUrls,
   onPageChange,
@@ -83,7 +97,9 @@ export function CascadeReader({
   const registerPage = useCallback((index: number, element: HTMLDivElement | null) => {
     pageRefs.current[index] = element;
   }, []);
+  const strip = useMemo(() => vertical || isStrip(sizes.values()), [vertical, sizes]);
   const widthModeRef = useRef(widthMode);
+  const verticalRef = useRef(vertical);
   const onPageChangeRef = useRef(onPageChange);
 
   useEffect(() => {
@@ -110,8 +126,9 @@ export function CascadeReader({
       const element = pageRefs.current[index];
       if (!element) return;
       const before = element.getBoundingClientRect();
-      element.style.aspectRatio = `${size.width} / ${size.height}`;
-      if (widthModeRef.current === 'original') element.style.width = `${size.width}px`;
+      // The same box React is about to render.
+      const isWebtoon = verticalRef.current || isStrip(sizesRef.current.values());
+      Object.assign(element.style, pageBox(size, widthModeRef.current, isWebtoon));
       const after = element.getBoundingClientRect();
       // 1px tolerance: a page ending exactly at the viewport top reports ~0.4px.
       if (before.bottom <= ANCHOR_TOLERANCE_PX) {
@@ -140,13 +157,16 @@ export function CascadeReader({
   const footerRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<Anchor | null>(null);
 
-  const restoreAnchor = useCallback(() => {
+  const restoreAnchor = useCallback((line: number = window.innerHeight * CURRENT_PAGE_LINE) => {
     const anchor = anchorRef.current;
     const column = columnRef.current;
     if (!anchor || !column) return;
     const rect = anchor.element.getBoundingClientRect();
-    const delta = rect.top + anchor.fraction * rect.height - window.innerHeight * CURRENT_PAGE_LINE;
+    const delta = rect.top + anchor.fraction * rect.height - line;
     anchor.width = column.clientWidth;
+    anchor.line = line;
+    anchor.viewWidth = document.documentElement.clientWidth;
+    anchor.viewHeight = document.documentElement.clientHeight;
     if (Math.abs(delta) > ANCHOR_TOLERANCE_PX) window.scrollBy(0, delta);
   }, []);
 
@@ -169,7 +189,16 @@ export function CascadeReader({
     const element = elements[low];
     if (!element) return;
     const rect = element.getBoundingClientRect();
-    if (rect.height > 0) anchorRef.current = { element, fraction: (line - rect.top) / rect.height, width };
+    if (rect.height <= 0) return;
+    anchorRef.current = {
+      element,
+      fraction: (line - rect.top) / rect.height,
+      width,
+      line,
+      viewWidth: document.documentElement.clientWidth,
+      viewHeight: document.documentElement.clientHeight,
+      wide: hasWidePage(pageRefs.current, width),
+    };
   }, [pages.length]);
 
   // Initial position: resume at the saved page (layout effect = before first paint).
@@ -183,6 +212,22 @@ export function CascadeReader({
     anchorRef.current = null;
     rememberAnchor();
   }, [initialIndex, rememberAnchor]);
+
+  // Turning out to be a strip shrinks the pages already widened. Must run before the anchor
+  // is taken again.
+  const wasStrip = useRef(strip);
+  useLayoutEffect(() => {
+    verticalRef.current = vertical;
+    if (strip && !wasStrip.current) {
+      // React may not have rendered a widened box yet, and would then leave applySize's write.
+      for (const [index, size] of sizesRef.current) {
+        const element = pageRefs.current[index];
+        if (element) Object.assign(element.style, pageBox(size, widthModeRef.current, true));
+      }
+      restoreAnchor();
+    }
+    wasStrip.current = strip;
+  }, [strip, vertical, restoreAnchor]);
 
   // Real page sizes move what is at the line without any scroll.
   useLayoutEffect(() => {
@@ -198,14 +243,28 @@ export function CascadeReader({
         rememberAnchor();
       });
     };
+    // A widened page follows the viewport, even if the column does not. Only when its size
+    // really changes: mobile bars resize the window during a scroll, which must not be fought.
+    const onResize = () => {
+      const anchor = anchorRef.current;
+      const width = columnRef.current?.clientWidth;
+      if (!anchor || width !== anchor.width) return; // The observer's case.
+      const { clientWidth, clientHeight } = document.documentElement;
+      if (clientWidth === anchor.viewWidth && clientHeight === anchor.viewHeight) return;
+      if (!anchor.wide && !hasWidePage(pageRefs.current, width)) return;
+      restoreAnchor(anchor.line);
+      rememberAnchor();
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
-    // Runs between layout and paint. Height-only changes leave everything where it is.
+    window.addEventListener('resize', onResize);
+    // Runs between layout and paint. Height-only changes leave the column as it is.
     const observer = new ResizeObserver(() => {
       if (anchorRef.current && anchorRef.current.width !== columnRef.current?.clientWidth) restoreAnchor();
     });
     if (columnRef.current) observer.observe(columnRef.current);
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
@@ -284,20 +343,24 @@ export function CascadeReader({
 
   return (
     <div onClick={handleClick}>
-      <div ref={columnRef} className="mx-auto flex flex-col" style={{ maxWidth, gap: cascadeGap > 0 ? `${cascadeGap}px` : undefined }}>
-        {pages.map((url, index) => (
-          <CascadePage
-            key={url}
-            index={index}
-            url={url}
-            size={sizes.get(index)}
-            widthMode={widthMode}
-            inWindow={index >= windowStart && index <= windowEnd}
-            status={status.get(url)}
-            registerPage={registerPage}
-            onRetry={retry}
-          />
-        ))}
+      {/* Measures the width a spread can take; not around the footer, which it would contain. */}
+      <div className="@container">
+        <div ref={columnRef} className="mx-auto flex flex-col" style={{ maxWidth, gap: cascadeGap > 0 ? `${cascadeGap}px` : undefined }}>
+          {pages.map((url, index) => (
+            <CascadePage
+              key={url}
+              index={index}
+              url={url}
+              size={sizes.get(index)}
+              widthMode={widthMode}
+              strip={strip}
+              inWindow={index >= windowStart && index <= windowEnd}
+              status={status.get(url)}
+              registerPage={registerPage}
+              onRetry={retry}
+            />
+          ))}
+        </div>
       </div>
       <div ref={footerRef}>{footer}</div>
     </div>

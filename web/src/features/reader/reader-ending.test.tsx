@@ -35,7 +35,7 @@ function renderSession(status: MangaDetailFragment['status']) {
           <ReaderSession
             mangaId={7}
             mangaTitle="The series"
-            manga={{ id: 7, title: 'The series', status, meta: [] } as unknown as MangaDetailFragment}
+            manga={{ id: 7, title: 'The series', status, meta: [], genre: [] } as unknown as MangaDetailFragment}
             chapter={chapter}
             pages={['/1']}
             adjacent={{ previous: chapters[0], next: undefined }}

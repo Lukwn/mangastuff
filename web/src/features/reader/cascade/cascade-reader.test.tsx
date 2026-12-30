@@ -1,10 +1,19 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CascadeWidthMode } from '../reader-settings';
 import type { ReaderViewHandle } from '../reader-view';
 import { CascadeReader } from './cascade-reader';
 
-vi.mock('../use-preloaded-images', () => ({ usePreloadedImages: () => ({ status: new Map(), retry: vi.fn() }) }));
+/** Reports a page's real size, as the preloader does once it is decoded. */
+const preloader = vi.hoisted(() => ({ measure: (_url: string, _size: { width: number; height: number }) => {} }));
+
+vi.mock('../use-preloaded-images', () => ({
+  usePreloadedImages: (_urls: unknown, _concurrency: unknown, onSize: typeof preloader.measure) => {
+    preloader.measure = onSize;
+    return { status: new Map(), retry: vi.fn() };
+  },
+}));
 
 afterEach(() => {
   cleanup();
@@ -46,6 +55,7 @@ describe('CascadeReader', () => {
       <CascadeReader
         pages={['/1', '/2', '/3', '/4']}
         widthMode="fit-width"
+        vertical={false}
         initialPage={0}
         extraPreloadUrls={[]}
         onPageChange={() => {}}
@@ -73,6 +83,44 @@ describe('CascadeReader', () => {
     expect(scrollY).toBe(2 * 1600 + 400 - 405);
   });
 
+  it('widens a spread only in a limited column that is not a webtoon', () => {
+    vi.stubGlobal('scrollTo', vi.fn());
+    // happy-dom drops nested max() widths: a widened page shows by having no max-width.
+    const limitOfSpread = (widthMode: CascadeWidthMode, vertical = false, other = { width: 800, height: 1200 }, together = false) => {
+      const { container, unmount } = render(
+        <CascadeReader
+          pages={['/1', '/2']}
+          widthMode={widthMode}
+          vertical={vertical}
+          initialPage={0}
+          extraPreloadUrls={[]}
+          onPageChange={() => {}}
+          onToggleChrome={() => {}}
+          onPastEnd={() => {}}
+          footer={null}
+        />,
+      );
+      const spread = () => preloader.measure('/1', { width: 2000, height: 1000 });
+      const next = () => preloader.measure('/2', other);
+      // Decoded together, React has not rendered the first size when the second arrives.
+      if (together) act(() => (spread(), next()));
+      else {
+        act(spread);
+        act(next);
+      }
+      const { maxWidth } = container.querySelector<HTMLElement>('[data-page-index="0"]')!.style;
+      unmount();
+      return maxWidth;
+    };
+
+    expect(limitOfSpread('max-width')).toBe('none');
+    expect(limitOfSpread('max-width', true)).toBe('100%');
+    expect(limitOfSpread('max-width', false, { width: 800, height: 3000 })).toBe('100%');
+    expect(limitOfSpread('max-width', false, { width: 800, height: 3000 }, true)).toBe('100%');
+    expect(limitOfSpread('fit-width')).toBe('100%');
+    expect(limitOfSpread('original')).toBe('100%');
+  });
+
   it('goes past the end from the bottom with a step or a tap, not with a held key', () => {
     let scrollY = 0;
     const scrollBy = vi.fn();
@@ -90,6 +138,7 @@ describe('CascadeReader', () => {
         ref={ref}
         pages={['/1']}
         widthMode="fit-width"
+        vertical={false}
         initialPage={0}
         extraPreloadUrls={[]}
         onPageChange={() => {}}
