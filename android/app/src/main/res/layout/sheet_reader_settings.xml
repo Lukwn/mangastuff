@@ -124,6 +124,18 @@
             android:text="@string/reader_trim_margins_detail"
             android:textColor="@color/text_muted" />
 
+        <Switch
+            android:id="@+id/switch_zoom_wide"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/reader_zoom_wide" />
+
+        <TextView
+            style="@style/Text"
+            android:text="@string/reader_zoom_wide_detail"
+            android:textColor="@color/text_muted" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

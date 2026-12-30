@@ -37,6 +37,7 @@
 - **Ajustes en dos niveles:** valores globales por defecto + sobrescritura independiente por manga.
 - **Comodidad visual y control:** color de fondo (*Negro*, *Gris oscuro*, *Blanco*), atenuación nocturna (0 %–70 %), separación entre páginas en cascada, indicador de página siempre visible, desactivación de animaciones al pasar página, zonas táctiles configurables, precarga acotada y progreso sincronizado automáticamente.
 - **Extras de tablet en Android:** navegación con teclas de volumen (con opción de invertir), bloqueo de orientación (*Auto / Vertical / Horizontal*) y `SubsamplingScaleImageView` con *tiling* para evitar límites de textura GPU en tiras largas.
+- **Páginas dobles por mitades:** en pantallas estrechas se ven enteras un momento y después se acercan a cada mitad, en orden de lectura; en un monitor se quedan enteras.
 
 ### App Android nativa (`android/`)
 - **Ultraligera (~1,5 MB release):** Kotlin + Android Views (`ViewBinding`, controles del sistema y unos pocos propios; sin Material, AppCompat, Compose ni WebView), Room, OkHttp y Coil (RGB_565 + caché RAM acotada) — diseñada para rendir fluida incluso en tablets con 2 GB de RAM.

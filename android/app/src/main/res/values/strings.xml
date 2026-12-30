@@ -317,6 +317,8 @@
     <string name="reader_single_cover">Portada sola</string>
     <string name="reader_trim_margins">Recortar márgenes</string>
     <string name="reader_trim_margins_detail">Quita el borde blanco o negro de las páginas escaneadas.</string>
+    <string name="reader_zoom_wide">Acercar las páginas dobles</string>
+    <string name="reader_zoom_wide_detail">Se ven enteras un momento y después por mitades. Solo con la página ajustada a la pantalla.</string>
     <string name="reader_preload">Páginas precargadas</string>
     <string name="reader_tap_zones">Zonas táctiles</string>
     <string name="reader_keep_screen_on">Mantener pantalla encendida</string>

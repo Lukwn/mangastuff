@@ -51,6 +51,8 @@ data class MangaReaderSettings(
     val singleCover: Boolean = true,
     /** Paged modes only. */
     val trimMargins: Boolean = true,
+    /** Wide pages by halves, paged modes fitted to the screen only. */
+    val zoomWide: Boolean = true,
 )
 
 @Serializable
@@ -60,6 +62,7 @@ data class MangaReaderOverride(
     val fit: PageFit? = null,
     val singleCover: Boolean? = null,
     val trimMargins: Boolean? = null,
+    val zoomWide: Boolean? = null,
 )
 
 @Serializable
@@ -85,6 +88,7 @@ data class EffectiveReaderSettings(
     val fit: PageFit,
     val singleCover: Boolean,
     val trimMargins: Boolean,
+    val zoomWide: Boolean,
     val preloadAhead: Int,
     val tapZones: TapZones,
     val keepScreenOn: Boolean,

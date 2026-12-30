@@ -41,6 +41,7 @@ class ReaderSettingsTest {
         assertEquals(ScreenOrientationLock.AUTO, decoded.orientationLock)
         assertFalse(decoded.invertVolumeKeys)
         assertTrue(decoded.defaults.trimMargins)
+        assertTrue(decoded.defaults.zoomWide)
     }
 
     @Test
@@ -49,6 +50,8 @@ class ReaderSettingsTest {
         val decoded = json.decodeFromString<ReaderSettingsState>(saved)
         assertNull(decoded.mangaOverrides.getValue(3).trimMargins)
         assertTrue(decoded.defaults.trimMargins)
+        assertNull(decoded.mangaOverrides.getValue(3).zoomWide)
+        assertTrue(decoded.defaults.zoomWide)
     }
 
     @Test

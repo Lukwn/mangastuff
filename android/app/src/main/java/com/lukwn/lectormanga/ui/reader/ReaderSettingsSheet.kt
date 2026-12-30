@@ -84,6 +84,11 @@ class ReaderSettingsSheet : SheetFragment() {
             updateScoped(prefs) { cur -> cur.copy(trimMargins = isChecked) }
         }
 
+        binding.switchZoomWide.setOnCheckedChangeListener { _, isChecked ->
+            if (isRefreshing) return@setOnCheckedChangeListener
+            updateScoped(prefs) { cur -> cur.copy(zoomWide = isChecked) }
+        }
+
         binding.btnCast.visibility = if (mangaId > 0) View.VISIBLE else View.GONE
         binding.btnCast.setOnClickListener {
             // Over the reader, not over this sheet.
@@ -223,6 +228,7 @@ class ReaderSettingsSheet : SheetFragment() {
             )
             binding.switchSingleCover.isChecked = eff.singleCover
             binding.switchTrimMargins.isChecked = eff.trimMargins
+            binding.switchZoomWide.isChecked = eff.zoomWide
 
             binding.bgGroup.check(
                 when (state.background) {
@@ -288,6 +294,7 @@ class ReaderSettingsSheet : SheetFragment() {
                     fit = state.defaults.fit,
                     singleCover = state.defaults.singleCover,
                     trimMargins = state.defaults.trimMargins,
+                    zoomWide = state.defaults.zoomWide,
                 ),
             )
             prefs.readerSettings = state.copy(
@@ -297,6 +304,7 @@ class ReaderSettingsSheet : SheetFragment() {
                     fit = updated.fit ?: state.defaults.fit,
                     singleCover = updated.singleCover ?: state.defaults.singleCover,
                     trimMargins = updated.trimMargins ?: state.defaults.trimMargins,
+                    zoomWide = updated.zoomWide ?: state.defaults.zoomWide,
                 ),
             )
         }

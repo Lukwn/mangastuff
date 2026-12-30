@@ -1,5 +1,6 @@
 package com.lukwn.lectormanga.ui.reader
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PointF
 import android.graphics.Rect
@@ -31,6 +32,7 @@ import com.lukwn.lectormanga.ui.reader.clipping.ScreenRect
 import com.lukwn.lectormanga.ui.reader.clipping.Size
 import com.lukwn.lectormanga.ui.reader.clipping.WHOLE_PAGE
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +46,7 @@ import kotlinx.coroutines.launch
  * Single & Double-page reader built on [ViewPager2] + [SubsamplingScaleImageView].
  * Supports LTR and RTL (right-to-left native swipe direction), pinch-to-zoom, double-tap
  * zoom, configurable page fit, single cover offset, and landscape solo detection.
+ * A wide page fitted to the screen can be read by halves (see [halfPageScale]).
  */
 class PagedReaderView @JvmOverloads constructor(
     context: Context,
@@ -58,6 +61,7 @@ class PagedReaderView @JvmOverloads constructor(
     private var pageFit = PageFit.FIT_SCREEN
     private var singleCover = true
     private var trimMargins = true
+    private var zoomWide = true
     private var preloadAhead = 3
     private var tapZones = TapZones.NORMAL
     private var pageTransitions = true
@@ -68,6 +72,9 @@ class PagedReaderView @JvmOverloads constructor(
     private var adapter: PagedAdapter? = null
     /** A swipe past the end panel has already asked for the next chapter. */
     private var turnedOn = false
+    /** The current page was reached from a later one. */
+    private var cameBack = false
+    private val zoomIn = Runnable { zoomIntoHalf() }
 
     var onSpreadChanged: ((pageIndex: Int, label: String) -> Unit)? = null
     var onToggleHud: (() -> Unit)? = null
@@ -170,9 +177,11 @@ class PagedReaderView @JvmOverloads constructor(
             override fun onPageSelected(position: Int) {
                 // The blank page after the end panel is not a place to be: the reader stays on the panel.
                 if (regrouping || position >= spreads.size) return
+                if (position != currentSpreadIndex) cameBack = position < currentSpreadIndex
                 currentSpreadIndex = position
                 notifyCurrentSpread()
                 preloadAroundSpread(position)
+                scheduleZoom()
             }
 
             override fun onPageScrollStateChanged(state: Int) {
@@ -184,6 +193,7 @@ class PagedReaderView @JvmOverloads constructor(
                 }
                 // What was measured during the swipe.
                 scheduleRegroup()
+                if (spreads.getOrNull(pager.currentItem)?.isEndPanel == false) scheduleZoom()
                 if (!end.leaves) return
                 if (spreads.getOrNull(pager.currentItem)?.isEndPanel != true) return
                 // Not from inside the callback of the scroll.
@@ -201,6 +211,7 @@ class PagedReaderView @JvmOverloads constructor(
         fit: PageFit,
         singleCover: Boolean,
         trimMargins: Boolean,
+        zoomWide: Boolean,
         preloadAhead: Int,
         tapZones: TapZones,
         pageTransitions: Boolean,
@@ -214,6 +225,7 @@ class PagedReaderView @JvmOverloads constructor(
         this.pageFit = fit
         this.singleCover = singleCover
         this.trimMargins = trimMargins
+        this.zoomWide = zoomWide
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
         this.pageTransitions = pageTransitions
@@ -234,8 +246,10 @@ class PagedReaderView @JvmOverloads constructor(
         val target = SpreadCalculator.spreadIndexForPage(spreads, pageIndex)
         pager.setCurrentItem(target, false)
         currentSpreadIndex = target
+        cameBack = false
         notifyCurrentSpread()
         preloadAroundSpread(target)
+        scheduleZoom()
     }
 
     /** What the end panel says, which may be known after it is on screen. */
@@ -265,6 +279,7 @@ class PagedReaderView @JvmOverloads constructor(
     }
 
     fun step(readingDelta: Int) {
+        if (panToOtherHalf(readingDelta)) return
         val next = currentSpreadIndex + readingDelta
         when {
             readingDelta > 0 && end.leaves && spreads.getOrNull(next)?.isEndPanel != false -> finishSeries()
@@ -279,19 +294,21 @@ class PagedReaderView @JvmOverloads constructor(
         fit: PageFit,
         singleCover: Boolean,
         trimMargins: Boolean,
+        zoomWide: Boolean,
         preloadAhead: Int,
         tapZones: TapZones,
         pageTransitions: Boolean,
         backgroundColor: Int,
     ) {
         val needsRebuild = this.direction != direction || this.pageFit != fit || this.singleCover != singleCover ||
-            this.trimMargins != trimMargins
+            this.trimMargins != trimMargins || this.zoomWide != zoomWide
         // Null on the end panel.
         val currentPage = spreads.getOrNull(currentSpreadIndex)?.pageIndices?.firstOrNull()
         this.direction = direction
         this.pageFit = fit
         this.singleCover = singleCover
         this.trimMargins = trimMargins
+        this.zoomWide = zoomWide
         this.preloadAhead = preloadAhead
         this.tapZones = tapZones
         this.pageTransitions = pageTransitions
@@ -331,6 +348,7 @@ class PagedReaderView @JvmOverloads constructor(
             onBack = { onBackToManga?.invoke() },
             onFinish = { onFinish?.invoke() },
             onSizeMeasured = ::scheduleRegroup,
+            onImageReady = ::scheduleZoom,
         )
         this.adapter = pagedAdapter
         pager.adapter = pagedAdapter
@@ -338,8 +356,109 @@ class PagedReaderView @JvmOverloads constructor(
         val idx = targetPage?.let { SpreadCalculator.spreadIndexForPage(spreads, it) } ?: spreads.lastIndex
         currentSpreadIndex = idx
         pager.setCurrentItem(idx, false)
+        cameBack = false
         notifyCurrentSpread()
         preloadAroundSpread(idx)
+        scheduleZoom()
+    }
+
+    /** A wide page is seen whole for a moment first. */
+    private fun scheduleZoom() {
+        removeCallbacks(zoomIn)
+        postDelayed(zoomIn, ZOOM_DELAY_MS)
+    }
+
+    /** The page in view, when it is one that may be read by halves. */
+    private fun wideSlot(): Slot? {
+        if (!zoomWide || pageFit != PageFit.FIT_SCREEN) return null
+        val holder = list().findViewHolderForAdapterPosition(currentSpreadIndex) as? SingleVH ?: return null
+        return holder.slots.firstOrNull()?.takeIf { it.ssiv.visibility == View.VISIBLE && it.ssiv.isReady }
+    }
+
+    private fun halfScale(ssiv: SubsamplingScaleImageView): Float? = halfPageScale(
+        ssiv.width.toFloat(),
+        ssiv.height.toFloat(),
+        ssiv.sWidth.toFloat(),
+        ssiv.sHeight.toFloat(),
+        ssiv.maxScale,
+    )
+
+    private fun zoomIntoHalf() {
+        if (pager.scrollState != ViewPager2.SCROLL_STATE_IDLE) return
+        val slot = wideSlot() ?: return
+        if (slot.halved) return
+        val ssiv = slot.ssiv
+        val scale = halfScale(ssiv) ?: return
+        val whole = wholeScale(
+            ssiv.width.toFloat(),
+            ssiv.height.toFloat(),
+            ssiv.sWidth.toFloat(),
+            ssiv.sHeight.toFloat(),
+        )
+        // Zoomed by hand meanwhile.
+        if (ssiv.scale > whole * 1.01f) return
+        slot.halved = true
+        showHalf(slot, scale, slot.side ?: if (cameBack) 1 else -1, ZOOM_IN_MS, animate = true)
+    }
+
+    /** [side] is in reading order: -1 the first half, 1 the last one. */
+    private fun showHalf(slot: Slot, scale: Float, side: Int, duration: Long, animate: Boolean) {
+        val ssiv = slot.ssiv
+        slot.side = side
+        val half = ssiv.width / scale / 2f
+        val center = PointF(if (isAtLeft(side)) half else ssiv.sWidth - half, ssiv.sHeight / 2f)
+        val animation = if (animate && ValueAnimator.areAnimatorsEnabled()) {
+            ssiv.animateScaleAndCenter(scale, center)
+        } else {
+            null
+        }
+        if (animation == null) {
+            ssiv.setScaleAndCenter(scale, center)
+            slot.heading = 0
+            return
+        }
+        animation
+            .withDuration(duration)
+            .withEasing(SubsamplingScaleImageView.EASE_IN_OUT_QUAD)
+            // A touch must not leave it half way.
+            .withInterruptible(false)
+            .withOnAnimationEventListener(object : SubsamplingScaleImageView.OnAnimationEventListener {
+                override fun onComplete() {
+                    slot.heading = 0
+                }
+
+                override fun onInterruptedByUser() {
+                    slot.heading = 0
+                }
+
+                override fun onInterruptedByNewAnim() {
+                    slot.heading = 0
+                }
+            })
+            .start()
+        // After start(), which tells the previous animation it was interrupted.
+        slot.heading = side
+    }
+
+    private fun isAtLeft(side: Int) = (side == 1) == (direction == ReadingDirection.RTL)
+
+    /** True if the step was spent on the page in view. */
+    private fun panToOtherHalf(delta: Int): Boolean {
+        val slot = wideSlot() ?: return false
+        if (!slot.halved) return false
+        val ssiv = slot.ssiv
+        val scale = halfScale(ssiv) ?: return false
+        if (slot.heading == delta) return false
+        if (slot.heading == 0) {
+            // Whole again, or zoomed further by hand.
+            if (abs(ssiv.scale - scale) > scale * 0.05f) return false
+            val center = ssiv.center ?: return false
+            val half = ssiv.width / ssiv.scale / 2f
+            val left = if (isAtLeft(delta)) center.x - half else ssiv.sWidth - center.x - half
+            if (left * ssiv.scale <= ssiv.width * 0.05f) return false
+        }
+        showHalf(slot, scale, delta, PAN_MS, animate = pageTransitions)
+        return true
     }
 
     private var regrouping = false
@@ -437,6 +556,12 @@ class PagedReaderView @JvmOverloads constructor(
         var file: File? = null
         /** The part of the page the image view was given. */
         var trim = WHOLE_PAGE
+        /** Zoomed into once already: a reader who zooms back out is left alone. */
+        var halved = false
+        /** Reading-order end last shown: -1 the first half, 1 the last one. */
+        var side: Int? = null
+        /** The side an animation is going to; 0 when still. */
+        var heading = 0
         var job: Job? = null
         /** Whatever arrives for an older attempt is ignored. */
         var attempt = 0
@@ -463,6 +588,7 @@ class PagedReaderView @JvmOverloads constructor(
         private val onBack: () -> Unit,
         private val onFinish: () -> Unit,
         private val onSizeMeasured: () -> Unit,
+        private val onImageReady: () -> Unit,
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         var end: ChapterEnd = end
@@ -524,7 +650,9 @@ class PagedReaderView @JvmOverloads constructor(
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val spread = spreads.getOrNull(position) ?: return
             when (holder) {
-                is SingleVH -> holder.bind(spread.pageIndices.first(), source, scope, fit, trim, onTap, onSizeMeasured)
+                is SingleVH -> holder.bind(
+                    spread.pageIndices.first(), source, scope, fit, trim, onTap, onSizeMeasured, onImageReady,
+                )
                 is DoubleVH ->
                     holder.bind(spread.pageIndices, source, scope, direction, fit, trim, onTap, onSizeMeasured)
                 is ChapterEndHolder -> holder.bind(end, onNext, onBack, onFinish, onTap)
@@ -552,9 +680,17 @@ class PagedReaderView @JvmOverloads constructor(
         var slots: List<Slot> = emptyList()
             private set
         private var fit = PageFit.FIT_SCREEN
+        private var onImageReady: () -> Unit = {}
 
         init {
-            refitOnResize(binding.ssiv) { fit }
+            refitOnResize(binding.ssiv, { fit }) {
+                // Turned: whole again, then into the same half.
+                slots.forEach {
+                    it.halved = false
+                    it.heading = 0
+                }
+                onImageReady()
+            }
         }
 
         fun bind(
@@ -565,9 +701,11 @@ class PagedReaderView @JvmOverloads constructor(
             trim: Boolean,
             onTap: (Float) -> Unit,
             onSizeMeasured: () -> Unit,
+            onImageReady: () -> Unit,
         ) {
             recycle()
             this.fit = fit
+            this.onImageReady = onImageReady
             attachTapDetector(binding.ssiv, binding.root, onTap, consumes = false)
             attachTapDetector(binding.root, binding.root, onTap, consumes = true)
             val slot = Slot(index, binding.ssiv, binding.fallbackImage, binding.spinner, binding.pageError)
@@ -577,7 +715,7 @@ class PagedReaderView @JvmOverloads constructor(
             } else {
                 null
             }
-            loadIntoSlot(slot, source, scope, fit, margins, onSizeMeasured)
+            loadIntoSlot(slot, source, scope, fit, margins, onSizeMeasured, onImageReady)
         }
 
         fun recycle() {
@@ -596,8 +734,8 @@ class PagedReaderView @JvmOverloads constructor(
         private var pair: Deferred<Pair<Insets, Insets>>? = null
 
         init {
-            refitOnResize(binding.ssivLeft) { fit }
-            refitOnResize(binding.ssivRight) { fit }
+            refitOnResize(binding.ssivLeft, { fit })
+            refitOnResize(binding.ssivRight, { fit })
         }
 
         fun bind(
@@ -655,12 +793,25 @@ class PagedReaderView @JvmOverloads constructor(
     }
 
     companion object {
+        private const val ZOOM_DELAY_MS = 500L
+        private const val ZOOM_IN_MS = 500L
+        private const val PAN_MS = 300L
+
         /** The image view keeps its scale when the screen turns. */
-        private fun refitOnResize(ssiv: SubsamplingScaleImageView, fit: () -> PageFit) {
+        private fun refitOnResize(
+            ssiv: SubsamplingScaleImageView,
+            fit: () -> PageFit,
+            onRefitToScreen: () -> Unit = {},
+        ) {
             ssiv.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
                 val resized = right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
                 if (!resized || !ssiv.isReady) return@addOnLayoutChangeListener
-                if (fit() == PageFit.FIT_SCREEN) ssiv.resetScaleAndCenter() else applyFitScale(ssiv, fit())
+                if (fit() == PageFit.FIT_SCREEN) {
+                    ssiv.resetScaleAndCenter()
+                    onRefitToScreen()
+                } else {
+                    applyFitScale(ssiv, fit())
+                }
             }
         }
 
@@ -671,6 +822,7 @@ class PagedReaderView @JvmOverloads constructor(
             fit: PageFit,
             margins: (suspend () -> Insets)?,
             onSizeMeasured: () -> Unit,
+            onImageReady: () -> Unit = {},
         ) {
             val index = slot.index
             val ssiv = slot.ssiv
@@ -685,7 +837,7 @@ class PagedReaderView @JvmOverloads constructor(
                 fallback.visibility = View.GONE
                 slot.error.pageErrorText.text = ssiv.context.getString(R.string.reader_page_error, index + 1)
                 slot.error.btnPageRetry.setOnClickListener {
-                    loadIntoSlot(slot, source, scope, fit, margins, onSizeMeasured)
+                    loadIntoSlot(slot, source, scope, fit, margins, onSizeMeasured, onImageReady)
                 }
                 slot.error.root.visibility = View.VISIBLE
             }
@@ -731,7 +883,9 @@ class PagedReaderView @JvmOverloads constructor(
                 ssiv.visibility = View.VISIBLE
                 ssiv.setOnImageEventListener(object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
                     override fun onReady() {
-                        if (isCurrent()) applyFitScale(ssiv, fit)
+                        if (!isCurrent()) return
+                        applyFitScale(ssiv, fit)
+                        onImageReady()
                     }
 
                     override fun onImageLoadError(e: Exception?) {
@@ -751,6 +905,8 @@ class PagedReaderView @JvmOverloads constructor(
                 val image = ImageSource.uri(Uri.fromFile(file))
                 val size = source.getCachedSize(index)
                 slot.trim = WHOLE_PAGE
+                slot.halved = false
+                slot.heading = 0
                 if (insets != NO_TRIM && size != null) {
                     val region = Rect(
                         (insets.left * size.width).roundToInt(),

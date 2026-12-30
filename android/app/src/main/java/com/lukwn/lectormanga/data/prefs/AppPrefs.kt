@@ -253,6 +253,7 @@ class AppPrefs(context: Context) {
             fit = override?.fit ?: state.defaults.fit,
             singleCover = override?.singleCover ?: state.defaults.singleCover,
             trimMargins = override?.trimMargins ?: state.defaults.trimMargins,
+            zoomWide = override?.zoomWide ?: state.defaults.zoomWide,
             preloadAhead = state.preloadAhead.coerceIn(1, 5),
             tapZones = state.tapZones,
             keepScreenOn = state.keepScreenOn,
